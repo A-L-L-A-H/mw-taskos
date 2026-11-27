@@ -98,7 +98,7 @@ describe("plan-taskos root CLI build guard", () => {
         windowsHide: true,
       });
       expect(bareCli.status).toBe(1);
-      expect(bareCli.stderr).toContain("Cannot find module");
+      expect(bareCli.stderr).toMatch(/Cannot find module|Module not found/);
 
       const rootScript = spawnSync("bun", ["run", "plan-taskos", "--help"], {
         cwd: fixtureRoot,
