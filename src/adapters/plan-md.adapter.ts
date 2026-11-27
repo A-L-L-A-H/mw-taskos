@@ -2,7 +2,7 @@
  * T24 — Deterministic `.plan/<id>.md` Projector.
  *
  * Renders observatory-compatible Markdown from a v2 LoadedPlanBundle.
- * 100% compatible with `apps/desktop/src/observatory/plan-collector.ts` regex.
+ * Compatible with `apps/desktop/src/observatory/plan-collector.ts` regex.
  */
 
 import type {
@@ -103,8 +103,9 @@ function renderPlanMarkdown(bundle: LoadedPlanBundle): string {
   lines.push(`# \`@moonwitness/plan-taskos\` — ${manifest.title} (Flash-Ready · ${totalTasks} Micro-Tasks)`);
   lines.push("");
   lines.push(`- **Plan ID:** \`${manifest.plan_id}\``);
-  lines.push(`- **ADR:** \`.plan/${manifest.plan_id}/ADR-003-${manifest.plan_id}.md\``);
-  lines.push(`- **Total Micro-Tasks:** \`${totalTasks}\` (\`T01\`–\`T${String(totalTasks).padStart(2, "0")}\`) — 100% autonomous, zero human decisions, zero overlap`);
+  const adrFileName = manifest.adr_file.split("/").pop() ?? `ADR-001-${manifest.plan_id}.md`;
+  lines.push(`- **ADR:** \`.plan/${manifest.plan_id}/${adrFileName}\``);
+  lines.push(`- **Total Micro-Tasks:** \`${totalTasks}\` (\`T01\`–\`T${String(totalTasks).padStart(2, "0")}\`)`);
   lines.push(`- **Target Branch:** \`${manifest.repo.target_branch}\``);
   lines.push(`- **Merkle Root:** \`${merkleRoot.slice(0, 16)}...\``);
   lines.push("");
@@ -150,7 +151,10 @@ function renderPlanMarkdown(bundle: LoadedPlanBundle): string {
 
     for (const task of wave.tasks) {
       const status = task.lifecycle.status === "done" || task.lifecycle.status === "skipped" ? "[x]" : "[ ]";
-      lines.push(`- ${status} **${task.code}** — ${task.title}`);
+      const evidenceRef = task.projections.evidence?.evidence_ids?.length
+        ? ` [evidence: ${task.projections.evidence.evidence_ids.join(", ")}]`
+        : "";
+      lines.push(`- ${status} **${task.code}** — ${task.title}${evidenceRef}`);
     }
     lines.push("");
   }
@@ -174,8 +178,14 @@ function renderPlanMarkdown(bundle: LoadedPlanBundle): string {
       (t) => t.lifecycle.status === "done" || t.lifecycle.status === "skipped"
     ).length;
 
+    // Get evidence info for this wave
+    const evidenceIds = wave.tasks
+      .flatMap(t => t.projections.evidence?.evidence_ids ?? [])
+      .join(", ");
+    const evidenceInfo = evidenceIds ? `Evidence: ${evidenceIds}` : "—";
+
     lines.push(
-      `| ${wave.wave_id} | \`${startCode}\`–\`${endCode}\` | \`${waveCompleted} / ${wave.tasks.length}\` | — | — |`
+      `| ${wave.wave_id} | \`${startCode}\`–\`${endCode}\` | \`${waveCompleted} / ${wave.tasks.length}\` | — | ${evidenceInfo} |`
     );
     taskIndex += wave.tasks.length;
   }

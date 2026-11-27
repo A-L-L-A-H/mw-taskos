@@ -48,8 +48,10 @@ export interface CognitiveMicroBrief {
     readonly matchedInvariants: readonly { id: string; rule: string }[];
     readonly linkedAdrs: readonly { urn: string; title: string }[];
     readonly pitfalls: readonly { summary: string; failurePattern: string; file: string }[];
+    readonly evidenceIds: readonly string[];
   };
   readonly renderedMarkdown: string;
+  readonly truncated: boolean;
 }
 
 /**
@@ -127,7 +129,7 @@ export function compileCognitiveMicroBrief(
   }));
 
   // 5. Render bounded Markdown
-  const renderedMarkdown = renderMicroBrief({
+  const { markdown: renderedMarkdown, truncated } = renderMicroBrief({
     identity: {
       urn: targetTask.urn,
       code: targetTask.code,
@@ -146,11 +148,8 @@ export function compileCognitiveMicroBrief(
       verifyCommands: targetTask.verification.commands.map((c) => c.cmd),
       commitTemplate: `chore(${taskId.toLowerCase()}): ${targetTask.title}`,
     },
-    cognitiveContext: { siblingProofs, matchedInvariants, linkedAdrs, pitfalls },
+    cognitiveContext: { siblingProofs, matchedInvariants, linkedAdrs, pitfalls, evidenceIds: targetTask.projections.evidence?.evidence_ids ?? [] },
   });
-
-  // Enforce O(1) char budget
-  const truncated = renderedMarkdown.slice(0, maxChars);
 
   return {
     identity: {
@@ -171,8 +170,9 @@ export function compileCognitiveMicroBrief(
       verifyCommands: targetTask.verification.commands.map((c) => c.cmd),
       commitTemplate: `chore(${taskId.toLowerCase()}): ${targetTask.title}`,
     },
-    cognitiveContext: { siblingProofs, matchedInvariants, linkedAdrs, pitfalls },
-    renderedMarkdown: truncated,
+    cognitiveContext: { siblingProofs, matchedInvariants, linkedAdrs, pitfalls, evidenceIds: targetTask.projections.evidence?.evidence_ids ?? [] },
+    renderedMarkdown,
+    truncated,
   };
 }
 

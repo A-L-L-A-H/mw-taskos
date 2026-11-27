@@ -6,6 +6,7 @@ import type { LoadedPlanBundle, PlanManifest, WaveDefinition, PlanTaskIR, Docume
 import { normalizeRepoPath, globMatchesPath } from "./paths.js";
 import { canonicalJson, sha256Hex } from "./redaction.js";
 import { validateTaskVerifyCommands, type VerifyCommandPolicyOptions } from "./verify-policy.js";
+import { validateTaskQuality, type TaskQualityViolation } from "./task-quality.js";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Ajv2020Module: any = createRequire(import.meta.url)("ajv/dist/2020.js");
 import * as formatsModule from "ajv-formats";
@@ -355,6 +356,20 @@ export async function validatePlanBundle(
         message: `Task ${task.code} verify command rejected (V30): ${violation.reason} [${violation.matchedRule}] -> "${violation.cmd}"`,
         taskCode: task.code,
         waveId,
+      });
+    }
+  }
+
+  // 8. Task Quality Validation (R04-R05): size limits, acceptance quality, antislop, evidence
+  for (const { task, waveId } of allTasks) {
+    const qualityViolations = validateTaskQuality(task, waveId);
+    for (const violation of qualityViolations) {
+      errors.push({
+        code: violation.code,
+        message: violation.message,
+        taskCode: violation.taskCode,
+        waveId: violation.waveId,
+        path: violation.path,
       });
     }
   }
