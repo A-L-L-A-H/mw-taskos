@@ -40,6 +40,8 @@ export interface ExecutionPolicy {
   readonly escalation_chain: readonly ModelTier[];
   readonly require_clean_scope: boolean;
   readonly auto_commit: boolean;
+  /** Vendor-neutral model-tier → runtime model id mapping. */
+  readonly model_routing?: Partial<Record<Exclude<ModelTier, "human">, string>>;
 }
 
 export interface ProjectionsConfig {
@@ -133,6 +135,8 @@ export interface TaskProjections {
   readonly github_issue_number?: number | null;
   readonly orm_task_code?: string;
   readonly external_ref?: string;
+  readonly evidence_ref?: string;
+  readonly commit_sha?: string | null;
 }
 
 export interface PlanTaskIR {

@@ -15,12 +15,12 @@ import {
   MODEL_TIER_ROUTING,
 } from "../src/adapters/swarm.adapter.js";
 import {
-  AlertingTelemetrySink,
   NullTelemetrySink,
   OPERATOR_ALERT_EVENTS,
   renderOperatorAlertMessage,
   type PlanLifecycleEvent,
   type PlanTelemetrySink,
+  createAlertingSink,
 } from "../src/adapters/telemetry.adapter.js";
 import { InMemoryBrainStore } from "../src/brain/storage.js";
 import type { LoadedPlanBundle, PlanTaskIR, WaveDefinition } from "../src/core/types.js";
@@ -151,10 +151,10 @@ describe("orm-http adapter (Wave 4)", () => {
 });
 
 describe("swarm adapter (Wave 4)", () => {
-  it("routes model tiers per INV-008", () => {
-    expect(MODEL_TIER_ROUTING.flash).toBe("gemini-3.8-flash-low");
-    expect(MODEL_TIER_ROUTING.neon).toBe("gemini-4-neon-low");
-    expect(MODEL_TIER_ROUTING.argon).toBe("gemini-4-argon-low");
+  it("routes model tiers per INV-008 (vendor-neutral defaults)", () => {
+    expect(MODEL_TIER_ROUTING.flash).toBe("tier:flash");
+    expect(MODEL_TIER_ROUTING.neon).toBe("tier:neon");
+    expect(MODEL_TIER_ROUTING.argon).toBe("tier:argon");
   });
 
   it("exports a disjoint frontier with model-routed briefs", () => {
@@ -218,19 +218,17 @@ describe("telemetry adapter (Wave 4)", () => {
   }
 
   it("NullTelemetrySink accepts events without side effects", () => {
-    expect(() => new NullTelemetrySink().emit(event("task.claimed"))).not.toThrow();
+    expect(() => NullTelemetrySink(event("task.claimed"))).not.toThrow();
   });
 
   it("records events and filters operator alerts correctly", () => {
     const recorded: PlanLifecycleEvent[] = [];
-    const sink: PlanTelemetrySink = { emit: (e) => recorded.push(e) };
+    const sink: PlanTelemetrySink = (e) => recorded.push(e);
     const alerted: string[] = [];
-    const alerting = new AlertingTelemetrySink(sink, {
-      alert: (_e, message) => alerted.push(message),
-    });
+    const alerting = createAlertingSink(sink, (_e, message) => alerted.push(message));
 
-    alerting.emit(event("task.claimed"));
-    alerting.emit(event("task.blocked"));
+    alerting(event("task.claimed"));
+    alerting(event("task.blocked"));
 
     expect(recorded.length).toBe(2);
     // Only operator-facing events page the human.
@@ -266,7 +264,7 @@ describe("telemetry adapter (Wave 4)", () => {
       "sleep.invariant_proposed",
     ];
     for (const name of names) {
-      expect(() => new NullTelemetrySink().emit(event(name))).not.toThrow();
+      expect(() => NullTelemetrySink(event(name))).not.toThrow();
     }
   });
 });

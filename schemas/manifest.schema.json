@@ -72,6 +72,11 @@
         },
         "auto_commit": {
           "type": "boolean"
+        },
+        "model_routing": {
+          "type": "object",
+          "description": "Vendor-neutral model-tier → runtime model id mapping (e.g. {flash: 'my-local-fast'}).",
+          "additionalProperties": { "type": "string", "minLength": 1 }
         }
       }
     },

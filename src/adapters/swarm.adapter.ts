@@ -11,11 +11,15 @@ import type { LoadedPlanBundle, ModelTier, PlanTaskIR } from "../core/types.js";
 import { compileCognitiveMicroBrief, type CognitiveMicroBrief } from "../runner/brief-compiler.js";
 import { buildWorkGraphDag, selectDisjointFrontier } from "../core/dag.js";
 
-/** INV-008 hybrid model routing. */
+/**
+ * Vendor-neutral default routing. `ModelTier` is a capability tier, not a
+ * product name — a host maps these to whatever runtime it uses via
+ * `execution_policy.model_routing` or `--model-routing`.
+ */
 export const MODEL_TIER_ROUTING: Readonly<Record<Exclude<ModelTier, "human">, string>> = {
-  flash: "gemini-3.8-flash-low",
-  neon: "gemini-4-neon-low",
-  argon: "gemini-4-argon-low",
+  flash: "tier:flash",
+  neon: "tier:neon",
+  argon: "tier:argon",
 };
 
 export interface SwarmWorkerBrief {
@@ -24,6 +28,19 @@ export interface SwarmWorkerBrief {
   readonly modelTier: ModelTier;
   readonly routedModel: string;
   readonly brief: CognitiveMicroBrief;
+}
+
+export interface SwarmRoutingOptions {
+  /** Override model routing from manifest (e.g. manifest.execution_policy.model_routing). */
+  readonly modelRouting?: Partial<Record<Exclude<ModelTier, "human">, string>>;
+}
+
+/**
+ * Resolve model routing for this plan — manifest override wins over defaults.
+ */
+function resolveRouting(bundle: LoadedPlanBundle): Record<Exclude<ModelTier, "human">, string> {
+  const override = bundle.manifest.execution_policy.model_routing;
+  return { ...MODEL_TIER_ROUTING, ...(override ?? {}) };
 }
 
 export interface SwarmWaveManifest {
@@ -39,10 +56,11 @@ export interface SwarmWaveManifest {
 export function exportSwarmWaveManifest(
   store: BrainStorageDriver,
   bundle: LoadedPlanBundle,
-  options: { waveId?: string; maxParallel?: number } = {}
+  options: { waveId?: string; maxParallel?: number } & SwarmRoutingOptions = {}
 ): SwarmWaveManifest {
   const maxParallel = options.maxParallel ?? 4;
   const planId = bundle.manifest.plan_id;
+  const routing = { ...resolveRouting(bundle), ...(options.modelRouting ?? {}) };
 
   const wave = options.waveId
     ? bundle.waves.find((w) => w.wave_id === options.waveId)
@@ -72,7 +90,7 @@ export function exportSwarmWaveManifest(
       taskCode: task.code,
       taskUrn: task.urn,
       modelTier,
-      routedModel: modelTier === "human" ? "human" : MODEL_TIER_ROUTING[modelTier],
+      routedModel: modelTier === "human" ? "human" : routing[modelTier],
       brief,
     };
   });
