@@ -1,0 +1,4 @@
+title = "mw-taskos secret scanning"
+
+[extend]
+useDefault = true
