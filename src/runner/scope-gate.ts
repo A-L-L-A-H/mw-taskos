@@ -7,7 +7,9 @@
 
 import { redactSensitiveText } from "../core/redaction.js";
 import { sha256Hex } from "../core/redaction.js";
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
+import { readdirSync, existsSync } from "node:fs";
+import { join } from "node:path";
 
 export interface ChangedFilesResult {
   readonly staged: readonly string[];
@@ -21,7 +23,10 @@ export interface GitRunner {
 }
 
 export interface CommandRunner {
-  (cmd: string, options: { cwd: string; shell: string; timeoutSec: number }): Promise<{ stdout: string; stderr: string; exitCode: number; signal?: string }>;
+  (
+    cmd: string,
+    options: { cwd: string; shell: string; timeoutSec: number }
+  ): Promise<{ stdout: string; stderr: string; exitCode: number; signal?: string }>;
 }
 
 /**
@@ -51,6 +56,59 @@ function parseGitStatus(output: string): ChangedFilesResult {
   return { staged, unstaged, untracked, all };
 }
 
+function gitOk(repoRoot: string): boolean {
+  if (!existsSync(join(repoRoot, ".git"))) return false;
+  try {
+    execFileSync("git", ["-C", repoRoot, "rev-parse", "--git-dir"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function discoverGitRoots(repoRoot: string): string[] {
+  if (gitOk(repoRoot)) return [repoRoot];
+  const roots: string[] = [];
+  for (const entry of readdirSync(repoRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !entry.name.startsWith("mw-")) continue;
+    const candidate = join(repoRoot, entry.name);
+    if (gitOk(candidate)) roots.push(candidate);
+  }
+  return roots;
+}
+
+function normalizeGitStatusPath(rawPath: string, root: string, workspaceRoot: string): string {
+  let relative = rawPath.replace(/\\/g, "/").replace(/^"|"$/g, "");
+  if (root !== workspaceRoot) {
+    const prefix = root.slice(workspaceRoot.length).replace(/^[/\\]+/, "").replace(/\\/g, "/");
+    if (relative.startsWith(`${prefix}/`)) relative = relative.slice(prefix.length + 1);
+  }
+  return relative;
+}
+
+function inspectWorkspaceGit(workspaceRoot: string): ChangedFilesResult {
+  const staged: string[] = [];
+  const unstaged: string[] = [];
+  const untracked: string[] = [];
+  for (const root of discoverGitRoots(workspaceRoot)) {
+    let output = "";
+    try {
+      output = execFileSync("git", ["-C", root, "status", "--porcelain"], { encoding: "utf8", maxBuffer: 1024 * 1024 });
+    } catch {
+      continue;
+    }
+    for (const line of output.trim().split("\n")) {
+      if (!line.trim()) continue;
+      const status = line.slice(0, 2);
+      const path = normalizeGitStatusPath(line.slice(3), root, workspaceRoot);
+      if (status[0] !== " " && status[0] !== "?") staged.push(path);
+      if (status[1] !== " " && status[1] !== "?") unstaged.push(path);
+      if (status === "??") untracked.push(path);
+    }
+  }
+  return { staged, unstaged, untracked, all: [...new Set([...staged, ...unstaged, ...untracked])] };
+}
+
 /**
  * Collect changed files from git status --porcelain.
  * Returns repo-relative POSIX paths.
@@ -65,6 +123,8 @@ export async function inspectChangedFiles(
     const result = await gitRunner("git status --porcelain", repoRoot);
     return parseGitStatus(result.stdout);
   }
+
+  if (!gitOk(repoRoot)) return inspectWorkspaceGit(repoRoot);
 
   const output = execSync("git status --porcelain", {
     cwd: repoRoot,
@@ -215,7 +275,10 @@ export async function executeVerifyCommands(
 /**
  * Capture baseline dirty files at lease claim time.
  */
-export async function captureBaselineDirtyFiles(repoRoot: string, options?: { gitRunner?: GitRunner }): Promise<string[]> {
+export async function captureBaselineDirtyFiles(
+  repoRoot: string,
+  options?: { gitRunner?: GitRunner }
+): Promise<string[]> {
   const result = await inspectChangedFiles(repoRoot, options);
   return [...result.all];
 }
