@@ -1,12 +1,4 @@
-/**
- * T19 — O(1) Cognitive Micro-Brief Compiler.
- *
- * Compiles a bounded, token-efficient micro-brief for a single task by extracting
- * ONLY that task's spec slice + 2-hop knowledge graph context + top-3 redacted pitfalls.
- * Output is O(1) regardless of plan size (10 or 500 tasks).
- */
-
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { BrainStorageDriver } from "../brain/storage.js";
 import type {
@@ -20,6 +12,7 @@ import type {
 } from "../core/types.js";
 import { queryTwoHopContext } from "../brain/knowledge-graph.js";
 import { recallPitfallsForPaths } from "../brain/episodic-memory.js";
+import { renderMicroBrief } from "./brief-renderer.js";
 
 export interface CognitiveMicroBrief {
   readonly identity: {
@@ -64,414 +57,113 @@ export function compileCognitiveMicroBrief(
   taskId: string,
   options: { maxChars?: number } = {}
 ): CognitiveMicroBrief {
-  const maxChars = options.maxChars ?? 3200;
-
-  // Find the target task across all waves
-  let targetTask: PlanTaskIR | null = null;
-  let targetWave: WaveDefinition | null = null;
-
-  for (const wave of bundle.waves) {
-    const found = wave.tasks.find((t) => t.code === taskId);
-    if (found) {
-      targetTask = found;
-      targetWave = wave;
-      break;
-    }
-  }
-
-  if (!targetTask || !targetWave) {
-    throw new Error(`Task ${taskId} not found in plan ${bundle.manifest.plan_id}`);
-  }
-
-  // 1. Identity
+  const target = findTargetTask(bundle, taskId);
   const executionPolicy = bundle.manifest.execution_policy;
-  const modelTier = targetTask.lifecycle.model_tier ?? executionPolicy.default_model_tier;
-  const riskTier = targetTask.lifecycle.risk_tier ?? "R0";
-  const attempts = targetTask.lifecycle.attempts;
-  const maxAttempts = executionPolicy.max_attempts_per_task;
-
-  // 2. Scope
-  const ownerFiles = targetTask.governance.owner_files;
-  const readOnlyRefs = targetTask.governance.owner_globs ?? [];
-
-  // 3. Spec slice (O(1) — only this task's spec section)
-  const specExcerpt = extractTaskSpec(store, bundle, targetTask.code, targetWave.wave_id);
-  const doNotExcerpt = targetTask.governance.do_not?.join("\n") ?? "";
-
-  // 4. Cognitive Context via 2-hop knowledge graph + episodic recall
-  const twoHop = queryTwoHopContext(store, targetTask.urn);
-
-  // Sibling proofs on same files (last 2) — envelope hashes come from proof_ledger
-  const siblingProofs: { code: string; envelopeSha256: string }[] = [];
-  for (const sibling of twoHop.siblingTasksOnSameFiles.slice(-2)) {
-    const proof = store.get(
-      `SELECT envelope_sha256 FROM proof_ledger WHERE task_code = ? ORDER BY recorded_at DESC LIMIT 1;`,
-      sibling.code
-    ) as { envelope_sha256: string } | undefined;
-    siblingProofs.push({ code: sibling.code, envelopeSha256: proof?.envelope_sha256 ?? "" });
-  }
-
-  // Matched invariants
-  const matchedInvariants = twoHop.matchedInvariants.map((i) => ({
-    id: i.urn.split(":").pop() ?? i.urn,
-    rule: i.rule ?? "",
-  }));
-
-  // Linked ADRs
-  const linkedAdrs = twoHop.linkedAdrs.map((a) => ({ urn: a.urn, title: a.title }));
-
-  // Top-3 redacted pitfalls
-  const pitfallsRaw = recallPitfallsForPaths(store, [...ownerFiles], 3);
-  const pitfalls = pitfallsRaw.map((p) => ({
-    summary: p.summary,
-    failurePattern: p.failure_pattern,
-    file: p.owner_files[0] ?? "",
-  }));
-
-  // 5. Render bounded Markdown
-  const { markdown: renderedMarkdown, truncated } = renderMicroBrief({
-    identity: {
-      urn: targetTask.urn,
-      code: targetTask.code,
-      wave: targetWave.wave_id,
-      modelTier,
-      riskTier,
-      attempts,
-      maxAttempts,
-    },
-    scope: { ownerFiles, readOnlyRefs },
-    spec: {
-      title: targetTask.title,
-      exactSpecExcerpt: specExcerpt,
-      doNotExcerpt,
-      acceptanceCriteria: targetTask.verification.acceptance_criteria,
-      verifyCommands: targetTask.verification.commands.map((c) => c.cmd),
-      commitTemplate: `chore(${taskId.toLowerCase()}): ${targetTask.title}`,
-    },
-    cognitiveContext: { siblingProofs, matchedInvariants, linkedAdrs, pitfalls, evidenceIds: targetTask.projections.evidence?.evidence_ids ?? [] },
-  });
-
+  const modelTier = target.task.lifecycle.model_tier ?? executionPolicy.default_model_tier;
+  const riskTier = target.task.lifecycle.risk_tier ?? "R0";
+  const identity = {
+    urn: target.task.urn,
+    code: target.task.code,
+    wave: target.wave.wave_id,
+    modelTier,
+    riskTier,
+    attempts: target.task.lifecycle.attempts,
+    maxAttempts: executionPolicy.max_attempts_per_task,
+  };
+  const scope = {
+    ownerFiles: target.task.governance.owner_files,
+    readOnlyRefs: target.task.governance.owner_globs ?? [],
+  };
+  const spec = {
+    title: target.task.title,
+    exactSpecExcerpt: extractTaskSpec(bundle, target.task.code, target.wave.wave_id),
+    doNotExcerpt: target.task.governance.do_not?.join("\n") ?? "",
+    acceptanceCriteria: target.task.verification.acceptance_criteria,
+    verifyCommands: target.task.verification.commands.map((command) => command.cmd),
+    commitTemplate: `chore(${taskId.toLowerCase()}): ${target.task.title}`,
+  };
+  const cognitiveContext = compileCognitiveContext(store, target.task, scope.ownerFiles);
+  const rendered = renderMicroBrief({ identity, scope, spec, cognitiveContext });
   return {
-    identity: {
-      urn: targetTask.urn,
-      code: targetTask.code,
-      wave: targetWave.wave_id,
-      modelTier,
-      riskTier,
-      attempts,
-      maxAttempts,
-    },
-    scope: { ownerFiles, readOnlyRefs },
-    spec: {
-      title: targetTask.title,
-      exactSpecExcerpt: specExcerpt,
-      doNotExcerpt,
-      acceptanceCriteria: targetTask.verification.acceptance_criteria,
-      verifyCommands: targetTask.verification.commands.map((c) => c.cmd),
-      commitTemplate: `chore(${taskId.toLowerCase()}): ${targetTask.title}`,
-    },
-    cognitiveContext: { siblingProofs, matchedInvariants, linkedAdrs, pitfalls, evidenceIds: targetTask.projections.evidence?.evidence_ids ?? [] },
-    renderedMarkdown,
-    truncated,
+    identity,
+    scope,
+    spec,
+    cognitiveContext,
+    renderedMarkdown: rendered.markdown,
+    truncated: rendered.truncated,
   };
 }
 
-/**
- * Return the exact spec excerpt for a single task.
- *
- * Resolution order:
- *   1. `manifest.waves[].spec_file` (WaveFileRef) — read from the plan bundle's
- *      spec documents / disk and slice out the `## Txx` section.
- *   2. The wave playbook itself (`wave_file`) — legacy plans embed the exact
- *      task spec inline in the wave playbook.
- *   3. Fallback: scan all `.plan/<planId>/wave-*.md` files for the task heading.
- *   4. Acceptance criteria from the task IR, as a last-resort fallback.
- */
-function extractTaskSpec(
-  store: BrainStorageDriver,
+function findTargetTask(
   bundle: LoadedPlanBundle,
-  taskCode: string,
-  waveId: string
-): string {
-  const waveRef = bundle.manifest.waves.find((w) => w.id === waveId);
-
-  // 1. Dedicated spec file for this wave
-  const specFile = waveRef?.spec_file;
-  if (specFile) {
-    const specContent = readDocContent(store, bundle, specFile);
-    const section = specContent ? extractTaskSection(specContent, taskCode) : "";
-    if (section) return section;
-  }
-
-  // 2. The wave playbook carries the task sections (legacy plans, and v2
-  //    bundles whose specs live in wave-*.md playbooks).
-  const playbookFile = waveRef?.wave_file;
-  if (playbookFile) {
-    const playbookContent = readDocContent(store, bundle, playbookFile);
-    const section = playbookContent ? extractTaskSection(playbookContent, taskCode) : "";
-    if (section) return section;
-  }
-
-  // 3. Fallback: scan all wave playbooks in the plan directory directly.
-  //    This handles legacy bundles where manifest.waves is empty or wave_id
-  //    mapping is synthetic.
-  const repoRoot = findRepoRoot(bundle.manifest.plan_id);
-  const planDir = join(repoRoot, ".plan", bundle.manifest.plan_id);
-  const fallbackContent = scanPlanDirForTask(planDir, taskCode);
-  if (fallbackContent) return fallbackContent;
-
-  // 4. Fallback: acceptance criteria from the task IR.
+  taskId: string
+): { task: PlanTaskIR; wave: WaveDefinition } {
   for (const wave of bundle.waves) {
-    if (wave.wave_id === waveId) {
-      const task = wave.tasks.find((t) => t.code === taskCode);
-      if (task) {
-        return task.verification.acceptance_criteria.join("\n");
-      }
-    }
+    const task = wave.tasks.find((candidate) => candidate.code === taskId);
+    if (task) return { task, wave };
   }
-  return "Spec section not found in plan bundle.";
+  throw new Error(`Task ${taskId} not found in plan ${bundle.manifest.plan_id}`);
 }
 
-/**
- * Read the full text of a plan document.
- *
- * `bundle.documents` stores document metadata only (urn/slug/path), not body
- * content, so the file is read from disk. `bundle.source_path` is repo-relative
- * (`.plan/<id>` or `.plan/<id>.md`); document paths are repo-relative.
- * `docRef` may be a repo-relative path (`.plan/<id>/specs/W1.md`), a path
- * relative to the plan dir (`specs/W1.md`, `wave-1-x.md`), or a bare filename.
- */
-function readDocContent(
+function compileCognitiveContext(
   store: BrainStorageDriver,
-  bundle: LoadedPlanBundle,
-  docRef: string
-): string {
-  const normalized = docRef.replaceAll("\\", "/");
-  const doc = findBundleDoc(bundle, normalized);
-
-  // bundle.source_path is repo-relative (`.plan/<id>` for v2 bundles, `.plan/<id>.md` for legacy).
-  // Plan directory on disk is `.plan/<planId>/` at repo root. Because
-  // `source_path` is repo-relative, the repo root is found by walking up from
-  // the process cwd until the plan directory exists.
-  const repoRoot = findRepoRoot(bundle.manifest.plan_id);
-  const planDir = join(repoRoot, ".plan", bundle.manifest.plan_id);
-
-  const candidates: string[] = [];
-  if (doc) {
-    candidates.push(resolve(planDir, doc.path));
-  }
-  candidates.push(resolve(planDir, normalized));
-  candidates.push(resolve(planDir, normalized.replace(/^\.plan\//, "")));
-
-  for (const candidate of candidates) {
-    const content = readTextIfExists(candidate);
-    if (content) return content;
-  }
-
-  // Last resort: some brain stores mirror document bodies into fts_index.
-  const slug = doc?.slug ?? normalized.split("/").pop()?.replace(/\.md$/, "") ?? "";
-  const content = store.get(
-    `SELECT body FROM fts_index WHERE urn = ? LIMIT 1;`,
-    `urn:mw:doc:${bundle.manifest.repo.org}/${bundle.manifest.repo.name}:${slug}`
-  ) as { body: string } | undefined;
-  return content?.body ?? "";
-}
-
-function findBundleDoc(bundle: LoadedPlanBundle, normalizedRef: string): DocumentNodeIR | undefined {
-  const base = normalizedRef.split("/").pop() ?? normalizedRef;
-  const slug = base.replace(/\.md$/, "");
-  return bundle.documents.find(
-    (d) =>
-      d.path === normalizedRef ||
-      d.path.endsWith(`/${normalizedRef}`) ||
-      d.slug === slug ||
-      d.urn.endsWith(`:${slug}`)
-  );
-}
-
-function readTextIfExists(path: string): string {
-  try {
-    return readFileSync(path, "utf8");
-  } catch {
-    return "";
-  }
-}
-
-/**
- * Find the repo root that contains `.plan/<planId>`. Plan bundle paths are
- * repo-relative, and the process cwd may be a package dir inside the repo, so
- * walk up from cwd until `.plan/<planId>` exists. Falls back to the current
- * working directory.
- */
-function findRepoRoot(planId: string): string {
-  let dir = resolve(process.cwd());
-  for (let i = 0; i < 10; i++) {
-    if (existsSync(join(dir, ".plan", planId))) return dir;
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return resolve(process.cwd());
-}
-
-/**
- * Scan a plan directory (`.plan/<planId>`) for the task's spec section by
- * looking through all `wave-*.md` files. Returns the first matching section.
- */
-function scanPlanDirForTask(planDir: string, taskCode: string): string {
-  let waveFiles: string[] = [];
-  try {
-    waveFiles = readdirSync(planDir)
-      .filter(f => f.startsWith("wave-") && f.endsWith(".md"))
-      .map(f => join(planDir, f));
-  } catch {
-    return "";
-  }
-  for (const waveFile of waveFiles) {
-    const content = readTextIfExists(waveFile);
-    const section = content ? extractTaskSection(content, taskCode) : "";
-    if (section) return section;
-  }
-  return "";
-}
-
-/**
- * Extract the `## Txx` section for a task from spec content. Returns "" when
- * no such section exists.
- */
-function extractTaskSection(specContent: string, taskCode: string): string {
-  const lines = specContent.split(/\r?\n/);
-  const taskHeadingRe = new RegExp(`^#{2,3}\\s+(?:-\\s+)?(?:\\[[ xX]\\]\\s+)?${taskCode}\\b`);
-  let inTask = false;
-  const taskSection: string[] = [];
-
-  for (const line of lines) {
-    if (!inTask) {
-      if (taskHeadingRe.test(line.trim())) {
-        inTask = true;
-        taskSection.push(line);
-      }
-      continue;
-    }
-    if (/^#{1,2}\s+/.test(line.trim())) {
-      break; // Next task section (## or higher heading)
-    }
-    taskSection.push(line);
-  }
-  return taskSection.join("\n").trim();
-}
-
-interface RenderContext {
-  identity: {
-    urn: string;
-    code: string;
-    wave: string;
-    modelTier: ModelTier;
-    riskTier: RiskTier;
-    attempts: number;
-    maxAttempts: number;
-  };
-  scope: { ownerFiles: readonly string[]; readOnlyRefs: readonly string[] };
-  spec: {
-    title: string;
-    exactSpecExcerpt: string;
-    doNotExcerpt: string;
-    acceptanceCriteria: readonly string[];
-    verifyCommands: readonly string[];
-    commitTemplate: string;
-  };
-  cognitiveContext: {
-    siblingProofs: readonly { code: string; envelopeSha256: string }[];
-    matchedInvariants: readonly { id: string; rule: string }[];
-    linkedAdrs: readonly { urn: string; title: string }[];
-    pitfalls: readonly { summary: string; failurePattern: string; file: string }[];
-    evidenceIds: readonly string[];
+  task: PlanTaskIR,
+  ownerFiles: readonly string[]
+): CognitiveMicroBrief["cognitiveContext"] {
+  const twoHop = queryTwoHopContext(store, task.urn);
+  const siblingProofs = twoHop.siblingTasksOnSameFiles.slice(-2).map((sibling) => ({
+    code: sibling.code,
+    envelopeSha256: readEnvelopeSha256(store, sibling.code),
+  }));
+  return {
+    siblingProofs,
+    matchedInvariants: twoHop.matchedInvariants.map((invariant) => ({
+      id: invariant.urn.split(":").pop() ?? invariant.urn,
+      rule: invariant.rule ?? "",
+    })),
+    linkedAdrs: twoHop.linkedAdrs.map((adr) => ({ urn: adr.urn, title: adr.title })),
+    pitfalls: recallPitfallsForPaths(store, [...ownerFiles], 3).map((pitfall) => ({
+      summary: pitfall.summary,
+      failurePattern: pitfall.failure_pattern,
+      file: pitfall.owner_files[0] ?? "",
+    })),
+    evidenceIds: task.projections.evidence?.evidence_ids ?? [],
   };
 }
 
-function renderMicroBrief(ctx: RenderContext): { markdown: string; truncated: boolean } {
-  const lines: string[] = [];
-
-  lines.push(`# Micro-Brief: ${ctx.identity.code} (${ctx.identity.wave})`);
-  lines.push("");
-  lines.push(`**URN:** \`${ctx.identity.urn}\``);
-  lines.push(`**Model:** ${ctx.identity.modelTier} | **Risk:** ${ctx.identity.riskTier} | **Attempt:** ${ctx.identity.attempts}/${ctx.identity.maxAttempts}`);
-  lines.push("");
-
-  lines.push("## Scope (Write Allowlist)");
-  for (const f of ctx.scope.ownerFiles) lines.push(`- \`${f}\``);
-  if (ctx.scope.readOnlyRefs.length > 0) {
-    lines.push("");
-    lines.push("### Read-Only Refs");
-    for (const f of ctx.scope.readOnlyRefs) lines.push(`- \`${f}\``);
-  }
-  lines.push("");
-
-  lines.push("## Exact Spec & DO / DO-NOT");
-  lines.push("");
-  lines.push("### Spec");
-  lines.push(ctx.spec.exactSpecExcerpt || "_(none)_");
-  lines.push("");
-  if (ctx.spec.doNotExcerpt) {
-    lines.push("### DO NOT");
-    lines.push(ctx.spec.doNotExcerpt);
-    lines.push("");
-  }
-  lines.push("### Acceptance Criteria");
-  for (const ac of ctx.spec.acceptanceCriteria) lines.push(`- [ ] ${ac}`);
-  lines.push("");
-  lines.push("### Verify Commands");
-  for (const cmd of ctx.spec.verifyCommands) lines.push(`\`\`\`sh\n${cmd}\n\`\`\``);
-  lines.push("");
-  lines.push("### Commit Template");
-  lines.push(`\`${ctx.spec.commitTemplate}\``);
-  lines.push("");
-
-  lines.push("## Cognitive Context (2-Hop + Pitfalls)");
-  lines.push("");
-
-  if (ctx.cognitiveContext.siblingProofs.length > 0) {
-    lines.push("### Last 2 Sibling Proofs (Same Files)");
-    for (const s of ctx.cognitiveContext.siblingProofs) {
-      lines.push(`- \`${s.code}\` → \`${s.envelopeSha256.slice(0, 16)}...\``);
-    }
-    lines.push("");
-  }
-
-  if (ctx.cognitiveContext.matchedInvariants.length > 0) {
-    lines.push("### Matched Invariants");
-    for (const i of ctx.cognitiveContext.matchedInvariants) {
-      lines.push(`- **${i.id}**: ${i.rule}`);
-    }
-    lines.push("");
-  }
-
-  if (ctx.cognitiveContext.linkedAdrs.length > 0) {
-    lines.push("### Linked ADRs");
-    for (const a of ctx.cognitiveContext.linkedAdrs) {
-      lines.push(`- \`${a.urn}\` — ${a.title}`);
-    }
-    lines.push("");
-  }
-
-  if (ctx.cognitiveContext.pitfalls.length > 0) {
-    lines.push("### Top 3 Redacted Pitfalls");
-    for (const p of ctx.cognitiveContext.pitfalls) {
-      lines.push(`- **${p.file}**: ${p.summary} (pattern: \`${p.failurePattern}\`)`);
-    }
-    lines.push("");
-  }
-
-  if (ctx.cognitiveContext.evidenceIds.length > 0) {
-    lines.push("### Evidence References");
-    for (const id of ctx.cognitiveContext.evidenceIds) {
-      lines.push(`- ${id}`);
-    }
-    lines.push("");
-  }
-
-  const markdown = lines.join("\n");
-  const maxChars = 3200;
-  const truncated = markdown.length > maxChars;
-  return { markdown: truncated ? markdown.slice(0, maxChars) + "\n\n…[truncated]" : markdown, truncated };
+function readEnvelopeSha256(store: BrainStorageDriver, taskCode: string): string {
+  const proof = store.get(
+    "SELECT envelope_sha256 FROM proof_ledger WHERE task_code = ? ORDER BY recorded_at DESC LIMIT 1;",
+    taskCode
+  ) as { envelope_sha256: string } | undefined;
+  return proof?.envelope_sha256 ?? "";
 }
+
+function extractTaskSpec(bundle: LoadedPlanBundle, taskCode: string, waveId: string): string {
+  const wave = bundle.manifest.waves.find((candidate) => candidate.id === waveId);
+  const specCandidate = wave?.spec_file;
+  if (!specCandidate) return "";
+  const specPath = resolveSpecPath(bundle.source_path, specCandidate);
+  if (!specPath || !existsSync(specPath)) return "";
+  const content = readFileSync(specPath, "utf8");
+  const heading = new RegExp(`^#{1,6}\\s+.*\\b${escapeRegExp(taskCode)}\\b.*$`, "m");
+  const match = heading.exec(content);
+  if (!match) return "";
+  const start = match.index + match[0].length;
+  const nextHeading = content.slice(start).search(/^#{1,6}\s+/m);
+  const end = nextHeading < 0 ? content.length : start + nextHeading;
+  return content.slice(start, end).trim();
+}
+
+function resolveSpecPath(sourcePath: string, specFile: string): string | null {
+  const absolute = resolve(specFile);
+  if (existsSync(absolute)) return absolute;
+  const relative = join(dirname(sourcePath), specFile);
+  return existsSync(relative) ? relative : null;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export type { DocumentNodeIR, ExecutionPolicy };

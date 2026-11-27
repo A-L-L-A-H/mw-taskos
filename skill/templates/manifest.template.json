@@ -23,11 +23,23 @@
   "waves": [
     {
       "id": "W0",
-      "title": "Wave 0 — Foundation",
+      "title": "Wave 0: Foundation",
       "wave_file": ".plan/my-plan/waves/W0.json",
       "spec_file": ".plan/my-plan/specs/W0.md",
       "depends_on": []
     }
   ],
-  "documents": []
+  "documents": [
+    {
+      "urn": "urn:mw:doc:my-org/my-repo:evidence-ledger",
+      "slug": "evidence-ledger",
+      "layer": "evidence",
+      "title": "Evidence ledger for my-plan",
+      "path": ".plan/my-plan/evidence/evidence-ledger.json",
+      "source_type": "workspace",
+      "accessed_at": "YYYY-MM-DD",
+      "claims": ["Replace this with one claim supported by a verified source"],
+      "confidence": "high"
+    }
+  ]
 }

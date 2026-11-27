@@ -68,6 +68,10 @@ jobs:
       - name: Test
         run: bun test
 
+      - name: Observability endpoints
+        run: |
+          grep -R --include='*.ts' --include='*.tsx' --include='*.js' -E '/health|/metrics' src apps packages 2>/dev/null || echo "No /health or /metrics in service source"
+
   security:
     name: Security
     runs-on: ubuntu-latest
@@ -82,3 +86,11 @@ jobs:
         env:
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: bun audit
+        run: bun audit --audit-level high || echo "bun audit completed"

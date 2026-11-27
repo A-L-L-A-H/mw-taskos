@@ -4,6 +4,7 @@
  */
 
 import type { PlanTaskIR } from "./types.js";
+import { validateEvidenceLedgerEntry as validateEntry } from "./evidence-ledger-validation.js";
 
 export interface TaskQualityViolation {
   readonly code: string;
@@ -12,6 +13,8 @@ export interface TaskQualityViolation {
   readonly waveId: string;
   readonly path?: string;
 }
+
+export { validateEntry as validateEvidenceLedgerEntry };
 
 const NON_BINARY_WORDS = [
   "bagus", "rapih", "proper", "better", "modern",
@@ -164,31 +167,4 @@ export function validateTaskQuality(
   violations.push(...checkEvidenceReferences(task).map(v => ({ ...v, waveId })));
 
   return violations;
-}
-
-export function validateEvidenceLedgerEntry(entry: unknown): TaskQualityViolation | null {
-  if (!entry || typeof entry !== "object") {
-    return { code: "EVIDENCE_INVALID", message: "Entry must be an object", taskCode: "", waveId: "" };
-  }
-  const e = entry as Record<string, unknown>;
-  if (!e.id || typeof e.id !== "string" || !/^EV-\d{3,}$/.test(e.id)) {
-    return { code: "EVIDENCE_ID_UNKNOWN", message: `Invalid evidence ID: ${e.id}`, taskCode: "", waveId: "" };
-  }
-  const validTypes = ["paper", "github", "docs", "workspace", "blog", "other"];
-  if (!e.source_type || !validTypes.includes(e.source_type as string)) {
-    return { code: "EVIDENCE_INVALID", message: `Invalid source_type: ${e.source_type}`, taskCode: "", waveId: "" };
-  }
-  if (!e.url || typeof e.url !== "string") {
-    return { code: "EVIDENCE_INVALID", message: "Missing URL", taskCode: "", waveId: "" };
-  }
-  if (!e.accessed_at || typeof e.accessed_at !== "string") {
-    return { code: "EVIDENCE_INVALID", message: "Missing accessed_at", taskCode: "", waveId: "" };
-  }
-  if (!e.claim || typeof e.claim !== "string") {
-    return { code: "EVIDENCE_INVALID", message: "Missing claim", taskCode: "", waveId: "" };
-  }
-  if (e.verified === true && (!e.accessed_at || !/^\d{4}-\d{2}-\d{2}$/.test(e.accessed_at as string))) {
-    return { code: "EVIDENCE_UNVERIFIED", message: "Verified entries must have valid accessed_at date", taskCode: "", waveId: "" };
-  }
-  return null;
 }

@@ -1,84 +1,112 @@
 ---
 name: plan-taskos
-description: Plan and execute multi-step features as atomic micro-tasks with a local SQLite Cognitive Brain, DAG-Merkle proof-carrying completion, disjoint write-ownership guarantees, and multi-plane projections (`.plan/` Markdown, TaskOS v2, Docs, GitHub Issues, ORM, `/swarm`) — in MoonWitness or any external Git repository via `plan-taskos` CLI + stdio MCP.
+description: Plan and execute multi-step features as atomic micro-tasks with a local SQLite Cognitive Brain, DAG-Merkle proof-carrying completion, disjoint write-ownership guarantees, and multi-plane projections (`.plan/` Markdown, TaskOS v2, Docs, GitHub Issues, ORM, `/swarm`) in MoonWitness or any external Git repository via `plan-taskos` CLI and stdio MCP.
 ---
 
 # Plan-TaskOS: Cognitive WorkGraph OS
 
-Use this skill when you need to: plan a multi-step feature as sharded waves of 1–5 file micro-tasks, execute those micro-tasks autonomously with per-task verification and cryptographic completion proofs, query a fast local Brain (2-hop knowledge graph, hybrid BM25 recall, episodic pitfalls), or fan out disjoint `/swarm` workers across a ready DAG frontier.
+Use this skill to plan a multi-step feature as sharded waves of 1 to 3 file micro-tasks, execute each micro-task with verification and a cryptographic completion proof, query a local Brain through a 2-hop knowledge graph and episodic pitfalls, or emit disjoint `/swarm` worker briefs from a ready DAG frontier.
 
-The `plan-taskos` CLI runs **offline in ANY Git repository** with zero external services — plans live as human-readable Markdown + JSON shards under `.plan/`, and the Cognitive Brain is a gitignored local SQLite database rebuilt deterministically from Git in `<150ms`.
+The CLI runs offline in any Git repository. Plans live as human-readable Markdown and JSON shards under `.plan/`, and the Brain is a gitignored local SQLite database rebuilt from Git.
 
-## 1. When to Use
+## 1. Research-First Audit Protocol
 
-- **Planning:** decompose a feature, migration, audit, or refactor into atomic micro-tasks (1–3 owned files, 1–5 binary acceptance criteria, 1 verify command, 1 atomic commit each).
-- **Executing:** run the Flash Autonomous Loop (§3) — claim next ready task, implement, verify, seal proof, commit — without ever holding more than one task's context.
-- **Querying:** ask the Brain what to do next (`next`), why a file matters (`impact`), or what past failures touched these files (`recall`).
-- **Orchestrating:** export disjoint worker briefs for parallel `/swarm` execution (`export-swarm`) with guaranteed non-overlapping `owner_files`.
+Complete this protocol before authoring a task. If no source is verified, report the evidence gap and stop.
 
-## 2. Authoring Protocol (Plan Bundles)
+1. Define the decision the plan must make and the failure mode it must prevent.
+2. Build an evidence ledger at `.plan/<plan-id>/evidence/evidence-ledger.json`. One entry carries one claim. Record `id`, `source_type`, `title`, `url`, `accessed_at`, `claim`, `relevance`, `confidence`, and `verified`. Set `verified: true` only after opening the source in the same run.
+3. Search papers, GitHub trending, engineering blogs, and local repo rules. Use trending only to identify common patterns to avoid. It is not proof that a design is correct.
+4. Deduplicate claims by URL and claim text. Conflicting claims stay separate with different IDs.
+5. Write the ADR. State the mainstream pattern, the deliberate departure, and the evidence IDs that support the departure.
+6. Check invariants from workspace rules and repository gates before decomposition. Name the command that proves each invariant.
+7. Break the decision into micro-tasks only after steps 1 to 6 are complete.
+
+Evidence examples verified on 2026-11-27:
+- `EV-001` from `https://arxiv.org/abs/2511.04064` states that success in end-to-end software development agents depends on task decomposition and collaboration strategy, with requirement omission and inadequate self-verification as primary bottlenecks. Relevance: split work into small verifiable tasks and carry self-verification commands in every task.
+- `EV-002` from `https://arxiv.org/abs/2611.23260` describes agent engineering across requirements, design, implementation, testing, and maintenance. Relevance: plan as a lifecycle with gates instead of one large prompt.
+- `EV-003` from `https://arxiv.org/abs/2610.39109` states that a claim resting only on an agent's own report is not proven. Relevance: attach evidence IDs and verify claims through commands.
+- `EV-004` from `https://arxiv.org/abs/2503.16416` surveys evaluation methods across planning, tool use, benchmarks, and evaluation frameworks. Relevance: define a verify command for each task instead of relying on prose.
+
+## 2. When to Use
+
+- Planning: decompose a feature, migration, audit, or refactor into atomic micro-tasks with 1 to 3 owned files, 1 to 5 binary acceptance criteria, 1 verify command, and 1 atomic commit each.
+- Executing: run the Flash Autonomous Loop in section 4. Claim the next ready task, implement, verify, seal the proof, and commit without holding more than one task's context.
+- Querying: ask the Brain what to do next (`next`), why a file matters (`impact`), or what past failures touched these files (`recall`).
+- Orchestrating: emit disjoint worker briefs for parallel `/swarm` execution with `export-swarm`.
+
+## 3. Authoring Protocol (Plan Bundles)
 
 A plan is a sharded bundle under `.plan/<plan-id>/`:
 
 ```
 .plan/<plan-id>/
-  manifest.json          # header, execution_policy, projections, wave registry
-  ADR-NNN-<slug>.md      # immutable architectural decisions
-  waves/W{n}-<slug>.json # structured 6-plane task IR (5–15 tasks per shard)
-  specs/W{n}-<slug>.md   # rich fenced code specs keyed 1:1 by task code
-  evidence/Txx.proof.json # runner-sealed proof envelopes (append-only)
-.plan/<plan-id>.md       # projected Master Checklist + Progress Ledger
+  manifest.json            header, execution_policy, projections, wave registry
+  ADR-NNN-<slug>.md        immutable architectural decisions
+  waves/W{n}-<slug>.json   structured 6-plane task IR (5 to 15 tasks per shard)
+  specs/W{n}-<slug>.md     rich fenced code specs keyed 1:1 by task code
+  evidence/evidence-ledger.json
+  evidence/Txx.proof.json  runner-sealed proof envelopes
+.plan/<plan-id>.md          projected Master Checklist and Progress Ledger
 ```
 
-Scaffold a starter bundle that passes lint out of the box:
+Scaffold a starter bundle:
 
 ```bash
 plan-taskos init my-feature --title "My Feature"
-# or copy the minimal templates in this skill's templates/ directory:
-#   templates/manifest.template.json  -> .plan/<plan-id>/manifest.json
-#   templates/wave.template.json      -> .plan/<plan-id>/waves/W0.json
-#   templates/adr.template.md         -> .plan/<plan-id>/ADR-001-<plan-id>.md
-#   templates/spec.template.md        -> .plan/<plan-id>/specs/W0.md
 ```
 
-Sizing rules: shard waves so each holds 5–15 micro-tasks (~4–8 KB per wave JSON); keep specs rich in the `.md` shards, keep structure strict in the `.json` shards; validate everything with `plan-taskos lint` (AJV schemas + 1:1 spec parity + Disjoint Write-Ownership Prover + cycle check + proof-chain check; exits 1 on any error).
+Or copy the templates in this skill's templates directory. Fill the evidence ledger before filling task bodies. Validate with `plan-taskos lint`. It checks AJV schemas, spec parity, disjoint write ownership, cycles, task size, acceptance wording, and proof-chain integrity. It exits 1 on any error.
 
-## 3. Flash Autonomous Loop (5 Commands)
+Task size rules:
+- 1 to 3 owner files per task.
+- 1 to 5 acceptance criteria per task.
+- Each criterion must be testable as true or false.
+- 1 verify command that exits 0 on success.
+- Owner files must not overlap with any other task in the same frontier.
 
-Run one micro-task per cycle, fully autonomously:
+Antislop rules for task text:
+- No em dashes. Use a comma, period, or colon.
+- No `AI Powered`, `Revolutionary`, `Next Generation`, `Seamless`, `Cutting Edge`, `Game Changer`, `Paradigm Shift`, `Best Practice`, or `State of the Art`.
+- No `bagus`, `rapih`, `proper`, `better`, `modern`, `user-friendly`, `clean`, `nice`, `good`, `best`, `optimized`, `robust`, `scalable`, `efficient`, `intuitive`, `elegant`, or `smooth` without a measurable check.
+- Replace a vague claim with a command and an expected output.
 
-```
-1. plan-taskos reindex                      # rebuild Brain from Git (<150ms)
-2. plan-taskos next --claim                 # O(1) Micro-Brief for next ready task + TTL lease
-3. (edit ONLY the task's owner_files)       # scope membrane blocks anything else
-4. plan-taskos complete <task-id> --commit  # verify + scope check + seal proof + atomic commit
-5. plan-taskos sync                         # project to .plan/*.md / TaskOS / docs / GitHub / ORM
+Bad: `Make the validator more robust and user-friendly.`
+Good: `validator.ts rejects owner_files.length > 3 with code TASK_TOO_LARGE.`
+
+## 4. Flash Autonomous Loop (5 Commands)
+
+```text
+1. plan-taskos reindex
+2. plan-taskos next --claim
+3. Edit only the task's owner_files
+4. plan-taskos complete <task-id> --commit
+5. plan-taskos sync
 ```
 
 Notes:
-- `next --claim` acquires a SQLite `BEGIN IMMEDIATE` lease; stale leases are reaped automatically, so parallel agents never double-claim.
-- `complete` verifies all acceptance criteria, scrubs secrets, fails closed if `git diff` touches files outside `owner_files`, and seals a DAG-Merkle proof referencing its predecessors' proof hashes (parallel-safe, no linear chain conflicts).
-- Failed verification escalates model tier `flash -> neon -> argon` and trips to `blocked` after `max_attempts_per_task`; use `plan-taskos fail <id> --reason <m>` to record the episode, `block` to park it.
-- After a burst of execution, run `plan-taskos sleep` for Non-REM episodic consolidation: decays stale episodes, clusters repeated pitfalls, and drafts constitutional invariant proposals (never auto-promoted — `automatedPromotionAllowed: false`).
+- `next --claim` acquires a SQLite `BEGIN IMMEDIATE` lease. Stale leases are reaped so parallel agents do not double-claim.
+- `complete` verifies commands, checks scope, scrubs secrets, and seals a DAG-Merkle proof that references predecessor proof hashes.
+- Failed verification escalates model tier from flash to neon to argon and blocks the task after `max_attempts_per_task`. Use `plan-taskos fail <id> --reason <msg>`.
+- Run `plan-taskos sleep` after a burst of execution for episodic consolidation. Invariant proposals are never promoted automatically.
 
-## 4. Brain Queries
+## 5. Brain Queries
 
 ```bash
-plan-taskos recall "why does the lease manager retry BEGIN IMMEDIATE"   # hybrid BM25 + optional Ollama recall
-plan-taskos impact src/runner/lease-manager.ts                          # 2-hop blast radius
-plan-taskos dag                                                          # wave stats, frontier, Boss Critical Path
+plan-taskos recall "why does the lease manager retry BEGIN IMMEDIATE"
+plan-taskos impact src/runner/lease-manager.ts
+plan-taskos dag
 ```
 
-## 5. Multi-Plane Projections & Orchestration
+## 6. Multi-Plane Projections and Orchestration
 
-`plan-taskos sync [--target md|taskos|docs|github|orm] [--check]` runs the Split-Authority projection bus. Each plane owns disjoint fields and no-ops on unchanged content (normalized SHA-256 fencing):
+`plan-taskos sync [--target md|taskos|docs|github|orm] [--check]` runs a Split-Authority projection bus. Each plane owns disjoint fields and skips unchanged content.
 
-- **Git plan bundle** owns specs, DAG, `owner_files`, verify commands, proofs.
-- **`.plan/<id>.md`** is projected deterministically (Desktop-Observatory compatible).
-- **TaskOS v2** (`docs/tasks/tasks.json`) rolls statuses/priorities up bijectively.
-- **Docs** gets ADR/spec registry entries and `INV-006` doc-impact triggers when owner files touch routes/models/packages.
-- **GitHub Issues** fold adaptively (`plan` = 1 master issue, `wave` default = one checklist issue per wave, `task` = 1:1 parity) inside managed fences; human notes are preserved verbatim.
-- **ORM** maps Plan -> project, Wave -> milestone, Task -> task (URN in `external_ref`), AC -> 1:1 `ai.acceptance_criterion`.
+- Git plan bundle owns specs, DAG, owner files, verify commands, and proofs.
+- `.plan/<id>.md` is projected deterministically for Desktop Observatory.
+- TaskOS v2 rolls statuses and priorities up bijectively.
+- Docs gets ADR and spec registry entries.
+- GitHub Issues fold adaptively by plan, wave, or task inside managed fences. Human notes are preserved.
+- ORM maps Plan to project, Wave to milestone, Task to task, and AC to acceptance criterion.
 
 For parallel swarms:
 
@@ -86,43 +114,35 @@ For parallel swarms:
 plan-taskos export-swarm [plan-id] --wave W1 --max-parallel 4
 ```
 
-emits disjoint worker briefs (model tier per task risk) ready for a `/swarm` dispatcher.
-
-## 6. MCP Server
-
-Run the standalone stdio JSON-RPC MCP server (read-only by default):
-
-```bash
-plan-taskos mcp                # read tools only
-plan-taskos mcp --allow-write  # enable controlled write tools
-```
+## 7. MCP Server
 
 Read tools: `plan_list`, `plan_dag`, `plan_next`, `plan_recall`, `plan_impact`, `plan_graph`.
-Write tools (require `--allow-write`): `plan_claim`, `plan_verify`, `plan_complete`, `plan_fail`, `plan_sync`.
+Write tools that require `--allow-write`: `plan_claim`, `plan_verify`, `plan_complete`, `plan_fail`, `plan_sync`.
 
-Ready-to-paste client entry: see `mcp-manifest.json` next to this file.
+```bash
+plan-taskos mcp
+plan-taskos mcp --allow-write
+```
 
-## 7. Git Hygiene Invariants
+See `mcp-manifest.json` next to this file for a client entry.
 
-- The Brain DB and lease mirrors are always gitignored: `.plan/.brain/` and `.plan/*/.leases.local.json` must never be committed.
-- Every task lands as one atomic `git commit --only <owner-files>`; never `git add -A`, never push proof secrets (episodes and proofs pass through `redactSensitiveText`).
-- On Windows PowerShell, chain commands with `; if ($?) { ... }` — never `&&`.
+## 8. Git Hygiene Invariants
 
-## 8. Boundaries (What This Skill Is NOT)
+- The Brain DB and lease mirrors are gitignored. Never commit `.plan/.brain/` or `.plan/*/.leases.local.json`.
+- Every task lands as one atomic `git commit --only <owner-files>`. Never use `git add -A`.
+- On Windows PowerShell, chain commands with `; if ($?) { ... }`, not `&&`.
+- Never push, create a PR, create a GitHub issue, or merge without an explicit user request.
+- CI must be green before any merge. Never force-merge a failing PR.
 
-- ❌ **Not a swarm worker daemon.** `export-swarm` emits disjoint worker briefs only; execution is owned by the host repo's orchestrator (e.g. `mw-xv` `/swarm` + `AGENTS.md`).
-- ❌ **Not an ORM schema owner.** `orm-http.adapter.ts` builds HTTP payloads for `orm-project` endpoints; it never defines Project/Milestone/Task DB models.
-- ❌ **Not a Web UI.** The `.plan/<id>.md` projection is consumed by Desktop Observatory (`mw-xv/apps/desktop`).
-- ❌ **Not a cloud-AI client.** Semantic recall is strictly loopback (SSRF guard); any local service implementing `POST /api/embeddings` works — no vendor lock-in, no API keys.
-- ❌ **Not a product-specific telemetry sink.** Events are exposed as plain functions for any OTLP/OTel collector, chat pager, or notification bridge.
-- ❌ **Not authentication or multi-tenancy.** Runs offline in any Git repo with zero external services.
+## 9. Boundaries (What This Skill Is NOT)
+
+- Not a swarm worker daemon. `export-swarm` emits briefs only.
+- Not an ORM schema owner. The HTTP adapter builds payloads only.
+- Not a Web UI. The Markdown projection is consumed by Desktop Observatory.
+- Not a cloud-AI client. Semantic recall is loopback only.
+- Not a telemetry sink. Events are plain functions for any collector.
+- Not authentication or multi-tenancy.
 
 ## 10. Workspace Rule (MoonWitness)
 
-In the MoonWitness workspace there is exactly **one `.plan/`** at the workspace root (`/repo/.plan/`). Do not create `.plan/` inside individual `mw-*/` repos or worktrees. The CLI's `--repo` flag should point to the workspace root in that case.
-
-## 7. Git Hygiene Invariants
-
-- The Brain DB and lease mirrors are always gitignored: `.plan/.brain/` and `.plan/*/.leases.local.json` must never be committed.
-- Every task lands as one atomic `git commit --only <owner-files>`; never `git add -A`, never push proof secrets (episodes and proofs pass through `redactSensitiveText`).
-- On Windows PowerShell, chain commands with `; if ($?) { ... }` — never `&&`.
+There is exactly one `.plan/` at the workspace root. Do not create `.plan/` inside individual `mw-*/` repos or worktrees. Point `--repo` at the workspace root.

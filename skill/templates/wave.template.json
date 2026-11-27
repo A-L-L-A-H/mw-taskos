@@ -2,13 +2,13 @@
   "schema_version": "1.0.0",
   "plan_id": "my-plan",
   "wave_id": "W0",
-  "title": "Wave 0 — Foundation",
+  "title": "Wave 0: Foundation",
   "tasks": [
     {
       "urn": "urn:mw:work:my-org/my-repo:my-plan:W0/T01",
       "code": "T01",
       "kind": "task",
-      "title": "Example first task: replace with a real 1-3 file micro-task",
+      "title": "Add pure example function with a direct return value",
       "lifecycle": {
         "status": "backlog",
         "delivery_stage": "local",
@@ -34,16 +34,23 @@
       "verification": {
         "commands": [
           {
-            "cmd": "node --version",
+            "cmd": "bun --filter @moonwitness/plan-taskos typecheck",
             "expected_exit_code": 0
           }
         ],
         "acceptance_criteria": [
-          "Replace this criterion with a binary check for the task's outcome"
+          "example() returns the exact string replace me",
+          "typecheck exits 0"
         ]
       },
       "projections": {
-        "taskos_code": "T01"
+        "taskos_code": "T01",
+        "evidence": {
+          "ledger_path": ".plan/my-plan/evidence/evidence-ledger.json",
+          "evidence_ids": ["EV-001"],
+          "mainstream_pattern": "Broad utility function mixing validation and side effects",
+          "deliberate_departure": "One pure function with one return path verified by a direct unit test"
+        }
       }
     }
   ]

@@ -5,7 +5,7 @@
  * (`docs/tasks/tasks.schema.json` compatible) with bijective status/priority
  * mapping, reciprocal `dependsOn`/`blocks` edges, and lossless `metadata.urn`
  * linkage. Also projects plan ADRs, wave specs, and evidence summaries into
- * the 5-layer document ontology (`raw | brain | wiki | blueprints | specs`).
+ * the document ontology (`raw | brain | wiki | blueprints | specs | evidence`).
  */
 
 import type {
@@ -65,7 +65,11 @@ export interface TaskosV2Task {
   readonly scope: { readonly packages: readonly string[]; readonly files: readonly string[] };
   readonly acceptanceCriteria: readonly TaskosV2AcceptanceCriterion[];
   readonly validation: { readonly commands: readonly string[]; readonly expected: string };
-  readonly evidence: { readonly paths: readonly string[]; readonly detailFile: string | null; readonly commitSha: string | null };
+  readonly evidence: {
+    readonly paths: readonly string[];
+    readonly detailFile: string | null;
+    readonly commitSha: string | null;
+  };
   readonly sourceRef: { readonly file: string };
   readonly metadata: {
     readonly plan_urn: string;
@@ -76,7 +80,7 @@ export interface TaskosV2Task {
 
 export interface TaskosV2Document {
   readonly slug: string;
-  readonly layer: "raw" | "brain" | "wiki" | "blueprints" | "specs";
+  readonly layer: "raw" | "brain" | "wiki" | "blueprints" | "specs" | "evidence";
   readonly title: string;
   readonly body: string;
   readonly tags: readonly string[];
@@ -284,7 +288,9 @@ function projectTaskToTaskosV2(
  * Merge a projected TaskOS v2 patch into an existing registry, preserving all
  * unrelated records untouched and enforcing reciprocal dependsOn/blocks edges.
  */
-export function mergeTaskosV2Patch<T extends { code: string; dependsOn?: readonly string[]; blocks?: readonly string[] }>(
+type TaskosV2PatchTask = { code: string; dependsOn?: readonly string[]; blocks?: readonly string[] };
+
+export function mergeTaskosV2Patch<T extends TaskosV2PatchTask>(
   existingRegistry: { tasks: T[] } & Record<string, unknown>,
   projected: readonly Omit<T, "blocks">[]
 ): { tasks: T[] } & Record<string, unknown> {
