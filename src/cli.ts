@@ -76,7 +76,9 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
     if (arg.startsWith("--")) {
       const key = arg.slice(2);
       const next = argv[i + 1];
-      if (next !== undefined && !next.startsWith("--")) {
+      if (key === "claim" && argv[i + 2] && !argv[i + 2]!.startsWith("--")) {
+        flags[key] = true;
+      } else if (next !== undefined && !next.startsWith("--")) {
         flags[key] = next;
         i++;
       } else {
