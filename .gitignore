@@ -1,6 +1,40 @@
+# Standard .gitignore for MoonWitness repos
+
+# Secrets and local env
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# Dependencies
 node_modules/
+.venv/
+venv/
+
+# Build outputs
 dist/
+build/
+target/
+coverage/
+*.tsbuildinfo
+
+# Logs and temp
 *.log
 *.tmp
+.DS_Store
+Thumbs.db
+
+# Local tool state (workspace-level variants only)
+.claude/
+.playwright-mcp/
+.scratch-archive/
+
+# Binaries (built locally, not committed)
+*.exe
+*.dll
+*.so
+
+# TaskOS local runtime state
 .plan/.brain/
 .plan/*/.leases.local.json
+
