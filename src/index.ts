@@ -12,6 +12,7 @@ export * from "./core/redaction.js";
 export * from "./core/types.js";
 export * from "./core/loader.js";
 export * from "./core/validator.js";
+export * from "./core/verify-policy.js";
 export * from "./core/disjoint-prover.js";
 export * from "./core/dag.js";
 export * from "./core/authority.js";

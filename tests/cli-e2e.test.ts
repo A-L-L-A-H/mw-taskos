@@ -99,7 +99,7 @@ async function seedBundle(repo: string): Promise<void> {
         graph: { depends_on: [] },
         knowledge: { spec_files: [], adr_files: [], invariant_urns: [], doc_urns: [] },
         verification: {
-          commands: [{ cmd: "node --version", expected_exit_code: 0 }],
+          commands: [{ cmd: "node -e \"process.exit(0)\"", expected_exit_code: 0 }],
           acceptance_criteria: ["node exists"],
         },
         projections: { taskos_code: "T01" },
@@ -114,7 +114,7 @@ async function seedBundle(repo: string): Promise<void> {
         graph: { depends_on: ["T01"] },
         knowledge: { spec_files: [], adr_files: [], invariant_urns: [], doc_urns: [] },
         verification: {
-          commands: [{ cmd: "node --version", expected_exit_code: 0 }],
+          commands: [{ cmd: "node -e \"process.exit(0)\"", expected_exit_code: 0 }],
           acceptance_criteria: ["node exists"],
         },
         projections: { taskos_code: "T02" },

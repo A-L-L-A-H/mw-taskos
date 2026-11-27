@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import type { LoadedPlanBundle, PlanManifest, WaveDefinition, PlanTaskIR, DocumentNodeIR, ProofEnvelope } from "./types.js";
 import { normalizeRepoPath, globMatchesPath } from "./paths.js";
 import { canonicalJson, sha256Hex } from "./redaction.js";
+import { validateTaskVerifyCommands, type VerifyCommandPolicyOptions } from "./verify-policy.js";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Ajv2020Module: any = createRequire(import.meta.url)("ajv/dist/2020.js");
 import * as formatsModule from "ajv-formats";
@@ -182,9 +183,14 @@ function findTaskByCode(bundle: LoadedPlanBundle, code: string): PlanTaskIR | nu
   return null;
 }
 
+export interface ValidatePlanBundleOptions {
+  readonly invariants?: readonly RepoInvariantRule[];
+  readonly verifyPolicy?: VerifyCommandPolicyOptions;
+}
+
 export async function validatePlanBundle(
   bundle: LoadedPlanBundle,
-  options?: { invariants?: readonly RepoInvariantRule[] }
+  options?: ValidatePlanBundleOptions
 ): Promise<PlanValidationResult> {
   await getValidators();
 
@@ -334,6 +340,19 @@ export async function validatePlanBundle(
       warnings.push({
         code: "INVARIANT_MATCH",
         message: `Task ${task.code} matches invariants: ${matched.join(", ")}`,
+        taskCode: task.code,
+        waveId,
+      });
+    }
+  }
+
+  // 7. V30: Realistic Verify Command Policy
+  for (const { task, waveId } of allTasks) {
+    const verifyViolations = validateTaskVerifyCommands(task, options?.verifyPolicy);
+    for (const violation of verifyViolations) {
+      errors.push({
+        code: violation.code,
+        message: `Task ${task.code} verify command rejected (V30): ${violation.reason} [${violation.matchedRule}] -> "${violation.cmd}"`,
         taskCode: task.code,
         waveId,
       });
