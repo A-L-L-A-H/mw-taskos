@@ -22,6 +22,7 @@
  *   sync [--target ...] [--check]     run Split-Authority projection adapters
  *   intake --github-issue <json>      convert GitHub issue JSON into intake draft
  *   export-swarm [plan-id]            disjoint /swarm briefs
+ *   doctor                            local health check (brain, proof, DAG, leases)
  *   mcp [--allow-write]               start stdio JSON-RPC MCP server
  *
  * Global flags: --json, --plan <id>, --repo <path>, --check, --apply
@@ -445,6 +446,51 @@ async function cmdExportSwarm(repoRoot: string, args: ParsedArgs, json: boolean)
   }
 }
 
+async function cmdDoctor(repoRoot: string, json: boolean): Promise<void> {
+  const checks: Array<{ name: string; ok: boolean; detail: string }> = [];
+
+  // 1. Plan bundles discoverable and lint-clean
+  const bundles = await discoverPlans(repoRoot);
+  for (const bundle of bundles) {
+    const validation = await validatePlanBundle(bundle);
+    const proof = proveDisjointOwnership(allTasks(bundle));
+    const dag = buildWorkGraphDag(allTasks(bundle));
+    checks.push({
+      name: `plan:${bundle.manifest.plan_id}`,
+      ok: validation.errors.length === 0 && proof.conflicts.length === 0 && dag.cycles.length === 0,
+      detail: `errors=${validation.errors.length} conflicts=${proof.conflicts.length} cycles=${dag.cycles.length}`,
+    });
+  }
+
+  // 2. Brain DB integrity and proof consistency
+  const dbPath = join(repoRoot, ".plan", ".brain", "taskos.sqlite");
+  try {
+    const store = await openStoreFor(repoRoot);
+    try {
+      const integrity = store.get("PRAGMA integrity_check;") as { integrity_check?: string } | undefined;
+      checks.push({ name: "brain:integrity", ok: integrity?.integrity_check === "ok", detail: integrity?.integrity_check ?? "unknown" });
+      const proofs = store.all("SELECT envelope_sha256, merkle_root FROM proof_ledger;") as Array<{ envelope_sha256: string; merkle_root: string }>;
+      checks.push({
+        name: "brain:proofs",
+        ok: proofs.every((p) => typeof p.envelope_sha256 === "string" && p.envelope_sha256.length === 64),
+        detail: `${proofs.length} proof(s), ${proofs.filter((p) => !p.merkle_root).length} without merkle_root`,
+      });
+      const staleLeases = store.all(
+        "SELECT COUNT(*) AS c FROM leases WHERE released = 0 AND expires_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now');"
+      ) as Array<{ c: number }>;
+      checks.push({ name: "brain:leases", ok: (staleLeases[0]?.c ?? 0) === 0, detail: `${staleLeases[0]?.c ?? 0} stale lease(s)` });
+    } finally {
+      store.close();
+    }
+  } catch (e) {
+    checks.push({ name: "brain:open", ok: false, detail: `${(e as Error).message} (${dbPath})` });
+  }
+
+  const ok = checks.every((c) => c.ok);
+  out(json ? { ok, checks } : checks.map((c) => `${c.ok ? "PASS" : "FAIL"} ${c.name} — ${c.detail}`).join("\n"), json);
+  if (!ok) process.exitCode = 1;
+}
+
 async function cmdMcp(repoRoot: string, args: ParsedArgs): Promise<void> {
   await runStdioServer({ repoRoot, allowWrite: args.flags["allow-write"] === true });
 }
@@ -497,6 +543,8 @@ async function main(): Promise<void> {
       return cmdIntake(repoRoot, args, json);
     case "export-swarm":
       return cmdExportSwarm(repoRoot, args, json);
+    case "doctor":
+      return cmdDoctor(repoRoot, json);
     case "mcp":
       return cmdMcp(repoRoot, args);
     default:
@@ -530,6 +578,7 @@ function printHelp(): void {
       "  intake --github-issue <path>   convert GitHub issue JSON into intake draft",
       "  export-swarm [plan-id] [--wave W1] [--max-parallel 4]",
       "                                 disjoint /swarm worker briefs",
+      "  doctor                          local health check (brain/proof/DAG/leases)",
       "  mcp [--allow-write]            start stdio JSON-RPC MCP server",
       "",
       "Global flags: --json, --plan <id>, --repo <path>, --check, --apply",

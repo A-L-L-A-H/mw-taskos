@@ -199,7 +199,12 @@
               "minimum": 1
             },
             "orm_task_code": { "type": "string" },
-            "external_ref": { "type": "string" }
+            "external_ref": { "type": "string" },
+            "evidence_ref": { "type": "string" },
+            "commit_sha": {
+              "type": ["string", "null"],
+              "pattern": "^[0-9a-f]{7,40}$"
+            }
           }
         }
       }

@@ -36,6 +36,13 @@ export interface HybridRecallInput {
   readonly query: string;
   readonly kinds?: readonly string[];
   readonly limit?: number;
+  /**
+   * Base URL of a vendor-agnostic local embedding service that implements
+   * `POST {base}/api/embeddings` with `{ model, prompt } -> { embedding: number[] }`.
+   * Must be loopback (SSRF guard). Legacy alias `ollamaEndpoint` is accepted.
+   */
+  readonly embeddingEndpoint?: string;
+  /** @deprecated use embeddingEndpoint */
   readonly ollamaEndpoint?: string;
   readonly embeddingModel?: string;
   readonly timeoutMs?: number;
@@ -113,18 +120,18 @@ function cosineSimilarity(a: Float32Array, b: Float32Array): number {
   return dot / denom;
 }
 
-async function fetchOllamaEmbedding(
-  ollamaEndpoint: string,
+async function fetchEmbedding(
+  endpoint: string,
   model: string,
   query: string,
   timeoutMs: number,
   fetchFn: typeof fetch
 ): Promise<Float32Array | null> {
-  if (!isLoopbackUrl(ollamaEndpoint)) return null;
+  if (!isLoopbackUrl(endpoint)) return null;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const base = ollamaEndpoint.replace(/\/+$/, "");
+    const base = endpoint.replace(/\/+$/, "");
     const response = await fetchFn(`${base}/api/embeddings`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -156,17 +163,21 @@ function buildSnippet(title: string, body: string | undefined): string {
 // ---------------------------------------------------------------------------
 
 /**
- * Hybrid BM25 (+ optional Ollama semantic) recall over the brain index.
+ * Hybrid BM25 (+ optional local semantic) recall over the brain index.
  *
  * - Always runs an FTS5 `bm25(fts_index)` lexical query with sanitized
  *   operators (paths/punctuation never throw).
- * - When `ollamaEndpoint` is strictly loopback and reachable, fetches the
+ * - When `embeddingEndpoint` is strictly loopback and reachable, fetches the
  *   query embedding (AbortController, default 800ms timeout), scores the
  *   top-24 lexical candidates by cosine similarity against cached `embeddings`
  *   blobs, and fuses lexical + semantic ranks via weighted RRF (`mode: 'hybrid'`).
- * - When Ollama is absent/offline/times out or the endpoint is non-loopback,
- *   falls back with zero error to `mode: 'lexical_only'` + `fallbackReason`.
+ * - When the local embedding service is absent/offline/times out or the endpoint
+ *   is non-loopback, falls back with zero error to `mode: 'lexical_only'` + `fallbackReason`.
  * - Every returned snippet is redacted via `redactSensitiveText`.
+ *
+ * The embedding service is vendor-agnostic: any loopback HTTP server that
+ * implements `POST /api/embeddings` with `{ model, prompt } -> { embedding }`
+ * works (Ollama is one example, not a requirement).
  */
 export async function hybridRecall(
   store: BrainStorageDriver,
@@ -176,11 +187,14 @@ export async function hybridRecall(
     query,
     kinds,
     limit = DEFAULT_LIMIT,
-    ollamaEndpoint,
-    embeddingModel = "nomic-embed-text",
+    embeddingEndpoint,
+    ollamaEndpoint, // legacy alias
+    embeddingModel = "local-embedding-model",
     timeoutMs = DEFAULT_TIMEOUT_MS,
     fetchFn = globalThis.fetch,
   } = input;
+
+  const resolvedEmbeddingEndpoint = embeddingEndpoint ?? ollamaEndpoint;
 
   const matchExpr = sanitizeFts5Query(query);
   const kindFilter = kinds && kinds.length > 0 ? `AND n.kind IN (${kinds.map(() => "?").join(", ")})` : "";
@@ -225,17 +239,17 @@ export async function hybridRecall(
 
   const lexicalCandidates = lexicalRows.slice(0, LEXICAL_CANDIDATE_LIMIT);
 
-  // --- Optional semantic (Ollama) pass -----------------------------------
+  // --- Optional local semantic pass (vendor-agnostic) ---------------------
   let embedding: Float32Array | null = null;
   let semanticAvailable = false;
   let fallbackReason: string | undefined;
 
-  if (ollamaEndpoint) {
-    if (!isLoopbackUrl(ollamaEndpoint)) {
-      fallbackReason = `non-loopback ollama endpoint rejected (SSRF guard): ${ollamaEndpoint}`;
+  if (resolvedEmbeddingEndpoint) {
+    if (!isLoopbackUrl(resolvedEmbeddingEndpoint)) {
+      fallbackReason = `non-loopback embedding endpoint rejected (SSRF guard): ${resolvedEmbeddingEndpoint}`;
     } else {
-      embedding = await fetchOllamaEmbedding(
-        ollamaEndpoint,
+      embedding = await fetchEmbedding(
+        resolvedEmbeddingEndpoint,
         embeddingModel,
         query,
         timeoutMs,
@@ -244,7 +258,7 @@ export async function hybridRecall(
       if (embedding) {
         semanticAvailable = true;
       } else {
-        fallbackReason = "ollama endpoint unreachable or returned no embedding";
+        fallbackReason = "local embedding endpoint unreachable or returned no embedding";
       }
     }
   }

@@ -336,8 +336,25 @@ async function loadLegacyPlan(repoRoot: string, planId: string): Promise<LoadedP
   const tasksByWave = new Map<string, PlanTaskIR[]>();
 
   for (const [code, task] of legacy.tasks) {
-    const waveId = code.charAt(0);
-    const waveCode = `W${waveId}`;
+    // Prefer explicit wave playbooks that mention the task code; fall back to
+    // the first alphabetic character for legacy Txx-style codes.
+    let waveCode: string | undefined;
+    for (const wf of legacy.waveFiles) {
+      if (!wf.wave_file) continue;
+      try {
+        const playbookContent = await readText(join(repoRoot, wf.wave_file));
+        if (playbookContent.includes(code)) {
+          waveCode = wf.id;
+          break;
+        }
+      } catch {
+        // ignore unreadable playbook
+      }
+    }
+    if (!waveCode) {
+      const prefixMatch = /^([A-Za-z])/.exec(code);
+      waveCode = prefixMatch ? `W${prefixMatch[1]}` : "W0";
+    }
     if (!tasksByWave.has(waveCode)) {
       tasksByWave.set(waveCode, []);
     }

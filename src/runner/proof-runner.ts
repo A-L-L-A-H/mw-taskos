@@ -8,7 +8,7 @@
 import type { BrainStorageDriver } from "../brain/storage.js";
 import type { LoadedPlanBundle, PlanTaskIR, ModelTier, TaskLifecycle, VerifyCommandIR } from "../core/types.js";
 import { discoverPlans } from "../core/loader.js";
-import { sealProofEnvelope } from "../brain/merkle-dag.js";
+import { sealProofEnvelope, computeMerkleRoot } from "../brain/merkle-dag.js";
 import { recordEpisode } from "../brain/episodic-memory.js";
 import type { GitRunner, CommandRunner } from "./scope-gate.js";
 import { inspectChangedFiles, checkOwnerFileScope, executeVerifyCommands, captureBaselineDirtyFiles } from "./scope-gate.js";
@@ -229,14 +229,16 @@ export async function completeMicroTask(
     const proofPath = join(evidenceDir, `${taskId}.proof.json`);
     await writeFile(proofPath, JSON.stringify(proofEnvelope, null, 2), "utf8");
 
-    // 10. Update proof ledger
-    await updateProofLedger(store, proofEnvelope, planId);
+    // 10. Update proof ledger with merkle root
+    const merkleRoot = computeMerkleRoot([proofEnvelope.envelope_sha256, ...parentProofHashes]);
+    await updateProofLedger(store, proofEnvelope, planId, merkleRoot);
 
     // 11. Update wave JSON status - only valid lifecycle fields
+    const evidenceRef = `.plan/${planId}/evidence/${taskId}.proof.json`;
     await updateWaveJson(repoRoot, planId, taskId, {
       status: "done",
       delivery_stage: "verified_dev",
-      // evidence_ref and commit_sha are in proof envelope, not wave JSON (schema additionalProperties: false)
+      evidence_ref: evidenceRef,
     });
 
     // 12. Record fixed_by episode if there were previous attempts
@@ -421,7 +423,8 @@ async function persistEscalation(
 async function updateProofLedger(
   store: BrainStorageDriver,
   proofEnvelope: ReturnType<typeof sealProofEnvelope>,
-  planId: string
+  planId: string,
+  merkleRoot: string
 ): Promise<void> {
   // Extract wave_id from task_urn: urn:mw:work:org/repo:planId:W1/T01
   const waveIdMatch = proofEnvelope.task_urn.match(/:(W\d+)\//);
@@ -439,7 +442,7 @@ async function updateProofLedger(
       waveId,
       0,
       JSON.stringify(proofEnvelope.parent_proof_hashes),
-      "", // merkle_root - would need to compute
+      merkleRoot,
       JSON.stringify(proofEnvelope)
     );
   });
@@ -472,12 +475,11 @@ async function updateWaveJson(
             attempts: (typeof updates.attempts === "number" ? updates.attempts : task.lifecycle.attempts),
           };
 
-          // Update projections - only fields defined in TaskProjections schema
-          // evidence_ref is not in TaskProjections schema, but we track it for internal use
-          // The proof envelope already contains the evidence path
+          // Update projections - fields defined in TaskProjections schema
           const updatedProjections = {
             ...task.projections,
-            // No evidence_ref in schema - proof is in .plan/{planId}/evidence/{taskId}.proof.json
+            evidence_ref: updates.evidence_ref ?? task.projections.evidence_ref,
+            commit_sha: updates.commit_sha ?? task.projections.commit_sha,
           };
 
           // For blocked_reason, store in lifecycle metadata if we had such a field
@@ -576,6 +578,6 @@ async function atomicCommit(
     const sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim();
     return sha;
   } catch (e) {
-    throw new Error(`Atomic commit failed: ${(e as Error).message}`, { cause: e });
+    throw new Error(`Atomic commit failed: ${(e as Error).message}`, { cause: e as Error });
   }
 }

@@ -107,3 +107,22 @@ Ready-to-paste client entry: see `mcp-manifest.json` next to this file.
 - The Brain DB and lease mirrors are always gitignored: `.plan/.brain/` and `.plan/*/.leases.local.json` must never be committed.
 - Every task lands as one atomic `git commit --only <owner-files>`; never `git add -A`, never push proof secrets (episodes and proofs pass through `redactSensitiveText`).
 - On Windows PowerShell, chain commands with `; if ($?) { ... }` — never `&&`.
+
+## 8. Boundaries (What This Skill Is NOT)
+
+- ❌ **Not a swarm worker daemon.** `export-swarm` emits disjoint worker briefs only; execution is owned by the host repo's orchestrator (e.g. `mw-xv` `/swarm` + `AGENTS.md`).
+- ❌ **Not an ORM schema owner.** `orm-http.adapter.ts` builds HTTP payloads for `orm-project` endpoints; it never defines Project/Milestone/Task DB models.
+- ❌ **Not a Web UI.** The `.plan/<id>.md` projection is consumed by Desktop Observatory (`mw-xv/apps/desktop`).
+- ❌ **Not a cloud-AI client.** Semantic recall is strictly loopback (SSRF guard); any local service implementing `POST /api/embeddings` works — no vendor lock-in, no API keys.
+- ❌ **Not a product-specific telemetry sink.** Events are exposed as plain functions for any OTLP/OTel collector, chat pager, or notification bridge.
+- ❌ **Not authentication or multi-tenancy.** Runs offline in any Git repo with zero external services.
+
+## 10. Workspace Rule (MoonWitness)
+
+In the MoonWitness workspace there is exactly **one `.plan/`** at the workspace root (`/repo/.plan/`). Do not create `.plan/` inside individual `mw-*/` repos or worktrees. The CLI's `--repo` flag should point to the workspace root in that case.
+
+## 7. Git Hygiene Invariants
+
+- The Brain DB and lease mirrors are always gitignored: `.plan/.brain/` and `.plan/*/.leases.local.json` must never be committed.
+- Every task lands as one atomic `git commit --only <owner-files>`; never `git add -A`, never push proof secrets (episodes and proofs pass through `redactSensitiveText`).
+- On Windows PowerShell, chain commands with `; if ($?) { ... }` — never `&&`.
