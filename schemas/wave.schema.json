@@ -204,6 +204,19 @@
             "commit_sha": {
               "type": ["string", "null"],
               "pattern": "^[0-9a-f]{7,40}$"
+            },
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "ledger_path": { "type": "string" },
+                "evidence_ids": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                },
+                "mainstream_pattern": { "type": "string" },
+                "deliberate_departure": { "type": "string" }
+              }
             }
           }
         }

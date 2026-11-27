@@ -16,7 +16,7 @@
     },
     "layer": {
       "type": "string",
-      "enum": ["raw", "brain", "wiki", "blueprints", "specs"]
+      "enum": ["raw", "brain", "wiki", "blueprints", "specs", "evidence"]
     },
     "title": {
       "type": "string",
@@ -40,6 +40,26 @@
     "tags": {
       "type": "array",
       "items": { "type": "string" }
+    },
+    "source_type": {
+      "type": "string",
+      "enum": ["paper", "github", "docs", "workspace", "blog", "other"]
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "accessed_at": {
+      "type": "string",
+      "format": "date"
+    },
+    "claims": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "confidence": {
+      "type": "string",
+      "enum": ["high", "medium", "low"]
     }
   }
 }

@@ -16,7 +16,7 @@ export type ModelTier = "flash" | "neon" | "argon" | "human";
 
 export type RiskTier = "R0" | "R1" | "R2" | "R3" | "R4";
 
-export type DocLayer = "raw" | "brain" | "wiki" | "blueprints" | "specs";
+export type DocLayer = "raw" | "brain" | "wiki" | "blueprints" | "specs" | "evidence";
 
 export type GitHubFoldMode = "plan" | "wave" | "task";
 
@@ -64,6 +64,11 @@ export interface ManifestDocumentRef {
   readonly layer: DocLayer;
   readonly title: string;
   readonly path: string;
+  readonly source_type?: "paper" | "github" | "docs" | "workspace" | "blog" | "other";
+  readonly url?: string;
+  readonly accessed_at?: string;
+  readonly claims?: readonly string[];
+  readonly confidence?: "high" | "medium" | "low";
 }
 
 export interface PlanManifest {
@@ -130,6 +135,25 @@ export interface TaskVerification {
   readonly acceptance_criteria: readonly string[];
 }
 
+export interface EvidenceLedgerEntry {
+  readonly id: string;
+  readonly source_type: "paper" | "github" | "docs" | "workspace" | "blog" | "other";
+  readonly title: string;
+  readonly url: string;
+  readonly accessed_at: string;
+  readonly claim: string;
+  readonly relevance: string;
+  readonly confidence: "high" | "medium" | "low";
+  readonly verified: boolean;
+}
+
+export interface TaskEvidence {
+  readonly ledger_path: string;
+  readonly evidence_ids: readonly string[];
+  readonly mainstream_pattern?: string;
+  readonly deliberate_departure?: string;
+}
+
 export interface TaskProjections {
   readonly taskos_code?: string;
   readonly github_issue_number?: number | null;
@@ -137,6 +161,7 @@ export interface TaskProjections {
   readonly external_ref?: string;
   readonly evidence_ref?: string;
   readonly commit_sha?: string | null;
+  readonly evidence?: TaskEvidence;
 }
 
 export interface PlanTaskIR {
