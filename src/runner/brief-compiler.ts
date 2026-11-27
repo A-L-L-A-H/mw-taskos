@@ -385,10 +385,11 @@ interface RenderContext {
     matchedInvariants: readonly { id: string; rule: string }[];
     linkedAdrs: readonly { urn: string; title: string }[];
     pitfalls: readonly { summary: string; failurePattern: string; file: string }[];
+    evidenceIds: readonly string[];
   };
 }
 
-function renderMicroBrief(ctx: RenderContext): string {
+function renderMicroBrief(ctx: RenderContext): { markdown: string; truncated: boolean } {
   const lines: string[] = [];
 
   lines.push(`# Micro-Brief: ${ctx.identity.code} (${ctx.identity.wave})`);
@@ -461,5 +462,16 @@ function renderMicroBrief(ctx: RenderContext): string {
     lines.push("");
   }
 
-  return lines.join("\n");
+  if (ctx.cognitiveContext.evidenceIds.length > 0) {
+    lines.push("### Evidence References");
+    for (const id of ctx.cognitiveContext.evidenceIds) {
+      lines.push(`- ${id}`);
+    }
+    lines.push("");
+  }
+
+  const markdown = lines.join("\n");
+  const maxChars = 3200;
+  const truncated = markdown.length > maxChars;
+  return { markdown: truncated ? markdown.slice(0, maxChars) + "\n\n…[truncated]" : markdown, truncated };
 }
