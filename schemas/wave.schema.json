@@ -67,7 +67,7 @@
         },
         "lifecycle": {
           "type": "object",
-          "required": ["status", "delivery_stage"],
+          "required": ["status", "delivery_stage", "attempts"],
           "additionalProperties": false,
           "properties": {
             "status": {

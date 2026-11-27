@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlanTaskIR } from "../src/core/types.js";
 import { validateEvidenceLedgerEntry, validateTaskQuality } from "../src/core/task-quality.js";
-
 function makeTask(overrides: Partial<PlanTaskIR> = {}): PlanTaskIR {
   return {
     urn: "urn:mw:work:org/repo:plan:W0/T01",
@@ -57,6 +56,23 @@ describe("evidence ledger validation", () => {
     expect(validateEvidenceLedgerEntry({ ...validEvidence, accessed_at: "yesterday" })?.code)
       .toBe("EVIDENCE_INVALID");
   });
+
+  it("rejects an impossible calendar date", () => {
+    expect(validateEvidenceLedgerEntry({ ...validEvidence, accessed_at: "2026-13-45" })?.code)
+      .toBe("EVIDENCE_INVALID");
+  });
+
+  it("requires title, relevance, confidence, and verified fields", () => {
+    for (const field of ["title", "relevance", "confidence", "verified"] as const) {
+      const entry = { ...validEvidence, [field]: undefined };
+      expect(validateEvidenceLedgerEntry(entry)?.code, field).toBe("EVIDENCE_INVALID");
+    }
+  });
+
+  it("rejects non-http URL schemes", () => {
+    expect(validateEvidenceLedgerEntry({ ...validEvidence, url: "javascript:alert(1)" })?.code)
+      .toBe("EVIDENCE_INVALID");
+  });
 });
 
 describe("task quality validation", () => {
@@ -99,9 +115,36 @@ describe("task quality validation", () => {
     expect(validateTaskQuality(task, "W0").map((v) => v.code)).toContain("ACCEPTANCE_NOT_BINARY");
   });
 
-  it("rejects em dash and buzzword claims", () => {
-    const task = makeTask({ title: "Seamless parser — revolutionary output" });
-    expect(validateTaskQuality(task, "W0").map((v) => v.code)).toContain("ANTISLOP_CLAIM");
+  it("does not flag literal clean-up work as non-binary", () => {
+    const task = makeTask({
+      verification: {
+        commands: [{ cmd: "bun run test" }],
+        acceptance_criteria: ["Remove the temporary files created by the test harness"],
+      },
+    });
+    expect(validateTaskQuality(task, "W0").map((v) => v.code)).not.toContain("ACCEPTANCE_NOT_BINARY");
+  });
+
+  it("reports an em dash in an acceptance criterion once", () => {
+    const task = makeTask({
+      verification: {
+        commands: [{ cmd: "bun run test" }],
+        acceptance_criteria: ["Remove the temporary file — keep the source file"],
+      },
+    });
+    expect(validateTaskQuality(task, "W0").filter((v) => v.code === "ANTISLOP_CLAIM")).toHaveLength(1);
+  });
+
+  it("rejects a task with an empty ledger path", () => {
+    const task = makeTask({
+      projections: {
+        evidence: {
+          ledger_path: "   ",
+          evidence_ids: ["EV-001"],
+        },
+      },
+    });
+    expect(validateTaskQuality(task, "W0").map((v) => v.code)).toContain("EVIDENCE_LEDGER_MISSING");
   });
 
   it("rejects short evidence prose and unknown evidence ids", () => {

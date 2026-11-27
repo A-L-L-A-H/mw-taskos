@@ -83,7 +83,7 @@ export function compileCognitiveMicroBrief(
     commitTemplate: `chore(${taskId.toLowerCase()}): ${target.task.title}`,
   };
   const cognitiveContext = compileCognitiveContext(store, target.task, scope.ownerFiles);
-  const rendered = renderMicroBrief({ identity, scope, spec, cognitiveContext });
+  const rendered = renderMicroBrief({ identity, scope, spec, cognitiveContext }, options.maxChars);
   return {
     identity,
     scope,

@@ -242,6 +242,31 @@ export interface ProjectionApplyResult {
   readonly errors?: readonly string[];
 }
 
+export interface ValidationIssue {
+  readonly code: string;
+  readonly message: string;
+  readonly taskCode?: string;
+  readonly path?: string;
+  readonly waveId?: string;
+}
+
+export interface PlanValidationResult {
+  readonly valid: boolean;
+  readonly errors: readonly ValidationIssue[];
+  readonly warnings: readonly ValidationIssue[];
+}
+
+export interface RepoInvariantRule {
+  readonly id: string;
+  readonly rule: string;
+  readonly globPatterns: readonly string[];
+}
+
+export interface SpecSection {
+  readonly heading: string;
+  readonly line: number;
+}
+
 export interface ProjectionAdapter<TPlanOut = unknown> {
   readonly name: string;
   readonly authorityPlanes: readonly AuthorityPlane[];

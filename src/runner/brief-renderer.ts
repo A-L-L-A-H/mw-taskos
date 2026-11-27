@@ -36,7 +36,7 @@ export interface RenderedMicroBrief {
   readonly truncated: boolean;
 }
 
-export function renderMicroBrief(ctx: MicroBriefRenderContext): RenderedMicroBrief {
+export function renderMicroBrief(ctx: MicroBriefRenderContext, maxChars = 3200): RenderedMicroBrief {
   const lines: string[] = [
     ...renderIdentityBlock(ctx),
     "",
@@ -47,11 +47,13 @@ export function renderMicroBrief(ctx: MicroBriefRenderContext): RenderedMicroBri
     ...renderCognitiveContextBlock(ctx),
   ];
   const markdown = lines.join("\n");
-  const maxChars = 3200;
   const truncated = markdown.length > maxChars;
+  if (!truncated) return { markdown, truncated: false };
+  const marker = "\n\n…[truncated]";
+  const keep = Math.max(0, maxChars - marker.length);
   return {
-    markdown: truncated ? `${markdown.slice(0, maxChars)}\n\n…[truncated]` : markdown,
-    truncated,
+    markdown: `${markdown.slice(0, keep)}${marker}`,
+    truncated: true,
   };
 }
 
