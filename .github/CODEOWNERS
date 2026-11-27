@@ -1,0 +1,13 @@
+# CODEOWNERS — MoonWitness default
+
+* @bjo163
+
+/.github/ @bjo163
+/workflows/ @bjo163
+/package.json @bjo163
+/bun.lock @bjo163
+/go.mod @bjo163
+/go.sum @bjo163
+/Cargo.toml @bjo163
+/Cargo.lock @bjo163
+/pyproject.toml @bjo163
