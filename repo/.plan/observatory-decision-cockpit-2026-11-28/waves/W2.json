@@ -1,0 +1,182 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "observatory-decision-cockpit-2026-11-28",
+  "wave_id": "W2",
+  "title": "Shell, state global, dan koreksi dasar",
+  "tasks": [
+    {
+      "urn": "urn:mw:work:local/repo:observatory-decision-cockpit-2026-11-28:W2/T04",
+      "code": "T04",
+      "kind": "task",
+      "title": "Pecah App shell dan siapkan semua tab",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "standard",
+        "risk_tier": "R2",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "mw-taskos/ui/src/App.tsx",
+          "mw-taskos/ui/src/components/ObservatoryShell.tsx",
+          "mw-taskos/ui/src/styles/shell.css"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "jangan mendaftarkan tab WorkGraph, Operations, Proof Chain, Workspace Atlas, Memory, Governance, atau Focus di task ini",
+          "imports CSS shell dari App.tsx, jangan menambah ke styles.css di task ini"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "T02",
+          "T03"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-decision-cockpit-2026-11-28/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-decision-cockpit-2026-11-28/ADR-001-observatory-decision-cockpit-2026-11-28.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun --cwd mw-taskos/ui run build",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "bun --cwd mw-taskos/ui run build exit 0",
+          "App.tsx tidak lagi berisi markup header, health strip, metrics, dan tabs list",
+          "tujuh tab lama tetap terdaftar di ObservatoryShell",
+          "tidak ada import ke file komponen yang belum dibuat oleh task lain",
+          "Perilaku klik dan keyboard dicatat di checklist browser T18"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T04"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:observatory-decision-cockpit-2026-11-28:W2/T05",
+      "code": "T05",
+      "kind": "task",
+      "title": "State global, next action, feedback, dan navigasi mobile",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "standard",
+        "risk_tier": "R2",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "mw-taskos/ui/src/App.tsx",
+          "mw-taskos/ui/src/components/ObservatoryShell.tsx",
+          "mw-taskos/ui/src/components/ActionFeedback.tsx"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": []
+      },
+      "graph": {
+        "depends_on": [
+          "T04"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-decision-cockpit-2026-11-28/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-decision-cockpit-2026-11-28/ADR-001-observatory-decision-cockpit-2026-11-28.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun --cwd mw-taskos/ui run build",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "bun --cwd mw-taskos/ui run build exit 0",
+          "App.tsx atau ObservatoryShell.tsx memiliki state error untuk /api/snapshot, registry, dan AI status",
+          "ActionFeedback dipakai dari handler aksi yang sudah ada",
+          "kode next action hanya memakai /api/leases/reap, /api/registry/select, /api/plans/:id/reindex, atau clipboard CLI",
+          "ObservatoryShell menyediakan state dan callback focus mode generik"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T05"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:observatory-decision-cockpit-2026-11-28:W2/T06",
+      "code": "T06",
+      "kind": "task",
+      "title": "Kurangi tekstur dan perbaiki interaksi data row",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "mw-taskos/ui/src/styles.css",
+          "mw-taskos/ui/src/components/CommandView.tsx",
+          "mw-taskos/ui/src/components/RadarView.tsx"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "task ini bergantung pada T05 tetapi tidak mengubah App.tsx, ObservatoryShell.tsx, atau shell.css"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "T05"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-decision-cockpit-2026-11-28/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-decision-cockpit-2026-11-28/ADR-001-observatory-decision-cockpit-2026-11-28.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun --cwd mw-taskos/ui run build",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "bun --cwd mw-taskos/ui run build exit 0",
+          "CommandView.tsx tidak lagi menggunakan div role=\"button\" untuk task row dan merender tombol Inspect",
+          "CommandView.tsx merender wrapper tombol untuk wave card dengan handler Enter dan Space",
+          "task drawer merender aria-expanded dan aria-controls",
+          "aturan CSS untuk .obs-row, .obs-msg, .obs-agent-card, dan .obs-wave-card tidak memuat deklarasi halftone, dan StatusPill hanya memakai pulse untuk status live atau working"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T06"
+      }
+    }
+  ]
+}

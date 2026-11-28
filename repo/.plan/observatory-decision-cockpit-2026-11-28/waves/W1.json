@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "observatory-decision-cockpit-2026-11-28",
+  "wave_id": "W1",
+  "title": "Kontrak data backend",
+  "tasks": [
+    {
+      "urn": "urn:mw:work:local/repo:observatory-decision-cockpit-2026-11-28:W1/T02",
+      "code": "T02",
+      "kind": "task",
+      "title": "Perluas snapshot untuk DAG, governance, episode, dan health sample",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "standard",
+        "risk_tier": "R2",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "mw-taskos/src/server/discovery.ts",
+          "mw-taskos/ui/src/types.ts",
+          "mw-taskos/tests/observatory-server.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "jangan mengubah logika deriveNextAction kecuali menambahkan field target yang dibutuhkan UI",
+          "jangan menulis ke database dari collector snapshot"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "T01"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-decision-cockpit-2026-11-28/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-decision-cockpit-2026-11-28/ADR-001-observatory-decision-cockpit-2026-11-28.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bunx --cwd mw-taskos vitest run --config test/vitest.config.ts tests/observatory-server.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "bun --cwd mw-taskos run typecheck exit 0",
+          "bunx --cwd mw-taskos vitest run --config test/vitest.config.ts tests/observatory-server.test.ts exit 0",
+          "GET /api/snapshot mengembalikan field DAG, governance, service samples, dan episode metadata sesuai kontrak",
+          "snapshot tidak menambah write ke proof_ledger, leases, atau episodic_memory",
+          "bun --cwd mw-taskos run build exit 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T02"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:observatory-decision-cockpit-2026-11-28:W1/T03",
+      "code": "T03",
+      "kind": "task",
+      "title": "Tambahkan endpoint detail read-only",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "standard",
+        "risk_tier": "R2",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "mw-taskos/src/server/observatory-server.ts",
+          "mw-taskos/src/server/detail-endpoints.ts",
+          "mw-taskos/tests/detail-endpoints.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "jangan mengubah CSP_HEADER"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "T02"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-decision-cockpit-2026-11-28/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-decision-cockpit-2026-11-28/ADR-001-observatory-decision-cockpit-2026-11-28.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bunx --cwd mw-taskos vitest run --config test/vitest.config.ts tests/detail-endpoints.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "bunx --cwd mw-taskos vitest run --config test/vitest.config.ts tests/detail-endpoints.test.ts exit 0",
+          "tests/detail-endpoints.test.ts membuktikan keempat endpoint baru mengembalikan HTTP 200 untuk input valid dan HTTP 400 untuk input wajib yang hilang",
+          "tests/detail-endpoints.test.ts membuktikan keempat endpoint baru tidak menulis ke SQLite dan request /api/memory/pitfalls tidak mengubah access_count episode",
+          "GET /.well-known/mw-capabilities mencantumkan keempat endpoint",
+          "bun --cwd mw-taskos run build exit 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T03"
+      }
+    }
+  ]
+}
