@@ -15,11 +15,13 @@
  *   impact <file-or-urn>              2-hop blast radius
  *   claim <task-id>                   claim a task lease
  *   verify <task-id>                  run verify commands
+ *   verify-workspace [plan-id]        cross-repo composite verifier
  *   complete <task-id> [--commit]     seal proof + optional atomic commit
  *   fail <task-id> --reason <msg>     record failure
  *   block <task-id> --reason <msg>    mark blocked
  *   sleep                             Non-REM episodic consolidation
  *   sync [--target ...] [--check]     run Split-Authority projection adapters
+ *   reconcile [plan-id]               read-only authority/projection audit
  *   intake --github-issue <json>      convert GitHub issue JSON into intake draft
  *   export-swarm [plan-id]            disjoint /swarm briefs
  *   doctor                            local health check (brain, proof, DAG, leases)
@@ -28,7 +30,7 @@
  * Global flags: --json, --plan <id>, --repo <path>, --check, --apply
  */
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,13 +47,23 @@ import { hybridRecall } from "./brain/hybrid-recall.js";
 import { queryBlastRadiusImpact } from "./brain/knowledge-graph.js";
 import { runNonRemSleepConsolidation } from "./brain/episodic-memory.js";
 import { compileCognitiveMicroBrief } from "./runner/brief-compiler.js";
-import { claimTaskLease, releaseTaskLease } from "./runner/lease-manager.js";
-import { executeVerifyCommands } from "./runner/scope-gate.js";
-import { completeMicroTask, recordMicroTaskFailure } from "./runner/proof-runner.js";
+import { claimTaskLease, getActiveLease, releaseTaskLease } from "./runner/lease-manager.js";
+import { captureBaselineDirtyFiles, executeVerifyCommands } from "./runner/scope-gate.js";
+import { blockTask, completeMicroTask, recordMicroTaskFailure } from "./runner/proof-runner.js";
+import { cmdCompileSpec, cmdStatus, cmdTaskAdd, cmdWaveAdd } from "./cli-authoring.js";
+import { cmdHeartbeat, cmdLease, cmdWatch, cmdVerifyWorkspace } from "./cli-ops.js";
+import { cmdSwarm } from "./cli-swarm.js";
+import { cmdService, cmdSetup } from "./cli-setup.js";
+import { collectObservatorySnapshot } from "./server/discovery.js";
+import { startObservatoryServer } from "./server/observatory-server.js";
+import { defaultPidFilePath, isCompiledBinary } from "./server/service-manager.js";
+import { loadOrScanRegistry, pickDefaultWorkspace } from "./server/workspace-registry.js";
+import { analyzeWorkspaceWithAi, type AnalysisMode } from "./server/ai-advisor.js";
 import { exportSwarmWaveManifest } from "./adapters/swarm.adapter.js";
 import { parseGitHubIssueToIntakeDraft } from "./adapters/github.adapter.js";
 import { runStdioServer } from "./mcp/stdio-server.js";
 import type { LoadedPlanBundle, PlanTaskIR } from "./core/types.js";
+import { reconcilePlan } from "./reconciliation/index.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -154,8 +166,8 @@ async function cmdInit(repoRoot: string, args: ParsedArgs, json: boolean): Promi
     adr_file: `.plan/${planId}/ADR-001-${planId}.md`,
     execution_policy: {
       max_attempts_per_task: 3,
-      default_model_tier: "flash",
-      escalation_chain: ["flash", "neon", "argon", "human"],
+      default_model_tier: "fast",
+      escalation_chain: ["fast", "standard", "deep", "human"],
       require_clean_scope: true,
       auto_commit: false,
     },
@@ -283,10 +295,18 @@ async function cmdNext(repoRoot: string, args: ParsedArgs, json: boolean): Promi
     }
     const brief = compileCognitiveMicroBrief(store, bundle, next.code);
     if (args.flags.claim) {
+      const targetBundleTask = allTasks(bundle).find((t) => t.code === next.code);
+      const targetPaths = targetBundleTask
+        ? [...targetBundleTask.governance.owner_files, ...(targetBundleTask.governance.owner_globs ?? [])]
+        : undefined;
+      const baselineDirtyFiles = await captureBaselineDirtyFiles(repoRoot, { targetPaths });
       const claim = await claimTaskLease(store, {
         taskUrn: next.urn,
         agentRuntime: (args.flags.agent as string | undefined) ?? "cli",
         sessionId: (args.flags.session as string | undefined) ?? `cli-${Date.now()}`,
+        modelTier: targetBundleTask?.lifecycle.model_tier ?? bundle.manifest.execution_policy.default_model_tier,
+        repoRoot,
+        baselineDirtyFiles,
       });
       out({ ready: true, claimed: claim.ok, task: next.code, brief }, json);
       return;
@@ -333,10 +353,15 @@ async function cmdClaim(repoRoot: string, args: ParsedArgs, json: boolean): Prom
   const { bundle, task } = await findTask(repoRoot, args.flags.plan as string | undefined, taskId);
   const store = await openStoreFor(repoRoot);
   try {
+    const targetPaths = [...task.governance.owner_files, ...(task.governance.owner_globs ?? [])];
+    const baselineDirtyFiles = await captureBaselineDirtyFiles(repoRoot, { targetPaths });
     const result = await claimTaskLease(store, {
       taskUrn: task.urn,
       agentRuntime: (args.flags.agent as string | undefined) ?? "cli",
       sessionId: (args.flags.session as string | undefined) ?? `cli-${Date.now()}`,
+      modelTier: task.lifecycle.model_tier ?? bundle.manifest.execution_policy.default_model_tier,
+      repoRoot,
+      baselineDirtyFiles,
     });
     out(result, json);
     if (!result.ok) process.exitCode = 1;
@@ -353,7 +378,7 @@ async function cmdVerify(repoRoot: string, args: ParsedArgs, json: boolean): Pro
     task.verification.commands.map((c) => ({ cmd: c.cmd, expectedExitCode: c.expected_exit_code })),
     { cwd: repoRoot }
   );
-  const ok = results.every((r) => r.exitCode === (task.verification.commands[0]?.expected_exit_code ?? 0) || r.exitCode === 0);
+  const ok = results.every((r) => r.exitCode === r.expectedExitCode);
   out({ ok, results }, json);
   if (!ok) process.exitCode = 1;
 }
@@ -361,13 +386,16 @@ async function cmdVerify(repoRoot: string, args: ParsedArgs, json: boolean): Pro
 async function cmdComplete(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
   const taskId = args.positional[0];
   if (!taskId) fail("complete requires <task-id>");
-  const { bundle } = await findTask(repoRoot, args.flags.plan as string | undefined, taskId);
+  const { bundle, task } = await findTask(repoRoot, args.flags.plan as string | undefined, taskId);
   const store = await openStoreFor(repoRoot);
   try {
-    const result = await completeMicroTask(store, repoRoot, bundle.manifest.plan_id, taskId, {
-      sessionId: (args.flags.session as string | undefined) ?? `cli-${Date.now()}`,
-      agentRuntime: (args.flags.agent as string | undefined) ?? "cli",
+    const activeLease = !args.flags.session ? getActiveLease(store, task.urn) : undefined;
+    const sessionId = (args.flags.session as string | undefined) ?? activeLease?.session_id ?? `cli-${Date.now()}`;
+    const result = await completeMicroTask(store, repoRoot, bundle.manifest.plan_id, task.code, {
+      sessionId,
+      agentRuntime: (args.flags.agent as string | undefined) ?? activeLease?.agent_runtime ?? "cli",
       autoCommit: args.flags.commit === true,
+      requireCleanScope: bundle.manifest.execution_policy.require_clean_scope,
     });
     out(result, json);
     if (!result.ok) process.exitCode = 1;
@@ -383,14 +411,14 @@ async function cmdFail(repoRoot: string, args: ParsedArgs, json: boolean): Promi
   const { bundle, task } = await findTask(repoRoot, args.flags.plan as string | undefined, taskId);
   const store = await openStoreFor(repoRoot);
   try {
-    await recordMicroTaskFailure(store, repoRoot, bundle.manifest.plan_id, taskId, {
+    await recordMicroTaskFailure(store, repoRoot, bundle.manifest.plan_id, task.code, {
       taskCode: task.code,
       planId: bundle.manifest.plan_id,
       verifyResults: [],
       scopeCheck: { ok: false, ownedChanged: [], outOfScopeFiles: [] },
       attemptNumber: task.lifecycle.attempts + 1,
     });
-    out({ ok: true, task_id: taskId, reason }, json);
+    out({ ok: true, task_id: task.code, reason }, json);
   } finally {
     store.close();
   }
@@ -400,8 +428,18 @@ async function cmdBlock(repoRoot: string, args: ParsedArgs, json: boolean): Prom
   const taskId = args.positional[0];
   const reason = args.flags.reason as string | undefined;
   if (!taskId || !reason) fail("block requires <task-id> --reason <msg>");
-  await findTask(repoRoot, args.flags.plan as string | undefined, taskId);
-  out({ ok: true, task_id: taskId, blocked: true, reason }, json);
+  const { bundle, task } = await findTask(repoRoot, args.flags.plan as string | undefined, taskId);
+  const store = await openStoreFor(repoRoot);
+  try {
+    await blockTask(store, repoRoot, bundle.manifest.plan_id, task.code, {
+      reason,
+      attempts: task.lifecycle.attempts,
+      modelTier: task.lifecycle.model_tier ?? bundle.manifest.execution_policy.default_model_tier,
+    });
+    out({ ok: true, task_id: task.code, blocked: true, reason }, json);
+  } finally {
+    store.close();
+  }
 }
 
 async function cmdSleep(repoRoot: string, json: boolean): Promise<void> {
@@ -420,6 +458,16 @@ async function cmdSync(repoRoot: string, args: ParsedArgs, json: boolean): Promi
   const { planMarkdownAdapter } = await import("./adapters/plan-md.adapter.js");
   const diff = await planMarkdownAdapter.planSync(bundle, { planRoot: repoRoot, checkOnly: target === "md" ? check : false });
   out({ target, check, diff }, json);
+}
+
+async function cmdReconcile(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
+  const planId = (args.flags.plan as string | undefined) ?? args.positional[0];
+  if (!planId) fail("reconcile requires --plan <id> or <plan-id>");
+  const targetFlag = args.flags.target as string | undefined;
+  const targets = targetFlag ? targetFlag.split(",").map((value) => value.trim()).filter(Boolean) : undefined;
+  const report = await reconcilePlan(repoRoot, planId, { targets });
+  out(report, json);
+  if (!report.clean) process.exitCode = 2;
 }
 
 async function cmdIntake(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
@@ -497,6 +545,114 @@ async function cmdMcp(repoRoot: string, args: ParsedArgs): Promise<void> {
   await runStdioServer({ repoRoot, allowWrite: args.flags["allow-write"] === true });
 }
 
+async function probeHealthUrl(url: string): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 750);
+  try {
+    const res = await fetch(`${url}/healthz`, { signal: controller.signal });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function openBrowserIfRequested(url: string, shouldOpen: boolean): void {
+  if (shouldOpen && process.platform === "win32") {
+    spawnSync("cmd.exe", ["/c", "start", "", url], { stdio: "ignore", windowsHide: true });
+  }
+}
+
+async function cmdServe(explicitRepo: string | undefined, args: ParsedArgs, json: boolean): Promise<void> {
+  const port = args.flags.port ? Number(args.flags.port) : 4550;
+  const host = (args.flags.host as string | undefined) ?? "127.0.0.1";
+  const url = `http://${host}:${port}`;
+
+  if (await probeHealthUrl(url)) {
+    openBrowserIfRequested(url, args.flags.open === true);
+    out(json ? { ok: true, alreadyRunning: true, url } : `plan-taskos observatory already running on ${url}`, json);
+    return;
+  }
+
+  const registry = loadOrScanRegistry();
+  const repoRoot = pickDefaultWorkspace(registry, explicitRepo);
+
+  if (args.flags.daemon === true) {
+    const childArgs = isCompiledBinary()
+      ? ["serve", "--port", String(port), "--host", host, "--repo", repoRoot]
+      : [__filename, "serve", "--port", String(port), "--host", host, "--repo", repoRoot];
+    const child = spawn(process.execPath, childArgs, { detached: true, stdio: "ignore", windowsHide: true });
+    child.unref();
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      if (await probeHealthUrl(url)) {
+        openBrowserIfRequested(url, args.flags.open === true);
+        out(json ? { ok: true, daemon: true, url, repoRoot } : `plan-taskos observatory daemon started on ${url} (repo=${repoRoot})`, json);
+        return;
+      }
+    }
+    out(json ? { ok: true, daemon: true, url, repoRoot, starting: true } : `plan-taskos observatory daemon launching on ${url}`, json);
+    return;
+  }
+
+  const store = await openStoreFor(repoRoot);
+  const uiDistDir = join(__dirname, "..", "ui", "dist");
+  const handle = await startObservatoryServer({
+    repoRoot,
+    store,
+    port,
+    host,
+    uiDistDir,
+    registry,
+    pidFilePath: defaultPidFilePath(),
+  });
+  process.stdout.write(`plan-taskos observatory listening on ${handle.url} (repo=${repoRoot}, workspaces=${registry.entries.length})\n`);
+  openBrowserIfRequested(handle.url, args.flags.open === true);
+  await new Promise<void>((resolveStop) => {
+    const shutdown = () => {
+      void handle.close().finally(() => {
+        store.close();
+        resolveStop();
+      });
+    };
+    process.once("SIGINT", shutdown);
+    process.once("SIGTERM", shutdown);
+  });
+}
+
+async function cmdRegistry(args: ParsedArgs, json: boolean): Promise<void> {
+  const action = args.positional[0] ?? "list";
+  const registry = loadOrScanRegistry({ forceScan: action === "scan" });
+  if (json) {
+    out(registry, true);
+    return;
+  }
+  const lines = registry.entries.map((e) => `${e.kind.padEnd(9)} ${e.path} | plans=[${e.planIds.join(",")}] git=${e.gitRepoCount}`);
+  process.stdout.write(`${lines.join("\n") || "no workspaces discovered"}\n`);
+}
+
+async function cmdAsk(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
+  const mode = ((args.flags.mode as string | undefined) ?? "ask") as AnalysisMode;
+  const prompt = args.positional.join(" ").trim();
+  const planId = args.flags.plan as string | undefined;
+  const store = await openStoreFor(repoRoot);
+  try {
+    const snap = await collectObservatorySnapshot(store, repoRoot);
+    const result = await analyzeWorkspaceWithAi(snap, { mode, prompt, planId });
+    if (json) {
+      out(result, true);
+    } else if (!result.ok) {
+      fail(result.error ?? "AI analysis failed");
+    } else {
+      process.stdout.write(`[${result.provider} · ${result.model} · ${result.latencyMs}ms]\n${result.answer}\n`);
+    }
+    if (!result.ok) process.exitCode = 1;
+  } finally {
+    store.close();
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Entry
 // ---------------------------------------------------------------------------
@@ -507,14 +663,39 @@ async function main(): Promise<void> {
     printHelp();
     return;
   }
+  if (argv[0] === "--version" || argv[0] === "-v") {
+    process.stdout.write("@moonwitness/plan-taskos 1.0.0-rc.1\n");
+    return;
+  }
 
   const args = parseArgs(argv);
-  const repoRoot = resolve((args.flags.repo as string | undefined) ?? process.cwd());
+  const explicitRepo = args.flags.repo as string | undefined;
+  const repoRoot = resolve(explicitRepo ?? process.cwd());
   const json = args.flags.json === true;
 
   switch (args.command) {
     case "init":
       return cmdInit(repoRoot, args, json);
+    case "status": {
+      const store = await openStoreFor(repoRoot);
+      try {
+        return await cmdStatus(repoRoot, args.positional[0] ?? (args.flags.plan as string | undefined), store, json);
+      } finally {
+        store.close();
+      }
+    }
+    case "wave":
+      if (args.positional[0] === "add") {
+        return cmdWaveAdd(repoRoot, { positional: args.positional.slice(1), flags: args.flags }, json);
+      }
+      fail(`unknown wave subcommand: ${args.positional[0] ?? "(none)"}`);
+    case "task":
+      if (args.positional[0] === "add") {
+        return cmdTaskAdd(repoRoot, { positional: args.positional.slice(1), flags: args.flags }, json);
+      }
+      fail(`unknown task subcommand: ${args.positional[0] ?? "(none)"}`);
+    case "compile-spec":
+      return cmdCompileSpec(repoRoot, args, json);
     case "lint":
       return cmdLint(repoRoot, args, json);
     case "reindex":
@@ -541,10 +722,56 @@ async function main(): Promise<void> {
       return cmdSleep(repoRoot, json);
     case "sync":
       return cmdSync(repoRoot, args, json);
+    case "reconcile":
+      return cmdReconcile(repoRoot, args, json);
     case "intake":
       return cmdIntake(repoRoot, args, json);
     case "export-swarm":
       return cmdExportSwarm(repoRoot, args, json);
+    case "swarm": {
+      const store = await openStoreFor(repoRoot);
+      try {
+        return await cmdSwarm(repoRoot, args, store, json);
+      } finally {
+        store.close();
+      }
+    }
+    case "heartbeat": {
+      const store = await openStoreFor(repoRoot);
+      try {
+        return await cmdHeartbeat(repoRoot, args, store, json);
+      } finally {
+        store.close();
+      }
+    }
+    case "lease": {
+      const store = await openStoreFor(repoRoot);
+      try {
+        return await cmdLease(repoRoot, args, store, json);
+      } finally {
+        store.close();
+      }
+    }
+    case "watch": {
+      const store = await openStoreFor(repoRoot);
+      try {
+        return await cmdWatch(repoRoot, args, store, json);
+      } finally {
+        store.close();
+      }
+    }
+    case "verify-workspace":
+      return cmdVerifyWorkspace(repoRoot, args, json);
+    case "serve":
+      return cmdServe(explicitRepo, args, json);
+    case "setup":
+      return cmdSetup(explicitRepo, args, __filename, json);
+    case "service":
+      return cmdService(explicitRepo, args, __filename, json);
+    case "registry":
+      return cmdRegistry(args, json);
+    case "ask":
+      return cmdAsk(explicitRepo ? repoRoot : pickDefaultWorkspace(loadOrScanRegistry()), args, json);
     case "doctor":
       return cmdDoctor(repoRoot, json);
     case "mcp":
@@ -563,6 +790,10 @@ function printHelp(): void {
       "",
       "Commands:",
       "  init <plan-id> --title <t>     scaffold a new plan bundle",
+      "  status [plan-id]               show wave completion, leases, and ready frontier",
+      "  wave add <plan-id> --id <W>    append a wave JSON + spec markdown shard",
+      "  task add <plan-id> --wave <W>  append a validated micro-task + spec section",
+      "  compile-spec [plan-id] --from  compile a blueprint JSON into a full plan bundle",
       "  lint [plan-id]                 validate schemas, ownership disjointness, cycles",
       "  reindex                        rebuild .plan/.brain/taskos.sqlite from Git",
       "  dag [plan-id]                  wave stats, frontier, Boss Critical Path",
@@ -577,11 +808,27 @@ function printHelp(): void {
       "  sleep                          Non-REM episodic consolidation",
       "  sync [--target md|taskos|docs|github|orm] [--check]",
       "                                 run Split-Authority projection adapters",
+      "  reconcile [plan-id] [--target local,taskos] [--json]",
+      "                                 read-only authority/projection audit",
       "  intake --github-issue <path>   convert GitHub issue JSON into intake draft",
       "  export-swarm [plan-id] [--wave W1] [--max-parallel 4]",
       "                                 disjoint /swarm worker briefs",
+      "  swarm <title|add|post|read|wait|status|model|thread|monitor|kill|runtimes>",
+      "                                 universal vendor-agnostic multi-agent swarm OS",
       "  doctor                          local health check (brain/proof/DAG/leases)",
-      "  mcp [--allow-write]            start stdio JSON-RPC MCP server",
+      "  verify-workspace [plan-id] [--strict] [--json]  cross-repo composite verifier (drift + plans + leases + protected + brain)",
+      "  serve [--port 4550] [--daemon] [--if-not-running] [--open]",
+      "                                  start OS-auto-discovering Observatory UI + Magpie AI",
+      "  setup [--port 4550] [--dry-run] [--uninstall] [--no-service]",
+      "                                  all-in-one owner onboarding (scan + AI + skills + MCP + autostart)",
+      "  service [install|uninstall|status|start|stop|print-systemd]",
+      "                                  manage Windows autostart / Linux systemd user service",
+      "  registry [list|scan]            list or rescan OS repo/git/.plan workspaces",
+      "  ask <question> [--mode <m>]     query local Magpie AI (127.0.0.1:3425/v1) on live plan",
+      "  heartbeat <task> --agent <id>   record agent live status telemetry",
+      "  lease [list|reap] [--force urn] inspect or reap expired/stalled task leases",
+      "  watch [plan-id] [--once]        stream terminal DAG/frontier/agent watch",
+      "  mcp [--allow-write]             start stdio JSON-RPC MCP server",
       "",
       "Global flags: --json, --plan <id>, --repo <path>, --check, --apply",
       "",

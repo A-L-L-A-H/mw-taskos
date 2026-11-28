@@ -71,7 +71,15 @@ describe("observatory server, heartbeat & lease CLI", () => {
 
   afterEach(async () => {
     store.close();
-    await rm(root, { recursive: true, force: true });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        await rm(root, { recursive: true, force: true });
+        return;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EBUSY" || attempt === 4) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)));
+      }
+    }
   });
 
   it("serves health, capabilities, snapshot, heartbeat & lease reap via HTTP", async () => {
@@ -133,6 +141,45 @@ describe("observatory server, heartbeat & lease CLI", () => {
       });
       const reapJson = (await reapRes.json()) as { reaped: number };
       expect(reapJson.reaped).toBe(1);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it("serves reconciliation as a JSON read-only report", async () => {
+    const uiDistDir = join(__dirname, "..", "ui", "dist");
+    const srv = await startObservatoryServer({ repoRoot: root, store, port: 0, uiDistDir });
+    try {
+      const missing = await fetch(`${srv.url}/api/reconciliation`);
+      expect(missing.status).toBe(400);
+      expect(missing.headers.get("content-type")).toContain("application/json");
+      expect(await missing.json()).toEqual({ ok: false, error: "plan_id is required" });
+
+      const reportRes = await fetch(`${srv.url}/api/reconciliation?plan_id=obs-plan&targets=local,taskos`);
+      expect(reportRes.status).toBe(200);
+      expect(reportRes.headers.get("content-type")).toContain("application/json");
+      const report = (await reportRes.json()) as {
+        schema_version: string;
+        plan_id: string;
+        targets: string[];
+        clean: boolean;
+        findings: Array<{ plane: string }>;
+      };
+      expect(report.schema_version).toBe("1.0.0");
+      expect(report.plan_id).toBe("obs-plan");
+      expect(report.targets).toEqual(["local", "taskos"]);
+      expect(report.clean).toBe(true);
+      expect(report.findings.some((finding) => finding.plane === "git_spec")).toBe(true);
+      expect(report.findings.some((finding) => finding.plane === "taskos_v2")).toBe(true);
+
+      const unknown = await fetch(`${srv.url}/api/reconciliation?plan_id=missing-plan`);
+      expect(unknown.status).toBe(200);
+      const unknownReport = (await unknown.json()) as {
+        clean: boolean;
+        summary: { unreadable: number };
+      };
+      expect(unknownReport.clean).toBe(false);
+      expect(unknownReport.summary.unreadable).toBe(1);
     } finally {
       await srv.close();
     }

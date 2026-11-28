@@ -313,6 +313,53 @@ interface NodeSqliteDbLike {
   close(): void;
 }
 
+async function openPlatformSqlite(dbPath: string): Promise<NodeSqliteDbLike> {
+  const isBun = typeof (globalThis as { Bun?: unknown }).Bun !== "undefined";
+  if (isBun) {
+    const bunSqliteSpec = "bun:sqlite";
+    const { Database } = (await import(/* @vite-ignore */ bunSqliteSpec)) as {
+      Database: new (path: string) => NodeSqliteDbLike;
+    };
+    const bunDb = new Database(dbPath);
+    return {
+      exec: (sql: string) => bunDb.exec(sql),
+      prepare: (sql: string) => {
+        const stmt = bunDb.prepare(sql);
+        const finalize = (): void => {
+          const candidate = stmt as unknown as { finalize?: () => void };
+          candidate.finalize?.();
+        };
+        return {
+          run: (...params: unknown[]) => {
+            try {
+              return stmt.run(...params);
+            } finally {
+              finalize();
+            }
+          },
+          get: (...params: unknown[]) => {
+            try {
+              return stmt.get(...params);
+            } finally {
+              finalize();
+            }
+          },
+          all: (...params: unknown[]) => {
+            try {
+              return stmt.all(...params);
+            } finally {
+              finalize();
+            }
+          },
+        };
+      },
+      close: () => bunDb.close(),
+    };
+  }
+  const { DatabaseSync } = await import("node:sqlite");
+  return new DatabaseSync(dbPath) as unknown as NodeSqliteDbLike;
+}
+
 export class NodeSqliteBrainStore implements BrainStorageDriver {
   readonly mode: BrainMode = "sqlite";
   readonly dbPath: string;
@@ -331,7 +378,6 @@ export class NodeSqliteBrainStore implements BrainStorageDriver {
 
   async ensureDb(): Promise<void> {
     if (this.db) return;
-    const { DatabaseSync } = await import("node:sqlite");
 
     if (this.dbPath !== ":memory:") {
       const path = await import("node:path");
@@ -342,7 +388,7 @@ export class NodeSqliteBrainStore implements BrainStorageDriver {
       }
     }
 
-    const db = new DatabaseSync(this.dbPath) as unknown as NodeSqliteDbLike;
+    const db = await openPlatformSqlite(this.dbPath);
     db.exec("PRAGMA journal_mode = WAL;");
     db.exec("PRAGMA synchronous = NORMAL;");
     db.exec("PRAGMA foreign_keys = ON;");

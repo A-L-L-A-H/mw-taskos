@@ -93,6 +93,7 @@ export async function completeMicroTask(
   }
 
   // 3. Claim lease (or verify we hold it)
+  const ownedPatterns = [...targetTask.governance.owner_files, ...(targetTask.governance.owner_globs ?? [])];
   const leaseResult = await claimTaskLease(store, {
     taskUrn: targetTask.urn,
     agentRuntime: options.agentRuntime,
@@ -100,19 +101,21 @@ export async function completeMicroTask(
     modelTier: options.modelTier,
     ttlSec: 1800, // 30 min
     nowIso,
+    repoRoot,
   });
 
   if (!leaseResult.ok) {
     return { ok: false, taskCode: taskId, error: leaseResult.error ?? "LEASE_FAILED" };
   }
 
-  // 4. Capture baseline dirty files if requireCleanScope
-  // Use provided baselineDirtyFiles or capture if not provided and requireCleanScope is true
+  // 4. Resolve claim-time baseline dirty files if requireCleanScope
   let baselineDirtyFiles: string[] = [];
   if (options.requireCleanScope) {
-    baselineDirtyFiles = options.baselineDirtyFiles !== undefined
-      ? [...options.baselineDirtyFiles]
-      : await captureBaselineDirtyFiles(repoRoot, { gitRunner: options.gitRunner });
+    baselineDirtyFiles = resolveBaselineFiles(
+      options.baselineDirtyFiles,
+      leaseResult.lease?.baseline_dirty_json,
+      await captureBaselineDirtyFiles(repoRoot, { gitRunner: options.gitRunner, targetPaths: ownedPatterns })
+    );
   }
 
   try {
@@ -125,13 +128,20 @@ export async function completeMicroTask(
 
     const verifyResults = await executeVerifyCommands(verifyCommands, { cwd: repoRoot, runner: options.commandRunner });
 
-    // 6. Scope check
-    const changedFilesResult = await inspectChangedFiles(repoRoot, { gitRunner: options.gitRunner });
+    // 6. Scope check (strictly scoped to owned repos + concurrent sibling task exemptions)
+    const changedFilesResult = await inspectChangedFiles(repoRoot, {
+      gitRunner: options.gitRunner,
+      targetPaths: ownedPatterns,
+    });
+    const concurrentSiblingPatterns = options.requireCleanScope
+      ? collectSiblingScopePatterns(store, bundle, targetTask.urn, nowIso, leaseResult.lease?.acquired_at)
+      : [];
     const scopeCheck = checkOwnerFileScope(
       changedFilesResult.all,
-      [...targetTask.governance.owner_files],
-      [], // allowedPlanFiles
-      baselineDirtyFiles
+      ownedPatterns,
+      [`.plan/${planId}/`], // evidence and wave state are TaskOS-owned plan files
+      options.requireCleanScope ? baselineDirtyFiles : changedFilesResult.all,
+      concurrentSiblingPatterns
     );
 
     // 7. Check if any verify command failed
@@ -159,7 +169,7 @@ export async function completeMicroTask(
         });
 
         // Release lease
-        await releaseTaskLease(store, targetTask.urn, options.sessionId);
+        await releaseTaskLease(store, targetTask.urn, options.sessionId, repoRoot);
 
         // Get next ready frontier
         const nextReady = await getNextReadyFrontier(store, repoRoot, planId);
@@ -174,7 +184,7 @@ export async function completeMicroTask(
       }
 
       // Escalate model tier
-      const escalationChain = executionPolicy.escalation_chain ?? ["flash", "neon", "argon"];
+      const escalationChain = executionPolicy.escalation_chain ?? ["fast", "standard", "deep", "human"];
       const currentTier = options.modelTier ?? targetTask.lifecycle.model_tier ?? executionPolicy.default_model_tier;
       const currentIndex = escalationChain.indexOf(currentTier);
       const nextTier = currentIndex >= 0 && currentIndex + 1 < escalationChain.length
@@ -185,7 +195,7 @@ export async function completeMicroTask(
       await persistEscalation(store, repoRoot, planId, taskId, attemptNumber, nextTier);
 
       // Release lease on non-terminal failure
-      await releaseTaskLease(store, targetTask.urn, options.sessionId);
+      await releaseTaskLease(store, targetTask.urn, options.sessionId, repoRoot);
 
       return {
         ok: false,
@@ -255,7 +265,7 @@ export async function completeMicroTask(
     }
 
     // 13. Release lease
-    await releaseTaskLease(store, targetTask.urn, options.sessionId);
+    await releaseTaskLease(store, targetTask.urn, options.sessionId, repoRoot);
 
     // 14. Auto-commit if requested
     let commitSha: string | undefined;
@@ -276,10 +286,72 @@ export async function completeMicroTask(
       commitSha,
     };
   } catch (e) {
-    await releaseTaskLease(store, targetTask.urn, options.sessionId);
+    await releaseTaskLease(store, targetTask.urn, options.sessionId, repoRoot);
     const err = e as Error;
     return { ok: false, taskCode: taskId, error: err.message };
   }
+}
+
+function collectSiblingScopePatterns(
+  store: BrainStorageDriver,
+  bundle: LoadedPlanBundle,
+  targetTaskUrn: string,
+  nowIso: string,
+  leaseAcquiredAt?: string
+): string[] {
+  const activeLeases = store.all(
+    "SELECT task_urn FROM leases WHERE released = 0 AND expires_at > ? AND task_urn != ?;",
+    nowIso,
+    targetTaskUrn
+  ) as Array<{ task_urn: string }>;
+
+  const siblingUrns = new Set(activeLeases.map((r) => r.task_urn));
+  if (leaseAcquiredAt) {
+    const concurrentLeases = store.all(
+      "SELECT task_urn FROM leases WHERE task_urn != ? AND (acquired_at >= ? OR renewed_at >= ?);",
+      targetTaskUrn,
+      leaseAcquiredAt,
+      leaseAcquiredAt
+    ) as Array<{ task_urn: string }>;
+    for (const row of concurrentLeases) siblingUrns.add(row.task_urn);
+
+    const completedSiblings = store.all(
+      "SELECT task_urn FROM proof_ledger WHERE plan_id = ? AND recorded_at >= ? AND task_urn != ?;",
+      bundle.manifest.plan_id,
+      leaseAcquiredAt,
+      targetTaskUrn
+    ) as Array<{ task_urn: string }>;
+    for (const row of completedSiblings) siblingUrns.add(row.task_urn);
+  }
+
+  const patterns: string[] = [];
+  for (const wave of bundle.waves) {
+    for (const task of wave.tasks) {
+      if (siblingUrns.has(task.urn)) {
+        patterns.push(...task.governance.owner_files, ...(task.governance.owner_globs ?? []));
+      }
+    }
+  }
+  return patterns;
+}
+
+function resolveBaselineFiles(
+  explicit: readonly string[] | undefined,
+  storedJson: string | undefined,
+  freshlyCaptured: readonly string[]
+): string[] {
+  if (explicit !== undefined) return [...explicit];
+  if (storedJson && storedJson.trim().startsWith("[")) {
+    try {
+      const parsed = JSON.parse(storedJson) as unknown;
+      if (Array.isArray(parsed) && parsed.every((x) => typeof x === "string")) {
+        return [...parsed];
+      }
+    } catch {
+      // Fall back to freshly captured baseline.
+    }
+  }
+  return [...freshlyCaptured];
 }
 
 /**
@@ -358,7 +430,7 @@ async function recordFailureEpisode(
   });
 }
 
-async function blockTask(
+export async function blockTask(
   store: BrainStorageDriver,
   repoRoot: string,
   planId: string,

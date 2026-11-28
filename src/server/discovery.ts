@@ -108,6 +108,49 @@ export interface ObservatoryArtifact {
   readonly taskCode?: string;
 }
 
+export interface DagNodeSnapshot {
+  readonly code: string;
+  readonly urn: string;
+  readonly title: string;
+  readonly state: "done" | "active" | "ready" | "blocked" | "skipped";
+  readonly depth: number;
+  readonly dependsOn: readonly string[];
+  readonly ownerFiles: readonly string[];
+  readonly onCriticalPath: boolean;
+  readonly priority: string;
+  readonly waveOrder: number;
+}
+
+export interface DagSnapshot {
+  readonly planId: string;
+  readonly nodes: readonly DagNodeSnapshot[];
+  readonly cycles: readonly (readonly string[])[];
+  readonly criticalPathIds: readonly string[];
+  readonly adjacency: readonly { readonly from: string; readonly to: string }[];
+}
+
+export interface ServiceSample {
+  readonly serviceId: string;
+  readonly timestamp: string;
+  readonly online: boolean;
+  readonly latencyMs: number;
+}
+
+export interface EpisodeMetadata {
+  readonly id: string;
+  readonly kind: string;
+  readonly summaryRedacted: string;
+  readonly failurePattern: string;
+  readonly recordedAt: string;
+  readonly taskUrn?: string;
+  readonly taskCode?: string;
+  readonly path?: string;
+  readonly importance: number;
+  readonly accessCount: number;
+  readonly status: string;
+  readonly provenanceHash: string;
+}
+
 export interface ObservatorySnapshot {
   readonly generatedAt: string;
   readonly repoRoot: string;
@@ -125,6 +168,9 @@ export interface ObservatorySnapshot {
   readonly agentEcosystem: readonly AgentEcosystemEntry[];
   readonly swarm: SwarmSnapshot;
   readonly repos: readonly WorkspaceRepoState[];
+  readonly dag: readonly DagSnapshot[];
+  readonly serviceSamples: readonly ServiceSample[];
+  readonly episodeMetadata: readonly EpisodeMetadata[];
 }
 
 const LOOPBACK_SERVICES: readonly { id: string; name: string; port: number; path: string }[] = [
@@ -319,8 +365,8 @@ export async function collectObservatorySnapshot(
 
   const plans: ObservatoryPlanSnapshot[] = bundles.map((bundle) => {
     const allTasks = bundle.waves.flatMap((w) => w.tasks);
-    const dag = buildWorkGraphDag(allTasks);
-    const frontierSet = new Set(selectDisjointFrontier(dag, 8).map((n) => n.code));
+    const dagResult = buildWorkGraphDag(allTasks);
+    const frontierSet = new Set(selectDisjointFrontier(dagResult, 8).map((n) => n.code));
     const isDone = (s: string) => s === "done" || s === "skipped";
     const done = allTasks.filter((t) => isDone(t.lifecycle.status)).length;
     const blocked = allTasks.filter((t) => t.lifecycle.status === "blocked").length;
@@ -340,6 +386,19 @@ export async function collectObservatorySnapshot(
         ownerFiles: t.governance.owner_files,
         dependsOn: t.graph.depends_on,
         ready: frontierSet.has(t.code),
+        kind: t.kind,
+        deliveryStage: t.lifecycle.delivery_stage,
+        ownerGlobs: t.governance.owner_globs ?? [],
+        invariants: t.governance.invariants ?? [],
+        doNot: t.governance.do_not ?? [],
+        verifyCommands: t.verification.commands.map((c) => ({
+          cmd: c.cmd,
+          expectedExitCode: c.expected_exit_code,
+          expectedOutput: c.expected_output,
+        })),
+        acceptanceCriteria: t.verification.acceptance_criteria,
+        depth: dagResult.nodes.find((n) => n.code === t.code)?.depth ?? 0,
+        onCriticalPath: dagResult.nodes.find((n) => n.code === t.code)?.onCriticalPath ?? false,
       }))
     );
 
@@ -386,6 +445,55 @@ export async function collectObservatorySnapshot(
   const timeline = buildTimeline(heartbeats, leases, proofs, artifacts);
   const nextAction = deriveNextAction(plans, leases, services, repos, proofs.length);
 
+  const dag: DagSnapshot[] = bundles.map((bundle) => {
+    const allTasks = bundle.waves.flatMap((w) => w.tasks);
+    const dagResult = buildWorkGraphDag(allTasks);
+    const nodes: DagNodeSnapshot[] = dagResult.nodes.map((n) => ({
+      code: n.code,
+      urn: n.urn,
+      title: n.title,
+      state: n.state,
+      depth: n.depth,
+      dependsOn: n.dependsOn,
+      ownerFiles: n.ownerFiles,
+      onCriticalPath: n.onCriticalPath,
+      priority: n.priority,
+      waveOrder: n.waveOrder,
+    }));
+    const adjacency: { from: string; to: string }[] = [];
+    dagResult.adjacency.forEach((targets, from) => {
+      for (const to of targets) {
+        adjacency.push({ from, to });
+      }
+    });
+    return {
+      planId: bundle.manifest.plan_id,
+      nodes,
+      cycles: dagResult.cycles,
+      criticalPathIds: dagResult.criticalPathIds,
+      adjacency,
+    };
+  });
+
+  const serviceSamples: ServiceSample[] = services.map((svc) => ({
+    serviceId: svc.id,
+    timestamp: new Date().toISOString(),
+    online: svc.online,
+    latencyMs: svc.latencyMs,
+  }));
+
+  const episodeMetadata: EpisodeMetadata[] = episodes.map((ep, idx) => ({
+    id: `ep:${ep.recorded_at}:${idx}`,
+    kind: ep.kind,
+    summaryRedacted: ep.summary_redacted,
+    failurePattern: ep.failure_pattern,
+    recordedAt: ep.recorded_at,
+    importance: 5,
+    accessCount: 0,
+    status: "recorded",
+    provenanceHash: createHash("sha256").update(`${ep.kind}:${ep.summary_redacted}:${ep.recorded_at}`).digest("hex").slice(0, 16),
+  }));
+
   return {
     generatedAt: new Date().toISOString(),
     repoRoot,
@@ -403,5 +511,8 @@ export async function collectObservatorySnapshot(
     agentEcosystem,
     swarm,
     repos,
+    dag,
+    serviceSamples,
+    episodeMetadata,
   };
 }

@@ -18,7 +18,9 @@ import { queryBlastRadiusImpact, exportSubgraph } from "../brain/knowledge-graph
 import { claimTaskLease, releaseTaskLease } from "../runner/lease-manager.js";
 import { completeMicroTask, recordMicroTaskFailure } from "../runner/proof-runner.js";
 import { runNonRemSleepConsolidation } from "../brain/episodic-memory.js";
+import { SWARM_MCP_TOOLS, SWARM_TOOL_HANDLERS } from "./swarm-tools.js";
 import type { LoadedPlanBundle, PlanTaskIR } from "../core/types.js";
+import { reconcilePlan } from "../reconciliation/index.js";
 
 export interface ToolContext {
   readonly store: BrainStorageDriver;
@@ -83,6 +85,18 @@ export const MCP_TOOLS: readonly McpToolSchema[] = [
       type: "object",
       properties: { target: { type: "string", description: "Repo-relative file path or task URN" } },
       required: ["target"],
+    },
+  },
+  {
+    name: "plan_reconcile",
+    description: "Read-only authority and projection reconciliation for a canonical plan.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        plan_id: { type: "string" },
+        targets: { type: "array", items: { type: "string" } },
+      },
+      required: ["plan_id"],
     },
   },
   {
@@ -155,6 +169,7 @@ export const MCP_TOOLS: readonly McpToolSchema[] = [
     inputSchema: { type: "object", properties: {}, required: [] },
     requiresWrite: true,
   },
+  ...SWARM_MCP_TOOLS,
 ];
 
 // ---------------------------------------------------------------------------
@@ -250,6 +265,12 @@ export const TOOL_HANDLERS: Readonly<Record<string, ToolHandler>> = {
     return queryBlastRadiusImpact(ctx.store, target);
   },
 
+  async plan_reconcile(args, ctx) {
+    return reconcilePlan(ctx.repoRoot, String(args.plan_id), {
+      targets: Array.isArray(args.targets) ? args.targets.map(String) : undefined,
+    });
+  },
+
   async plan_graph(args, ctx) {
     return exportSubgraph(ctx.store, {
       planId: args.plan_id as string | undefined,
@@ -306,6 +327,7 @@ export const TOOL_HANDLERS: Readonly<Record<string, ToolHandler>> = {
   async plan_sync(_args, ctx) {
     return runNonRemSleepConsolidation(ctx.store);
   },
+  ...SWARM_TOOL_HANDLERS,
 };
 
 /**

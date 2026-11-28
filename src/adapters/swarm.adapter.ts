@@ -7,7 +7,7 @@
  */
 
 import type { BrainStorageDriver } from "../brain/storage.js";
-import type { LoadedPlanBundle, ModelTier, PlanTaskIR } from "../core/types.js";
+import { normalizeModelTier, type LoadedPlanBundle, type ModelTier, type PlanTaskIR } from "../core/types.js";
 import { compileCognitiveMicroBrief, type CognitiveMicroBrief } from "../runner/brief-compiler.js";
 import { buildWorkGraphDag, selectDisjointFrontier } from "../core/dag.js";
 
@@ -17,6 +17,9 @@ import { buildWorkGraphDag, selectDisjointFrontier } from "../core/dag.js";
  * `execution_policy.model_routing` or `--model-routing`.
  */
 export const MODEL_TIER_ROUTING: Readonly<Record<Exclude<ModelTier, "human">, string>> = {
+  fast: "tier:fast",
+  standard: "tier:standard",
+  deep: "tier:deep",
   flash: "tier:flash",
   neon: "tier:neon",
   argon: "tier:argon",
@@ -86,16 +89,35 @@ export function exportSwarmWaveManifest(
     if (!task) throw new Error(`Task ${node.code} not found in wave`);
     const modelTier = task.lifecycle.model_tier ?? bundle.manifest.execution_policy.default_model_tier;
     const brief = compileCognitiveMicroBrief(store, bundle, task.code);
+    const routedModel =
+      modelTier === "human"
+        ? "human"
+        : resolveTierRoute(bundle, options.modelRouting, modelTier, routing);
     return {
       taskCode: task.code,
       taskUrn: task.urn,
       modelTier,
-      routedModel: modelTier === "human" ? "human" : routing[modelTier],
+      routedModel,
       brief,
     };
   });
 
   return { planId, waveId: wave.wave_id, maxParallel, workers };
+}
+
+function resolveTierRoute(
+  bundle: LoadedPlanBundle,
+  cliRouting: Partial<Record<Exclude<ModelTier, "human">, string>> | undefined,
+  modelTier: Exclude<ModelTier, "human">,
+  mergedRouting: Record<Exclude<ModelTier, "human">, string>
+): string {
+  const explicitOverride = cliRouting ?? bundle.manifest.execution_policy.model_routing;
+  if (explicitOverride?.[modelTier]) return explicitOverride[modelTier]!;
+  const canonical = normalizeModelTier(modelTier);
+  if (canonical !== "human" && explicitOverride?.[canonical]) {
+    return explicitOverride[canonical]!;
+  }
+  return mergedRouting[modelTier];
 }
 
 function isReady(task: PlanTaskIR, bundle: LoadedPlanBundle): boolean {
