@@ -13,6 +13,12 @@ import { reindexBrainFromRepo } from "../brain/reindex.js";
 import { recordAgentHeartbeat } from "../cli-ops.js";
 import { reapExpiredLeases } from "../runner/lease-manager.js";
 import { collectObservatorySnapshot } from "./discovery.js";
+import {
+  handleProofs,
+  handleGraph,
+  handleImpact,
+  handleMemoryPitfalls,
+} from "./detail-endpoints.js";
 import { EMBEDDED_UI_ASSETS } from "./embedded-ui.js";
 import { loadOrScanRegistry, scanOsWorkspaces, saveRegistry, type WorkspaceRegistry } from "./workspace-registry.js";
 import { analyzeWorkspaceWithAi, probeAiProvider, type AnalysisMode } from "./ai-advisor.js";
@@ -213,8 +219,36 @@ async function handleRequest(
     sendJson(res, 200, {
       service: "mw-taskos",
       protocol: "1.1",
-      endpoints: ["/healthz", "/api/snapshot", "/api/artifacts", "/api/stream", "/api/heartbeat", "/api/leases/reap", "/api/registry", "/api/reconciliation", "/api/ai/status", "/api/ai/analyze"],
-      capabilities: ["workgraph-dag", "auto-discovery-radar", "sse-stream", "agent-heartbeat", "workspace-registry", "reconciliation-reader", "local-ai-gateway", "mcp-stdio"],
+      endpoints: [
+        "/healthz",
+        "/api/snapshot",
+        "/api/artifacts",
+        "/api/stream",
+        "/api/heartbeat",
+        "/api/leases/reap",
+        "/api/registry",
+        "/api/reconciliation",
+        "/api/ai/status",
+        "/api/ai/analyze",
+        "/api/proofs",
+        "/api/graph",
+        "/api/impact",
+        "/api/memory/pitfalls",
+      ],
+      capabilities: [
+        "workgraph-dag",
+        "auto-discovery-radar",
+        "sse-stream",
+        "agent-heartbeat",
+        "workspace-registry",
+        "reconciliation-reader",
+        "local-ai-gateway",
+        "mcp-stdio",
+        "proof-chain",
+        "graph-export",
+        "blast-radius",
+        "memory-pitfalls",
+      ],
     });
     return;
   }
@@ -413,6 +447,26 @@ async function handleRequest(
     const result = await reindexBrainFromRepo(state.store, state.repoRoot);
     await broadcast();
     sendJson(res, 200, { ok: true, result });
+    return;
+  }
+
+  if (method === "GET" && path === "/api/proofs") {
+    await handleProofs(req, res, state);
+    return;
+  }
+
+  if (method === "GET" && path === "/api/graph") {
+    await handleGraph(req, res, state);
+    return;
+  }
+
+  if (method === "GET" && path === "/api/impact") {
+    await handleImpact(req, res, state);
+    return;
+  }
+
+  if (method === "GET" && path === "/api/memory/pitfalls") {
+    await handleMemoryPitfalls(req, res, state);
     return;
   }
 
