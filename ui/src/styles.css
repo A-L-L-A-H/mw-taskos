@@ -15,16 +15,6 @@ body,
   min-height: 100%;
   margin: 0;
   background: var(--mw-paper);
-  background-image: 
-    radial-gradient(var(--mw-halftone-dot) 1px, transparent 1.2px),
-    repeating-linear-gradient(
-      0deg,
-      transparent,
-      transparent 2px,
-      var(--mw-halftone-dot) 2px,
-      var(--mw-halftone-dot) 4px
-    );
-  background-size: 12px 12px, 100% 4px;
   color: var(--mw-ink);
   font-family: var(--mw-font-sans, 'Space Grotesk', system-ui, sans-serif);
   -webkit-font-smoothing: antialiased;
@@ -204,8 +194,6 @@ body,
   padding: var(--mw-space-3) var(--mw-space-4);
   border: 2px solid var(--mw-border-subtle);
   background: var(--mw-paper);
-  background-image: radial-gradient(var(--mw-halftone-dot) 0.7px, transparent 0.9px);
-  background-size: 7px 7px;
   color: var(--mw-ink);
   clip-path: var(--mw-grunge-clip-torn-card);
   transition: border-color var(--mw-motion-fast) var(--mw-motion-ease),
@@ -229,11 +217,9 @@ body,
   margin-top: var(--mw-space-3);
   border: 2px solid var(--mw-signal-blue);
   background: var(--mw-paper-raised);
-  background-image: radial-gradient(var(--mw-halftone-dot) 0.8px, transparent 1px);
-  background-size: 8px 8px;
   color: var(--mw-ink);
   padding: var(--mw-space-3);
-  box-shadow: 
+  box-shadow:
     3px 3px 0 var(--mw-signal-blue),
     inset 0 0 0 1px color-mix(in srgb, var(--mw-signal-blue) 15%, transparent);
   clip-path: var(--mw-grunge-clip-notched);
@@ -293,8 +279,6 @@ body,
 .obs-msg {
   border-left: 4px solid var(--mw-border);
   background: var(--mw-paper);
-  background-image: radial-gradient(var(--mw-halftone-dot) 0.7px, transparent 0.9px);
-  background-size: 7px 7px;
   color: var(--mw-ink);
   padding: var(--mw-space-3) var(--mw-space-4);
   border-top: 1px solid var(--mw-border-subtle);
@@ -305,30 +289,22 @@ body,
 
 .obs-msg[data-kind='brief'] {
   border-left-color: var(--mw-signal-blue);
-  background-image: 
-    radial-gradient(var(--mw-halftone-dot) 0.7px, transparent 0.9px),
-    linear-gradient(90deg, color-mix(in srgb, var(--mw-signal-blue) 5%, transparent), transparent);
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--mw-signal-blue) 5%, transparent), transparent);
 }
 
 .obs-msg[data-kind='done'] {
   border-left-color: var(--mw-success);
-  background-image: 
-    radial-gradient(var(--mw-halftone-dot) 0.7px, transparent 0.9px),
-    linear-gradient(90deg, color-mix(in srgb, var(--mw-success) 5%, transparent), transparent);
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--mw-success) 5%, transparent), transparent);
 }
 
 .obs-msg[data-kind='stall'] {
   border-left-color: var(--mw-destructive);
-  background-image: 
-    radial-gradient(var(--mw-halftone-dot) 0.7px, transparent 0.9px),
-    linear-gradient(90deg, color-mix(in srgb, var(--mw-destructive) 5%, transparent), transparent);
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--mw-destructive) 5%, transparent), transparent);
 }
 
 .obs-agent-card {
   border: 2px solid var(--mw-border-subtle);
   background: var(--mw-paper);
-  background-image: radial-gradient(var(--mw-halftone-dot) 0.8px, transparent 1px);
-  background-size: 8px 8px;
   color: var(--mw-ink);
   padding: var(--mw-space-3);
   display: flex;
@@ -347,8 +323,6 @@ body,
   position: relative;
   border: 2px solid var(--mw-border);
   background: var(--mw-paper);
-  background-image: radial-gradient(var(--mw-halftone-dot) 0.9px, transparent 1.1px);
-  background-size: 9px 9px;
   color: var(--mw-ink);
   padding: var(--mw-space-3);
   clip-path: var(--mw-grunge-clip-torn-card);

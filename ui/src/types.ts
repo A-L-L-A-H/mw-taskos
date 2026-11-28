@@ -104,6 +104,15 @@ export interface ObservatoryTaskRow {
   readonly ownerFiles: readonly string[];
   readonly dependsOn: readonly string[];
   readonly ready: boolean;
+  readonly kind: "task" | "milestone" | "epic" | "subtask" | "gate";
+  readonly deliveryStage: "local" | "verified_dev" | "in_main" | "released" | "na";
+  readonly ownerGlobs: readonly string[];
+  readonly invariants: readonly { readonly id: string; readonly rule: string }[];
+  readonly doNot: readonly string[];
+  readonly verifyCommands: readonly { readonly cmd: string; readonly expectedExitCode?: number; readonly expectedOutput?: string }[];
+  readonly acceptanceCriteria: readonly string[];
+  readonly depth: number;
+  readonly onCriticalPath: boolean;
 }
 
 export interface ObservatoryHealthSummary {
@@ -123,6 +132,7 @@ export interface ObservatoryNextAction {
   readonly planId?: string;
   readonly taskCode?: string;
   readonly reason: string;
+  readonly target?: string;
 }
 
 export interface ObservatoryArtifact {
@@ -211,6 +221,9 @@ export interface ObservatorySnapshot {
   readonly agentEcosystem: readonly AgentEcosystemEntry[];
   readonly swarm: SwarmSnapshot;
   readonly repos: readonly WorkspaceRepoState[];
+  readonly dag: readonly DagSnapshot[];
+  readonly serviceSamples: readonly ServiceSample[];
+  readonly episodeMetadata: readonly EpisodeMetadata[];
 }
 
 export interface WorkspaceRegistryEntry {
@@ -275,4 +288,47 @@ export interface AiAnalysisResult {
   readonly answer: string;
   readonly latencyMs: number;
   readonly error?: string;
+}
+
+export interface DagSnapshot {
+  readonly planId: string;
+  readonly nodes: readonly DagNodeSnapshot[];
+  readonly cycles: readonly (readonly string[])[];
+  readonly criticalPathIds: readonly string[];
+  readonly adjacency: readonly { readonly from: string; readonly to: string }[];
+}
+
+export interface DagNodeSnapshot {
+  readonly code: string;
+  readonly urn: string;
+  readonly title: string;
+  readonly state: "done" | "active" | "ready" | "blocked" | "skipped";
+  readonly depth: number;
+  readonly dependsOn: readonly string[];
+  readonly ownerFiles: readonly string[];
+  readonly onCriticalPath: boolean;
+  readonly priority: string;
+  readonly waveOrder: number;
+}
+
+export interface ServiceSample {
+  readonly serviceId: string;
+  readonly timestamp: string;
+  readonly online: boolean;
+  readonly latencyMs: number;
+}
+
+export interface EpisodeMetadata {
+  readonly id: string;
+  readonly kind: string;
+  readonly summaryRedacted: string;
+  readonly failurePattern: string;
+  readonly recordedAt: string;
+  readonly taskUrn?: string;
+  readonly taskCode?: string;
+  readonly path?: string;
+  readonly importance: number;
+  readonly accessCount: number;
+  readonly status: string;
+  readonly provenanceHash: string;
 }

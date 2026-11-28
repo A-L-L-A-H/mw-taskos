@@ -1,0 +1,316 @@
+import { useCallback, useState } from "react";
+import { Alert } from "@moonwitness/ui/components/alert";
+import { Button } from "@moonwitness/ui/components/button";
+
+interface ActionFeedbackProps {
+  isOpen: boolean;
+  onClose: () => void;
+  message: string;
+  variant?: "default" | "info" | "success" | "warning" | "destructive";
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
+export function ActionFeedback({
+  isOpen,
+  onClose,
+  message,
+  variant = "info",
+  actionLabel,
+  onAction,
+}: ActionFeedbackProps) {
+  if (!isOpen) return null;
+
+  return (
+    <Alert
+      variant={variant}
+      title="Action Feedback"
+      onDismiss={onClose}
+      action={
+        actionLabel && onAction ? (
+          <Button size="sm" variant="outline" onClick={onAction}>
+            {actionLabel}
+          </Button>
+        ) : null
+      }
+    >
+      {message}
+    </Alert>
+  );
+}
+
+interface ToastContainerProps {
+  toasts: Array<{
+    id: string;
+    message: string;
+    variant: "default" | "info" | "success" | "warning" | "destructive";
+    duration?: number;
+  }>;
+  onDismiss: (id: string) => void;
+}
+
+export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
+  if (toasts.length === 0) return null;
+
+  return (
+    <div className="obs-toast-container" role="region" aria-live="polite" aria-label="Notifications">
+      {toasts.map((toast) => (
+        <Alert
+          key={toast.id}
+          variant={toast.variant}
+          onDismiss={() => onDismiss(toast.id)}
+        >
+          {toast.message}
+        </Alert>
+      ))}
+    </div>
+  );
+}
+
+interface NextActionBarProps {
+  nextAction: {
+    label: string;
+    reason: string;
+    kind: string;
+    target?: string;
+  } | null;
+  onInspect: () => void;
+  onClaim: () => void;
+  onVerify: () => void;
+  onRecover: () => void;
+}
+
+export function NextActionBar({
+  nextAction,
+  onInspect,
+  onClaim,
+  onVerify,
+  onRecover,
+}: NextActionBarProps) {
+  if (!nextAction) return null;
+
+  const isRecover = nextAction.kind === "recover";
+  const isInspect = nextAction.kind === "inspect";
+  const isClaim = nextAction.kind === "claim";
+  const isVerify = nextAction.kind === "verify";
+
+  return (
+    <section className="obs-next-action-bar" aria-label="Next executable action">
+      <div className="obs-next-action-content">
+        <span className="obs-eyebrow">NEXT ACTION</span>
+        <strong>{nextAction.label}</strong>
+        <span className="obs-card-meta">{nextAction.reason}</span>
+      </div>
+      <div className="obs-next-action-buttons" style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+        {isRecover && (
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={onRecover}
+            aria-label={`Recover: ${nextAction.reason}`}
+          >
+            Recover
+          </Button>
+        )}
+        {isInspect && (
+          <Button
+            variant="default"
+            size="sm"
+            onClick={onInspect}
+            aria-label={`Inspect: ${nextAction.reason}`}
+          >
+            Inspect
+          </Button>
+        )}
+        {isClaim && (
+          <Button
+            variant="default"
+            size="sm"
+            onClick={onClaim}
+            aria-label={`Claim: ${nextAction.reason}`}
+          >
+            Claim
+          </Button>
+        )}
+        {isVerify && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onVerify}
+            aria-label={`Verify: ${nextAction.reason}`}
+          >
+            Verify
+          </Button>
+        )}
+        {!isRecover && !isInspect && !isClaim && !isVerify && (
+          <span className="obs-action-kind">{nextAction.kind}</span>
+        )}
+      </div>
+    </section>
+  );
+}
+
+interface FetchStatusProps {
+  sseState: "connecting" | "live" | "reconnecting" | "offline";
+  lastSnapshotTime: string | null;
+  onRetry: () => void;
+}
+
+export function FetchStatus({
+  sseState,
+  lastSnapshotTime,
+  onRetry,
+}: FetchStatusProps) {
+  const isStale = lastSnapshotTime && Date.now() - new Date(lastSnapshotTime).getTime() > 30000;
+
+  if (sseState === "live" && !isStale) return null;
+
+  return (
+    <div className={`obs-fetch-status ${sseState}`} role="status" aria-live="polite">
+      <span className="obs-fetch-status-icon">
+        {sseState === "connecting" && "⟳"}
+        {sseState === "reconnecting" && "⟳"}
+        {sseState === "offline" && "✕"}
+        {isStale && "⚠"}
+      </span>
+      <span className="obs-fetch-status-text">
+        {sseState === "connecting" && "Connecting to Observatory..."}
+        {sseState === "reconnecting" && "Connection lost. Reconnecting..."}
+        {sseState === "offline" && "Offline. Data may be stale."}
+        {isStale && sseState === "live" && "Data is stale (older than 30s)."}
+      </span>
+      {(sseState === "offline" || sseState === "reconnecting" || isStale) && (
+        <Button size="xs" variant="outline" onClick={onRetry} aria-label="Retry connection">
+          Retry
+        </Button>
+      )}
+    </div>
+  );
+}
+
+interface GlobalErrorState {
+  snapshot?: Error;
+  registry?: Error;
+  ai?: Error;
+}
+
+interface ErrorStateProps {
+  errors: GlobalErrorState;
+  onDismiss: (key: keyof GlobalErrorState) => void;
+  onRetrySnapshot?: () => void;
+  onRetryRegistry?: () => void;
+  onRetryAi?: () => void;
+}
+
+export function ErrorState({
+  errors,
+  onDismiss,
+  onRetrySnapshot,
+  onRetryRegistry,
+  onRetryAi,
+}: ErrorStateProps) {
+  const errorEntries = Object.entries(errors).filter(([, err]) => err != null) as [keyof GlobalErrorState, Error][];
+
+  if (errorEntries.length === 0) return null;
+
+  return (
+    <div className="obs-error-state" role="alert" aria-live="assertive">
+      {errorEntries.map(([key, error]) => (
+        <Alert
+          key={key}
+          variant="destructive"
+          title={`Error loading ${key}`}
+          onDismiss={() => onDismiss(key)}
+          action={
+            (key === "snapshot" && onRetrySnapshot) ||
+            (key === "registry" && onRetryRegistry) ||
+            (key === "ai" && onRetryAi)
+              ? (
+                  <Button size="sm" variant="outline" onClick={
+                    key === "snapshot" ? onRetrySnapshot! :
+                    key === "registry" ? onRetryRegistry! : onRetryAi!
+                  }>
+                    Retry
+                  </Button>
+                )
+              : null
+          }
+        >
+          <pre style={{ fontSize: "0.75rem", maxHeight: "120px", overflow: "auto" }}>{error.message}</pre>
+        </Alert>
+      ))}
+    </div>
+  );
+}
+
+export function useGlobalState() {
+  const [toasts, setToasts] = useState<Array<{
+    id: string;
+    message: string;
+    variant: "default" | "info" | "success" | "warning" | "destructive";
+    duration?: number;
+  }>>([]);
+
+  const [errors, setErrors] = useState<GlobalErrorState>({});
+
+  const showToast = useCallback((
+    message: string,
+    variant: "default" | "info" | "success" | "warning" | "destructive" = "info",
+    duration?: number
+  ) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    setToasts((prev) => [...prev, { id, message, variant, duration }]);
+    if (duration !== 0) {
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, duration ?? 5000);
+    }
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const setError = useCallback(<K extends keyof GlobalErrorState>(key: K, error: Error | null) => {
+    setErrors((prev) => ({ ...prev, [key]: error ?? undefined }));
+  }, []);
+
+  const dismissError = useCallback(<K extends keyof GlobalErrorState>(key: K) => {
+    setErrors((prev) => ({ ...prev, [key]: undefined }));
+  }, []);
+
+  const clearErrors = useCallback(() => {
+    setErrors({});
+  }, []);
+
+  return {
+    toasts,
+    showToast,
+    dismissToast,
+    errors,
+    setError,
+    dismissError,
+    clearErrors,
+  };
+}
+
+export function useFocusMode() {
+  const [isFocusMode, setIsFocusMode] = useState(() => {
+    if (typeof localStorage !== "undefined") {
+      return localStorage.getItem("mw-obs-focus-mode") === "true";
+    }
+    return false;
+  });
+
+  const toggleFocusMode = useCallback(() => {
+    setIsFocusMode((prev) => {
+      const next = !prev;
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem("mw-obs-focus-mode", String(next));
+      }
+      return next;
+    });
+  }, []);
+
+  return { isFocusMode, toggleFocusMode };
+}

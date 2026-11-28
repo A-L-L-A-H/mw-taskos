@@ -4,7 +4,6 @@ import { Button } from "@moonwitness/ui/components/button";
 import { FilterFacetBar, type FilterFacet } from "@moonwitness/ui/components/filter-facet-bar";
 import { Input } from "@moonwitness/ui/components/input";
 import { Panel } from "@moonwitness/ui/components/panel";
-import { QuestCard, type QuestStatus } from "@moonwitness/ui/components/quest-card";
 import { StatusBar, type StatusBarStep } from "@moonwitness/ui/components/status-bar";
 import { Toolbar } from "@moonwitness/ui/components/toolbar";
 import type { ActiveLeaseRow, DetectedProcessAgent, HeartbeatRow, ObservatoryPlanSnapshot, ObservatoryTaskRow } from "../types";
@@ -24,7 +23,7 @@ function statusVariant(status: string) {
   return "primary";
 }
 
-function toQuestStatus(done: number, total: number): QuestStatus {
+function toQuestStatus(done: number, total: number): "completed" | "active" | "locked" {
   if (total > 0 && done >= total) return "completed";
   if (done > 0) return "active";
   return "locked";
@@ -99,17 +98,23 @@ export function CommandView({ plan, leases, heartbeats, detectedAgents, onReap }
               const active = selectedWave === w.id;
               const qStatus = toQuestStatus(w.done, w.total);
               return (
-                <QuestCard
+                <button
                   key={w.id}
-                  title={w.id}
-                  description={w.title}
-                  completedSteps={w.done}
-                  totalSteps={Math.max(1, w.total)}
-                  status={qStatus}
-                  rewardLabel={active ? "ACTIVE FILTER" : undefined}
-                  className={`obs-quest-clickable ${active ? "obs-card-active" : ""}`}
+                  type="button"
                   onClick={() => setSelectedWave(active ? "all" : w.id)}
-                />
+                  className={`obs-wave-card ${active ? "active" : ""} ${qStatus === "completed" ? "completed" : ""}`}
+                  aria-pressed={active}
+                >
+                  <div style={{ marginBottom: "0.5rem" }}>
+                    <strong className="obs-code-tag" style={{fontSize: "0.85rem"}}>{w.id}</strong>
+                    <span className="obs-card-meta" style={{ marginLeft: "0.5rem" }}>{w.title}</span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.35rem" }}>
+                    <span className="obs-card-meta">{w.done}/{Math.max(1, w.total)} tasks</span>
+                    <Badge variant={qStatus === "completed" ? "success" : qStatus === "active" ? "cyan" : "default"} size="sm">{qStatus}</Badge>
+                  </div>
+                  {active && <Badge variant="cyan" size="sm">ACTIVE FILTER</Badge>}
+                </button>
               );
             })}
           </div>
@@ -160,19 +165,13 @@ export function CommandView({ plan, leases, heartbeats, detectedAgents, onReap }
             {filteredTasks.map((t) => {
               const isSelected = selectedTask?.code === t.code && selectedTask?.urn === t.urn;
               return (
-                <div
+                <button
                   key={t.urn}
-                  role="button"
-                  tabIndex={0}
+                  type="button"
                   onClick={() => setSelectedTask(isSelected ? null : t)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setSelectedTask(isSelected ? null : t);
-                    }
-                  }}
                   className={`obs-row ${isSelected ? "obs-row-selected" : ""}`}
-                  style={{ cursor: "pointer" }}
+                  aria-expanded={isSelected}
+                  aria-controls={`drawer-${t.urn}`}
                 >
                   <div style={{ minWidth: 0 }}>
                     <div style={{ display: "flex", gap: "0.4rem", alignItems: "center", flexWrap: "wrap" }}>
@@ -189,15 +188,20 @@ export function CommandView({ plan, leases, heartbeats, detectedAgents, onReap }
                     </div>
                   </div>
                   <span className="obs-card-meta">{t.waveId}</span>
-                </div>
+                </button>
               );
             })}
           </div>
 
           {selectedTask && (
-            <div className="obs-drawer">
+            <div
+              id={`drawer-${selectedTask.urn}`}
+              className="obs-drawer"
+              role="region"
+              aria-labelledby={`drawer-title-${selectedTask.urn}`}
+            >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.45rem" }}>
-                <strong className="obs-code-tag">{selectedTask.code} · {selectedTask.waveId} ({selectedTask.risk})</strong>
+                <strong id={`drawer-title-${selectedTask.urn}`} className="obs-code-tag">{selectedTask.code} · {selectedTask.waveId} ({selectedTask.risk})</strong>
                 <Button size="xs" variant="outline" onClick={() => setSelectedTask(null)}>Close</Button>
               </div>
               <div className="obs-card-meta" style={{ marginBottom: "0.35rem" }}>{selectedTask.urn}</div>

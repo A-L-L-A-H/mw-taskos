@@ -1,0 +1,282 @@
+/* ObservatoryShell specific styles */
+/* This file imports the main styles and adds shell-specific overrides */
+
+@import "./styles.css";
+
+/* Shell-specific adjustments */
+.obs-shell {
+  /* Shell inherits from styles.css .obs-shell */
+}
+
+/* Tab container for new tabs */
+.obs-tabs-container .obs-tabs {
+  /* Allow horizontal scrolling for many tabs */
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--mw-border) transparent;
+}
+
+.obs-tabs-container .obs-tabs::-webkit-scrollbar {
+  height: 6px;
+}
+
+.obs-tabs-container .obs-tabs::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.obs-tabs-container .obs-tabs::-webkit-scrollbar-thumb {
+  background-color: var(--mw-border);
+  border-radius: 3px;
+}
+
+/* Mobile tab scrolling */
+@media (max-width: 1024px) {
+  .obs-tabs-container .obs-tabs {
+    /* Stack triggers vertically on mobile when too many */
+    flex-wrap: nowrap;
+    gap: var(--mw-space-2);
+  }
+}
+
+@media (max-width: 640px) {
+  .obs-tabs-container .obs-tabs {
+    /* Make tabs horizontally scrollable on mobile */
+    flex-wrap: nowrap;
+    padding-bottom: var(--mw-space-2);
+  }
+
+  .obs-tabs-container .obs-tabs .mw-ui-tabs-trigger {
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-width: max-content;
+  }
+}
+
+/* Focus styles for tab triggers */
+.obs-tabs-container .mw-ui-tabs-trigger:focus-visible {
+  outline: 3px solid var(--mw-focus);
+  outline-offset: 2px;
+}
+
+/* Shell-specific panel spacing adjustments */
+.obs-shell > *:not(:last-child) {
+  /* Add consistent spacing between major sections */
+}
+
+/* Placeholder content styling for new tabs */
+[data-testid$="-tab"] {
+  padding: var(--mw-space-6);
+  text-align: center;
+  color: var(--mw-ink-soft);
+  font-family: var(--mw-font-mono);
+  border: 2px dashed var(--mw-border-subtle);
+  background: var(--mw-paper);
+  clip-path: var(--mw-grunge-clip-torn-card);
+}
+
+/* Responsive adjustments for shell */
+@media (max-width: 640px) {
+  .obs-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .obs-controls > div:first-child {
+    margin-right: 0;
+    margin-bottom: var(--mw-space-2);
+    padding-right: 0;
+    border-right: none;
+    border-bottom: 2px dashed var(--mw-border-subtle);
+    padding-bottom: var(--mw-space-2);
+    justify-content: center;
+  }
+
+  .obs-controls label {
+    margin-left: 0 !important;
+    margin-right: var(--mw-space-1) !important;
+  }
+
+  .obs-controls select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* Toast container */
+.obs-toast-container {
+  position: fixed;
+  top: var(--mw-space-4);
+  right: var(--mw-space-4);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mw-space-2);
+  max-width: 360px;
+  pointer-events: none;
+}
+
+.obs-toast {
+  pointer-events: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--mw-space-2);
+  padding: var(--mw-space-3) var(--mw-space-4);
+  border: 2px solid var(--mw-border);
+  background: var(--mw-surface);
+  color: var(--mw-surface-foreground);
+  clip-path: var(--mw-grunge-clip-torn-card);
+  box-shadow: 3px 3px 0 var(--mw-ink);
+  animation: obs-toast-slide-in 0.2s var(--mw-motion-ease);
+}
+
+@keyframes obs-toast-slide-in {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.obs-toast-success {
+  border-color: var(--mw-success);
+  box-shadow: 3px 3px 0 var(--mw-success);
+}
+
+.obs-toast-error {
+  border-color: var(--mw-destructive);
+  box-shadow: 3px 3px 0 var(--mw-destructive);
+}
+
+.obs-toast-warning {
+  border-color: var(--mw-warning);
+  box-shadow: 3px 3px 0 var(--mw-warning);
+}
+
+.obs-toast-info {
+  border-color: var(--mw-signal-blue);
+  box-shadow: 3px 3px 0 var(--mw-signal-blue);
+}
+
+.obs-toast-close {
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  opacity: 0.6;
+  transition: opacity var(--mw-motion-fast);
+}
+
+.obs-toast-close:hover {
+  opacity: 1;
+}
+
+/* Fetch status bar */
+.obs-fetch-status {
+  display: flex;
+  align-items: center;
+  gap: var(--mw-space-3);
+  padding: var(--mw-space-2) var(--mw-space-3);
+  margin-bottom: var(--mw-space-3);
+  border: 2px solid var(--mw-border);
+  background: var(--mw-surface);
+  color: var(--mw-surface-foreground);
+  clip-path: var(--mw-grunge-clip-notched);
+  font-family: var(--mw-font-mono);
+  font-size: 0.75rem;
+}
+
+.obs-fetch-status.connecting {
+  border-color: var(--mw-warning);
+  box-shadow: 3px 3px 0 var(--mw-warning);
+}
+
+.obs-fetch-status.reconnecting {
+  border-color: var(--mw-warning);
+  box-shadow: 3px 3px 0 var(--mw-warning);
+}
+
+.obs-fetch-status.offline {
+  border-color: var(--mw-destructive);
+  box-shadow: 3px 3px 0 var(--mw-destructive);
+}
+
+.obs-fetch-status-icon {
+  font-size: 1rem;
+  animation: obs-pulse 1s infinite;
+}
+
+@keyframes obs-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obs-fetch-status-icon {
+    animation: none;
+  }
+}
+
+/* Next action bar with buttons */
+.obs-next-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mw-space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--mw-space-3);
+  padding: var(--mw-space-3) var(--mw-space-4);
+  border: 2px solid var(--mw-border);
+  background: var(--mw-surface);
+  color: var(--mw-surface-foreground);
+  clip-path: var(--mw-grunge-clip-notched);
+  box-shadow: 3px 3px 0 var(--mw-ink);
+}
+
+.obs-next-action-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.obs-next-action-buttons {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Error state */
+.obs-error-state {
+  margin-bottom: var(--mw-space-3);
+}
+
+/* Focus mode toggle */
+.obs-focus-toggle {
+  margin-bottom: var(--mw-space-3);
+}
+
+/* Mobile responsive for next action bar */
+@media (max-width: 640px) {
+  .obs-next-action-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .obs-next-action-buttons {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .obs-next-action-buttons .mw-ui-button {
+    flex: 1;
+    min-width: 0;
+  }
+}

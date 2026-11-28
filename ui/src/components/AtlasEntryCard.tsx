@@ -1,0 +1,45 @@
+import { Badge } from "@moonwitness/ui/components/badge";
+import { StatusPill } from "@moonwitness/ui/components/status-pill";
+import type { WorkspaceRegistryEntry } from "../types";
+
+interface Props {
+  readonly entry: WorkspaceRegistryEntry;
+  readonly active: boolean;
+  readonly busy: boolean;
+  readonly onSelect: (entry: WorkspaceRegistryEntry) => void;
+}
+
+export function AtlasEntryCard({ entry, active, busy, onSelect }: Props) {
+  const planCount = entry.planIds.length;
+  const repoCount = entry.gitRepoCount;
+
+  return (
+    <article className="obs-atlas-card" data-active={active}>
+      <div className="obs-atlas-card-head">
+        <strong className="obs-mono">{entry.name}</strong>
+        <StatusPill variant={active ? "live" : entry.lastSeenAt ? "ready" : "absent"} size="sm" pulse={false}>
+          {active ? "ACTIVE" : "REGISTERED"}
+        </StatusPill>
+      </div>
+
+      <div className="obs-card-meta obs-atlas-path">{entry.path}</div>
+
+      <div className="obs-atlas-stats">
+        <div><span className="obs-card-meta">kind</span><Badge variant="default" size="sm">{entry.kind}</Badge></div>
+        <div><span className="obs-card-meta">plans</span><strong>{planCount}</strong></div>
+        <div><span className="obs-card-meta">repos</span><strong>{repoCount}</strong></div>
+        <div><span className="obs-card-meta">score</span><strong>{entry.score}</strong></div>
+        <div><span className="obs-card-meta">last seen</span><strong className="obs-mono">{entry.lastSeenAt || "—"}</strong></div>
+      </div>
+
+      <button
+        type="button"
+        className="mw-ui-button mw-ui-button--outline mw-ui-button--xs"
+        disabled={busy || active}
+        onClick={() => onSelect(entry)}
+      >
+        {active ? "Active workspace" : "Select workspace"}
+      </button>
+    </article>
+  );
+}

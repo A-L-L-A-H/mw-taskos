@@ -1,0 +1,36 @@
+.obs-focus-mode {
+  min-width: 0;
+}
+
+.obs-monitor-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.6rem;
+}
+
+.obs-monitor-tile {
+  min-width: 0;
+}
+
+.obs-monitor-tile[data-attention="true"] {
+  outline: 1px solid var(--mw-ui-warning, #eab308);
+  outline-offset: 1px;
+}
+
+.obs-focus-mode--compact .obs-monitor-wall {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
+.obs-focus-mode--compact .obs-monitor-tile :is(p, small, [class*="detail"]) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obs-focus-mode *,
+  .obs-focus-mode *::before,
+  .obs-focus-mode *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
