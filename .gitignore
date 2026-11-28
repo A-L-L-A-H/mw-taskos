@@ -8,6 +8,8 @@
 
 # Dependencies
 node_modules/
+ui/node_modules/
+ui/dist/
 .venv/
 venv/
 
@@ -30,6 +32,7 @@ Thumbs.db
 .scratch-archive/
 
 # Binaries (built locally, not committed)
+.bin/
 *.exe
 *.dll
 *.so

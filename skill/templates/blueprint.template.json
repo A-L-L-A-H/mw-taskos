@@ -1,0 +1,47 @@
+{
+  "plan_id": "my-feature",
+  "title": "My Feature Implementation Plan",
+  "org": "local",
+  "repo_name": "workspace",
+  "target_branch": "main",
+  "default_model_tier": "fast",
+  "model_routing": {
+    "fast": "tier:fast",
+    "standard": "tier:standard",
+    "deep": "tier:deep"
+  },
+  "adr_summary": "State the architectural decision, constraints, and verification invariants.",
+  "waves": [
+    {
+      "id": "W0",
+      "title": "Wave 0: Core Implementation",
+      "depends_on": [],
+      "tasks": [
+        {
+          "code": "T01",
+          "title": "Implement core module and unit tests",
+          "owner_files": ["src/core.ts", "tests/core.test.ts"],
+          "owner_globs": [],
+          "depends_on": [],
+          "tier": "fast",
+          "risk": "R1",
+          "verify": ["bun test tests/core.test.ts"],
+          "acceptance_criteria": [
+            "core.ts exports validated handler function",
+            "tests/core.test.ts passes with exit code 0"
+          ],
+          "do_not": [
+            "Never edit files outside owner_files"
+          ],
+          "invariants": [
+            {
+              "id": "INV-01",
+              "rule": "Core handler validates inputs fail-closed before processing"
+            }
+          ],
+          "spec": "### Public Contract\nExport `runHandler(input)` returning `{ ok: true }` on valid input."
+        }
+      ]
+    }
+  ]
+}

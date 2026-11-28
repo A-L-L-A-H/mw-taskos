@@ -1,148 +1,163 @@
 ---
 name: plan-taskos
-description: Plan and execute multi-step features as atomic micro-tasks with a local SQLite Cognitive Brain, DAG-Merkle proof-carrying completion, disjoint write-ownership guarantees, and multi-plane projections (`.plan/` Markdown, TaskOS v2, Docs, GitHub Issues, ORM, `/swarm`) in MoonWitness or any external Git repository via `plan-taskos` CLI and stdio MCP.
+description: Universal, vendor-agnostic Cognitive WorkGraph OS for decomposing any multi-step engineering goal into atomic micro-tasks with a local SQLite Brain, DAG-Merkle completion proofs, strict write-ownership isolation, native CLI authoring (`init`, `wave add`, `task add`, `compile-spec`), parallel worker dispatch (`export-swarm`), and stdio MCP integration.
 ---
 
-# Plan-TaskOS: Cognitive WorkGraph OS
+# Plan-TaskOS: Universal Cognitive WorkGraph OS
 
-Use this skill to plan a multi-step feature as sharded waves of 1 to 3 file micro-tasks, execute each micro-task with verification and a cryptographic completion proof, query a local Brain through a 2-hop knowledge graph and episodic pitfalls, or emit disjoint `/swarm` worker briefs from a ready DAG frontier.
+Use this skill from any coding agent, CLI runtime, local LLM (Ollama, LM Studio, llama.cpp), IDE assistant, or cloud model (Claude, Codex/OpenAI, Gemini, DeepSeek, Qwen, RockSoul). Every artifact stays offline inside `.plan/<plan-id>/` as Markdown + JSON shards backed by a gitignored SQLite Brain (`.plan/.brain/taskos.sqlite`).
 
-The CLI runs offline in any Git repository. Plans live as human-readable Markdown and JSON shards under `.plan/`, and the Brain is a gitignored local SQLite database rebuilt from Git.
+---
 
-## 1. Research-First Audit Protocol
+## 1. Universal Model Capability Tiers (Vendor-Agnostic)
 
-Complete this protocol before authoring a task. If no source is verified, report the evidence gap and stop.
+Plans describe task difficulty using **capability tiers**, never vendor product names. The host runtime or orchestrator maps capability tiers in `execution_policy.model_routing`:
 
-1. Define the decision the plan must make and the failure mode it must prevent.
-2. Build an evidence ledger at `.plan/<plan-id>/evidence/evidence-ledger.json`. One entry carries one claim. Record `id`, `source_type`, `title`, `url`, `accessed_at`, `claim`, `relevance`, `confidence`, and `verified`. Set `verified: true` only after opening the source in the same run.
-3. Search papers, GitHub trending, engineering blogs, and local repo rules. Use trending only to identify common patterns to avoid. It is not proof that a design is correct.
-4. Deduplicate claims by URL and claim text. Conflicting claims stay separate with different IDs.
-5. Write the ADR. State the mainstream pattern, the deliberate departure, and the evidence IDs that support the departure.
-6. Check invariants from workspace rules and repository gates before decomposition. Name the command that proves each invariant.
-7. Break the decision into micro-tasks only after steps 1 to 6 are complete.
+| Canonical Tier | Legacy Alias | Capability Profile | Example Local Models | Example Cloud / Hosted Models |
+|---|---|---|---|---|
+| `fast` | `flash` | Low latency, deterministic, narrow 1-3 file edits, formatting, tests | `ollama/qwen2.5-coder:7b` | Haiku / Mini / Flash / Lite |
+| `standard` | `neon` | Balanced reasoning, multi-file wiring, debugging, API contracts | `ollama/qwen2.5-coder:32b` | Sonnet / GPT-4o / Pro |
+| `deep` | `argon` | High-risk security, distributed consensus, deep refactor, architecture | `llama.cpp/deepseek-r1-70b` | Opus / o3 / Deep Think |
+| `human` | `human` | External side effects (credentials, money, DNS, manual sign-off) | Interactive CLI / prompt | Human escalation gate |
 
-Evidence examples verified on 2026-11-27:
-- `EV-001` from `https://arxiv.org/abs/2511.04064` states that success in end-to-end software development agents depends on task decomposition and collaboration strategy, with requirement omission and inadequate self-verification as primary bottlenecks. Relevance: split work into small verifiable tasks and carry self-verification commands in every task.
-- `EV-002` from `https://arxiv.org/abs/2611.23260` describes agent engineering across requirements, design, implementation, testing, and maintenance. Relevance: plan as a lifecycle with gates instead of one large prompt.
-- `EV-003` from `https://arxiv.org/abs/2610.39109` states that a claim resting only on an agent's own report is not proven. Relevance: attach evidence IDs and verify claims through commands.
-- `EV-004` from `https://arxiv.org/abs/2503.16416` surveys evaluation methods across planning, tool use, benchmarks, and evaluation frameworks. Relevance: define a verify command for each task instead of relying on prose.
+- Failed tasks automatically escalate along `execution_policy.escalation_chain` (`["fast", "standard", "deep", "human"]`).
+- Both canonical (`fast|standard|deep|human`) and legacy (`flash|neon|argon|human`) names pass schema validation. Always configure new plans with `fast|standard|deep|human`.
 
-## 2. When to Use
+---
 
-- Planning: decompose a feature, migration, audit, or refactor into atomic micro-tasks with 1 to 3 owned files, 1 to 5 binary acceptance criteria, 1 verify command, and 1 atomic commit each.
-- Executing: run the Flash Autonomous Loop in section 4. Claim the next ready task, implement, verify, seal the proof, and commit without holding more than one task's context.
-- Querying: ask the Brain what to do next (`next`), why a file matters (`impact`), or what past failures touched these files (`recall`).
-- Orchestrating: emit disjoint worker briefs for parallel `/swarm` execution with `export-swarm`.
+## 2. Research-First Evidence Protocol
 
-## 3. Authoring Protocol (Plan Bundles)
+Complete before decomposing risky changes:
 
-A plan is a sharded bundle under `.plan/<plan-id>/`:
+1. Define the architectural decision and the exact failure mode to prevent.
+2. Open primary sources (repo source files, official specs, papers, release changelogs) and record claims in `.plan/<plan-id>/evidence/evidence-ledger.json` (`id`, `source_type`, `title`, `url`, `accessed_at`, `claim`, `relevance`, `confidence`, `verified`).
+3. Only mark `verified: true` after reading the primary source in the same run. Never treat search snippets or trending heuristics as proof.
+4. Author `.plan/<plan-id>/ADR-001-<plan-id>.md` using [adr.template.md](templates/adr.template.md): document mainstream patterns vs deliberate departures and exact verification gates.
+5. Do not fabricate missing verification outputs; if blocked by missing evidence or failed gates, stop and record `plan-taskos fail` or `plan-taskos block`.
 
-```
-.plan/<plan-id>/
-  manifest.json            header, execution_policy, projections, wave registry
-  ADR-NNN-<slug>.md        immutable architectural decisions
-  waves/W{n}-<slug>.json   structured 6-plane task IR (5 to 15 tasks per shard)
-  specs/W{n}-<slug>.md     rich fenced code specs keyed 1:1 by task code
-  evidence/evidence-ledger.json
-  evidence/Txx.proof.json  runner-sealed proof envelopes
-.plan/<plan-id>.md          projected Master Checklist and Progress Ledger
-```
+---
 
-Scaffold a starter bundle:
+## 3. Micro-Task Decomposition & Scope Discipline
 
-```bash
-plan-taskos init my-feature --title "My Feature"
-```
+- **File Budget:** 1 to 3 exact paths in `governance.owner_files`. Overflow directories or glob patterns go in `governance.owner_globs` (using forward-slash POSIX paths; in multi-repo workspaces prefix every path with `<repo>/`, e.g. `mw-core/src/index.ts`).
+- **Acyclic Frontier (`disjoint-prover`):** Two tasks can share a path/glob ONLY if one depends on the other (`graph.depends_on` uses task `code`, e.g. `["T01"]`).
+- **Spec 1:1 Parity:** Every task `code` must have a matching `## <CODE>` section in `specs/<wave-id>.md` and an entry in `knowledge.spec_files`.
+- **Binary Acceptance Rubric (No Fluff):**
+  - Maximum 5 `acceptance_criteria` per task.
+  - Every criterion must evaluate cleanly to true or false via a command or deterministic assertion.
+  - Forbidden words/punctuation in titles, `acceptance_criteria`, and `do_not`: em dashes, `proper`, `better`, `modern`, `clean`, `nice`, `good`, `best`, `optimized`, `robust`, `scalable`, `efficient`, `seamless`, `intuitive`, `elegant`, `smooth`, `user-friendly`, `bagus`, `rapih`, `State of the Art`, `AI Powered`, `Best Practice`.
+  - Bad: `"Make auth handling cleaner and more robust."`
+  - Good: `"auth.ts rejects expired JWT with HTTP 401 code TOKEN_EXPIRED in auth.test.ts."`
 
-Or copy the templates in this skill's templates directory. Fill the evidence ledger before filling task bodies. Validate with `plan-taskos lint`. It checks AJV schemas, spec parity, disjoint write ownership, cycles, task size, acceptance wording, and proof-chain integrity. It exits 1 on any error.
+---
 
-Task size rules:
-- 1 to 3 owner files per task.
-- 1 to 5 acceptance criteria per task.
-- Each criterion must be testable as true or false.
-- 1 verify command that exits 0 on success.
-- Owner files must not overlap with any other task in the same frontier.
+## 4. Native CLI Plan Authoring (Zero External Script Glue)
 
-Antislop rules for task text:
-- No em dashes. Use a comma, period, or colon.
-- No `AI Powered`, `Revolutionary`, `Next Generation`, `Seamless`, `Cutting Edge`, `Game Changer`, `Paradigm Shift`, `Best Practice`, or `State of the Art`.
-- No `bagus`, `rapih`, `proper`, `better`, `modern`, `user-friendly`, `clean`, `nice`, `good`, `best`, `optimized`, `robust`, `scalable`, `efficient`, `intuitive`, `elegant`, or `smooth` without a measurable check.
-- Replace a vague claim with a command and an expected output.
-
-Bad: `Make the validator more robust and user-friendly.`
-Good: `validator.ts rejects owner_files.length > 3 with code TASK_TOO_LARGE.`
-
-## 4. Flash Autonomous Loop (5 Commands)
-
-```text
-1. plan-taskos reindex
-2. plan-taskos next --claim
-3. Edit only the task's owner_files
-4. plan-taskos complete <task-id> --commit
-5. plan-taskos sync
-```
-
-Notes:
-- `next --claim` acquires a SQLite `BEGIN IMMEDIATE` lease. Stale leases are reaped so parallel agents do not double-claim.
-- `complete` verifies commands, checks scope, scrubs secrets, and seals a DAG-Merkle proof that references predecessor proof hashes.
-- Failed verification escalates model tier from flash to neon to argon and blocks the task after `max_attempts_per_task`. Use `plan-taskos fail <id> --reason <msg>`.
-- Run `plan-taskos sleep` after a burst of execution for episodic consolidation. Invariant proposals are never promoted automatically.
-
-## 5. Brain Queries
+Author complete plans natively without writing external Python or shell JSON generators:
 
 ```bash
-plan-taskos recall "why does the lease manager retry BEGIN IMMEDIATE"
-plan-taskos impact src/runner/lease-manager.ts
-plan-taskos dag
+# 1. Scaffold a starter plan bundle
+plan-taskos init <plan-id> --title "My Feature"
+
+# 2. Add additional waves (creates waves/<W>.json + specs/<W>.md + updates manifest)
+plan-taskos wave add <plan-id> --id W1 --title "Wave 1: Core" --depends-on W0
+
+# 3. Append individual tasks (auto-writes spec stub + checks schema & DAG immediately)
+plan-taskos task add <plan-id> --wave W1 --code T01 --title "Add JWT middleware" --owner "src/auth.ts,tests/auth.test.ts" --verify "bun test tests/auth.test.ts" --ac "Expired JWT returns 401;tests/auth.test.ts exits 0" --tier fast --risk R1
+
+# 4. Or compile a complete multi-wave plan from one compact blueprint JSON
+plan-taskos compile-spec <plan-id> --from blueprint.json
+
+# 5. Validate full bundle before execution
+plan-taskos lint <plan-id>
 ```
 
-## 6. Multi-Plane Projections and Orchestration
+---
 
-`plan-taskos sync [--target md|taskos|docs|github|orm] [--check]` runs a Split-Authority projection bus. Each plane owns disjoint fields and skips unchanged content.
+## 5. Read-Only Reconciliation
 
-- Git plan bundle owns specs, DAG, owner files, verify commands, and proofs.
-- `.plan/<id>.md` is projected deterministically for Desktop Observatory.
-- TaskOS v2 rolls statuses and priorities up bijectively.
-- Docs gets ADR and spec registry entries.
-- GitHub Issues fold adaptively by plan, wave, or task inside managed fences. Human notes are preserved.
-- ORM maps Plan to project, Wave to milestone, Task to task, and AC to acceptance criterion.
-
-For parallel swarms:
+Before claiming or modifying work, audit a plan's canonical specification against its projections:
 
 ```bash
-plan-taskos export-swarm [plan-id] --wave W1 --max-parallel 4
+plan-taskos reconcile <plan-id> --target local,taskos --json
 ```
 
-## 7. MCP Server
+The command is read-only. Exit code `0` means all selected projections are in sync; exit code `2` means drift, conflict, or unreadable input. It never creates leases or changes task lifecycle. The same report is available through MCP as `plan_reconcile` and Observatory as `GET /api/reconciliation?plan_id=<id>`.
 
-Read tools: `plan_list`, `plan_dag`, `plan_next`, `plan_recall`, `plan_impact`, `plan_graph`.
-Write tools that require `--allow-write`: `plan_claim`, `plan_verify`, `plan_complete`, `plan_fail`, `plan_sync`.
+For historical plans such as `empire-convergence-v4`, inspect only. Do not activate, claim, or swarm them. `sovereign-empire-v5` remains the execution authority.
+
+## 6. Autonomous Execution Loop (Single Agent & Parallel Swarm)
+
+### Single-Agent Loop
+```bash
+plan-taskos serve --daemon --if-not-running
+plan-taskos reindex --repo <root>
+plan-taskos status [plan-id] --repo <root>
+plan-taskos next [plan-id] --claim --agent <runtime-name> --session <id> --repo <root>
+# Edit ONLY the task's owner_files / owner_globs
+plan-taskos heartbeat <task-id> --agent <runtime-name> --status working --repo <root>
+plan-taskos verify <task-id> --plan <plan-id> --repo <root>
+plan-taskos complete <task-id> --plan <plan-id> --session <id> --commit --repo <root>
+plan-taskos sleep --repo <root>
+```
+
+Notes on Observatory, Owner Onboarding, OS Auto-Discovery, and Local Intelligence:
+- Always ensure `plan-taskos serve --daemon --if-not-running` is up at session start; if port `4550` is already active, it exits `0` immediately without conflicting.
+- For one-time owner onboarding + OS auto-startup, run `plan-taskos setup` (scans OS workspaces, probes local Magpie AI, syncs global skills, writes `~/.plan-taskos/mcp.json`, registers Windows auto-startup / Linux `systemd` user service `~/.config/systemd/user/plan-taskos.service`, and starts Observatory). Manage the background service via `plan-taskos service [install|uninstall|status|start|stop|print-systemd]`.
+- For owners/humans, run bare `plan-taskos serve` (zero flags): it auto-discovers folders named `repo*`, `.git/` repos, and `.plan/` bundles across OS drives, updates `~/.plan-taskos/registry.json`, and auto-connects to local Magpie AI (`http://127.0.0.1:3425/v1`, model `group/never-stuck`, apiKey `magpie`).
+- Run `plan-taskos registry scan` to refresh discovered workspaces or `plan-taskos ask "<question>" [--mode diagnose|dispatch|health|ask]` for AI diagnostics over the live WorkGraph snapshot.
+
+### Multi-Agent / Parallel Worker Dispatch (Universal Vendor-Agnostic Swarm)
+ALL multi-agent orchestration (`/swarm`, subagents, parallel coding CLIs) MUST route through `plan-taskos swarm` + `plan-taskos mcp` as the single WorkGraph control plane and blackboard — never rely on vendor-locked coordination alone. Host runtimes (Antigravity, xKiro/Kiro/KiroCrew, xKCode, Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Qoder, RockSoul, Aider, local Magpie) act strictly as execution workers:
 
 ```bash
-plan-taskos mcp
-plan-taskos mcp --allow-write
+# 1. Start/name swarm & organize threads (writes SQLite + .plan/.swarm/plan.json)
+plan-taskos swarm title "Feature Wave" --plan <plan-id> --repo <root>
+plan-taskos swarm thread --id t-core --title "Core Engine" --goal "Complete W1" --members "worker-a,worker-b" --repo <root>
+
+# 2. Add disjoint workers (claims WorkGraph lease, compiles Micro-Brief, posts #seq brief; add --spawn for headless CLI execution)
+plan-taskos swarm add worker-a --task T01 --runtime auto --workspace inherit --repo <root>
+plan-taskos swarm add worker-b --task T02 --runtime universal-ai --workspace worktree --spawn --repo <root>
+plan-taskos swarm add monitor --role monitor --repo <root>
+
+# 3. Worker loop: read -> claim/heartbeat -> verify -> complete -> post [done] -> wait
+plan-taskos swarm read --since 0 --agent worker-a --repo <root>
+plan-taskos heartbeat T01 --agent worker-a --status working --repo <root>
+plan-taskos verify T01 --plan <plan-id> --repo <root>
+plan-taskos complete T01 --plan <plan-id> --session swarm-worker-a --repo <root>
+plan-taskos swarm post --agent worker-a "@coordinator [done] T01 sealed" --repo <root>
+plan-taskos swarm wait --agent worker-a --since <head> --repo <root>
+
+# 4. Stall monitor, model switch & cleanup (kill releases leases & removes temp worktrees)
+plan-taskos swarm monitor --stall-minutes 15 --repo <root>
+plan-taskos swarm model worker-a --model tier:deep --reason "quota fallback" --repo <root>
+plan-taskos swarm kill worker-a --repo <root>
 ```
 
-See `mcp-manifest.json` next to this file for a client entry.
+4. **Concurrent Shared-Worktree Exemption:** `complete` allows sibling files actively leased or concurrently completed in the same plan while failing closed (`SCOPE_VIOLATION`) on any unowned edit.
+5. **Verify before Retry:** on failure, run `plan-taskos recall "<error or file>"` and `plan-taskos fail <id> --reason "<root cause>"` before retrying at the escalated capability tier (`fast -> standard -> deep`).
 
-## 8. Git Hygiene Invariants
+See [templates/swarm-protocol.md](templates/swarm-protocol.md), [templates/swarm-coordinator.prompt.md](templates/swarm-coordinator.prompt.md), [templates/swarm-worker.prompt.md](templates/swarm-worker.prompt.md), [templates/swarm-monitor.prompt.md](templates/swarm-monitor.prompt.md), and [templates/universal-steering.md](templates/universal-steering.md).
 
-- The Brain DB and lease mirrors are gitignored. Never commit `.plan/.brain/` or `.plan/*/.leases.local.json`.
-- Every task lands as one atomic `git commit --only <owner-files>`. Never use `git add -A`.
-- On Windows PowerShell, chain commands with `; if ($?) { ... }`, not `&&`.
-- Never push, create a PR, create a GitHub issue, or merge without an explicit user request.
-- CI must be green before any merge. Never force-merge a failing PR.
+---
 
-## 9. Boundaries (What This Skill Is NOT)
+## 6. Brain Intelligence, Projections & MCP Server
 
-- Not a swarm worker daemon. `export-swarm` emits briefs only.
-- Not an ORM schema owner. The HTTP adapter builds payloads only.
-- Not a Web UI. The Markdown projection is consumed by Desktop Observatory.
-- Not a cloud-AI client. Semantic recall is loopback only.
-- Not a telemetry sink. Events are plain functions for any collector.
-- Not authentication or multi-tenancy.
+- **Brain Queries:**
+  - `plan-taskos recall "<query>" --repo <root>`: hybrid BM25 + optional local embedding recall across episodes, specs, ADRs, and nodes.
+  - `plan-taskos impact <file-or-urn> --repo <root>`: 2-hop blast radius across tasks and invariants.
+  - `plan-taskos doctor --repo <root>`: validates bundle schemas, SQLite `PRAGMA integrity_check`, proof SHA-256 chains, and stale leases.
+- **Projections:** `plan-taskos sync --target md|taskos|docs|github|orm [--check|--apply]` keeps external views synchronized via Split-Authority without overwriting git-owned DAG/proof state.
+- **MCP Server (Any MCP-Capable Runtime):**
+  - Read-only: `plan-taskos mcp` (`plan_list`, `plan_dag`, `plan_next`, `plan_recall`, `plan_impact`, `plan_graph`).
+  - Controlled write: `plan-taskos mcp --allow-write` (adds `plan_claim`, `plan_verify`, `plan_complete`, `plan_fail`, `plan_sync`).
+  - See [mcp-manifest.json](mcp-manifest.json).
 
-## 10. Workspace Rule (MoonWitness)
+---
 
-There is exactly one `.plan/` at the workspace root. Do not create `.plan/` inside individual `mw-*/` repos or worktrees. Point `--repo` at the workspace root.
+## 7. Operational & Cross-Platform Safety Rules
+
+- **PowerShell:** Never chain commands with `&&`; use `; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }`.
+- **Single `.plan/` Root:** Always pass `--repo <workspace-root>`. Never create `.plan/` inside child micro-repos or worktrees.
+- **Clean Git Hygiene:** Never commit `.plan/.brain/`, `.plan/*/.leases.local.json`, or compiled binaries (`.bin/`, `*.exe`, `*.dll`). Every task commits strictly via `git commit --only` over owned paths.
+- **Remote Safety:** Never run `git push`, create PRs, or force-merge without explicit owner instruction.
