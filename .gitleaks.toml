@@ -2,3 +2,15 @@ title = "mw-taskos secret scanning"
 
 [extend]
 useDefault = true
+
+[[allowlists]]
+description = "Fixed synthetic redaction fixture in tests/memory-sleep.test.ts"
+commits = [
+  "96feaa4fd793dd24237bc39fa8bfac41f355a9ce",
+]
+paths = [
+  "^tests/memory-sleep\\.test\\.ts$",
+]
+regexes = [
+  "API_KEY=sk-live-1234567890abcdef and JWT_SECRET=supersecret",
+]

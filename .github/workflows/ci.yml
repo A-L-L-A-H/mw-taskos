@@ -2,14 +2,14 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
+  security-events: write
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   commitlint:
-    name: Commitlint
+    name: commitlint
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
     steps:
@@ -34,7 +34,7 @@ jobs:
         run: npx commitlint --from=origin/main --to=HEAD --extends @commitlint/config-conventional
 
   verify:
-    name: Verify
+    name: verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -73,7 +73,7 @@ jobs:
           grep -R --include='*.ts' --include='*.tsx' --include='*.js' -E '/health|/metrics' src apps packages 2>/dev/null || echo "No /health or /metrics in service source"
 
   security:
-    name: Security
+    name: security
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -115,4 +115,4 @@ jobs:
           bun-version-file: package.json
 
       - name: bun audit
-        run: bun audit --audit-level high || echo "bun audit completed"
+        run: bun audit --audit-level high
