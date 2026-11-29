@@ -78,7 +78,8 @@ jobs:
           if grep -q '"build"' package.json; then bun run build; fi
 
       - name: Test
-        run: bun test
+        run: |
+          if grep -q '"test"' package.json; then bun run test; else bun test; fi
 
       - name: Observability endpoints
         run: |
