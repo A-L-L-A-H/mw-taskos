@@ -10,19 +10,23 @@ export class InvalidRepoPathError extends Error {
  * - backslashes -> forward slashes
  * - strips leading `./`
  * - collapses duplicate slashes
- * - rejects empty paths, absolute paths (`/...`, `C:...`), NUL bytes, and
+ * - rejects empty paths, NUL bytes, and
  *   `..` traversal segments with an explicit error (fail-closed).
+ * - Strips Windows drive letters (e.g., "C:/path" -> "path")
+ * - Strips leading slash from absolute paths (treats as relative from repo root)
  */
 export function normalizeRepoPath(raw: string): string {
   if (raw.includes("\0")) {
     throw new InvalidRepoPathError("NUL byte in path");
   }
-  const converted = raw.replaceAll("\\", "/");
-  if (converted.startsWith("/")) {
-    throw new InvalidRepoPathError(`absolute path not allowed: ${JSON.stringify(raw)}`);
+  let converted = raw.replaceAll("\\", "/");
+  // Strip Windows drive letter (e.g., "C:/path" -> "/path")
+  if (/^[A-Za-z]:\//.test(converted)) {
+    converted = converted.slice(2);
   }
-  if (/^[A-Za-z]:/.test(converted)) {
-    throw new InvalidRepoPathError(`drive-absolute path not allowed: ${JSON.stringify(raw)}`);
+  // Strip leading slash from absolute paths (treat as repo-relative)
+  if (converted.startsWith("/")) {
+    converted = converted.slice(1);
   }
   let normalized = converted
     .split("/")
@@ -132,18 +136,14 @@ function matchGlob(pattern: string, path: string): boolean {
         return false;
       }
       case "globstar": {
-        // `**` matches zero or more segments.
+        // `**` matches zero or more segments (including trailing leaf segments).
         for (let end = position; end <= remaining.length; end += 1) {
-          if (end > position && remaining[end - 1] === "/" && end > position) {
-            // valid boundary
-          }
           if (matchAt(tokenIndex + 1, end)) {
             return true;
           }
-          // advance to the next slash boundary
           const nextSlash = remaining.indexOf("/", end);
           if (nextSlash < 0) {
-            break;
+            return matchAt(tokenIndex + 1, remaining.length);
           }
           end = nextSlash;
         }

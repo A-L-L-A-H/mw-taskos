@@ -104,7 +104,8 @@ CREATE TABLE IF NOT EXISTS leases (
   acquired_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   expires_at TEXT NOT NULL,
   renewed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  released INTEGER NOT NULL DEFAULT 0
+  released INTEGER NOT NULL DEFAULT 0,
+  baseline_dirty_json TEXT NOT NULL DEFAULT '[]'
 );
 CREATE INDEX IF NOT EXISTS idx_leases_task ON leases (task_urn);
 CREATE INDEX IF NOT EXISTS idx_leases_session ON leases (session_id);
@@ -124,6 +125,81 @@ CREATE INDEX IF NOT EXISTS idx_nodes_code ON nodes (code);
 CREATE INDEX IF NOT EXISTS idx_nodes_kind ON nodes (kind);
 `;
 
+const AGENT_HEARTBEATS_DDL = `
+CREATE TABLE IF NOT EXISTS agent_heartbeats (
+  heartbeat_id TEXT PRIMARY KEY,
+  agent_runtime TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  task_urn TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'working',
+  note TEXT NOT NULL DEFAULT '',
+  model_tier TEXT NOT NULL DEFAULT 'fast',
+  recorded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_heartbeats_recorded ON agent_heartbeats (recorded_at DESC);
+`;
+
+const SWARM_SESSIONS_DDL = `
+CREATE TABLE IF NOT EXISTS swarm_sessions (
+  swarm_id TEXT PRIMARY KEY,
+  plan_id TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  coordinator_runtime TEXT NOT NULL DEFAULT 'universal',
+  workspace_root TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+`;
+
+const SWARM_MEMBERS_DDL = `
+CREATE TABLE IF NOT EXISTS swarm_members (
+  name TEXT PRIMARY KEY,
+  swarm_id TEXT NOT NULL DEFAULT 'default',
+  role TEXT NOT NULL DEFAULT 'worker',
+  runtime TEXT NOT NULL DEFAULT 'auto',
+  model TEXT NOT NULL DEFAULT 'tier:standard',
+  model_tier TEXT NOT NULL DEFAULT 'standard',
+  state TEXT NOT NULL DEFAULT 'waiting',
+  workspace_mode TEXT NOT NULL DEFAULT 'inherit',
+  workspace_path TEXT NOT NULL DEFAULT '',
+  task_code TEXT NOT NULL DEFAULT '',
+  task_urn TEXT NOT NULL DEFAULT '',
+  pid INTEGER,
+  last_read_seq INTEGER NOT NULL DEFAULT 0,
+  last_post_seq INTEGER NOT NULL DEFAULT 0,
+  last_active_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  meta_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_swarm_members_swarm ON swarm_members (swarm_id, state);
+`;
+
+const SWARM_MESSAGES_DDL = `
+CREATE TABLE IF NOT EXISTS swarm_messages (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  swarm_id TEXT NOT NULL DEFAULT 'default',
+  agent TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'post',
+  text TEXT NOT NULL,
+  mentions_json TEXT NOT NULL DEFAULT '[]',
+  task_code TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_swarm_messages_swarm_seq ON swarm_messages (swarm_id, seq);
+`;
+
+const SWARM_THREADS_DDL = `
+CREATE TABLE IF NOT EXISTS swarm_threads (
+  thread_id TEXT PRIMARY KEY,
+  swarm_id TEXT NOT NULL DEFAULT 'default',
+  title TEXT NOT NULL,
+  goal TEXT NOT NULL DEFAULT '',
+  members_json TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'active',
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+`;
+
 export const BRAIN_SCHEMA_DDL: readonly string[] = [
   NODES_DDL,
   EDGES_DDL,
@@ -134,12 +210,22 @@ export const BRAIN_SCHEMA_DDL: readonly string[] = [
   LEASES_DDL,
   BRAIN_META_DDL,
   NODE_INDEXES_DDL,
+  AGENT_HEARTBEATS_DDL,
+  SWARM_SESSIONS_DDL,
+  SWARM_MEMBERS_DDL,
+  SWARM_MESSAGES_DDL,
+  SWARM_THREADS_DDL,
 ];
 
 /** Apply the full idempotent schema to a brain store. */
 export function initializeBrainSchema(store: { exec: (sql: string) => void }): void {
   for (const ddl of BRAIN_SCHEMA_DDL) {
     store.exec(ddl);
+  }
+  try {
+    store.exec("ALTER TABLE leases ADD COLUMN baseline_dirty_json TEXT NOT NULL DEFAULT '[]';");
+  } catch {
+    // Column already exists on fresh or migrated DBs.
   }
   store.exec(
     `INSERT INTO brain_meta (key, value) VALUES ('schema_version', '${BRAIN_SCHEMA_VERSION}')

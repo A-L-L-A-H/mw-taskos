@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, beforeAll } from "vitest";
-import { mkdtemp, writeFile, mkdir, readFile } from "node:fs/promises";
+import { mkdtemp, writeFile, mkdir, readFile, rm } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -45,6 +45,7 @@ async function initTempRepo(): Promise<string> {
   git(repo, "init", "--initial-branch=main");
   git(repo, "config", "user.email", "e2e@test.local");
   git(repo, "config", "user.name", "E2E");
+  git(repo, "config", "core.hooksPath", "/dev/null");
   return repo;
 }
 
@@ -268,13 +269,140 @@ describe("plan-taskos CLI E2E (real subprocess)", () => {
     expect(parsed).toBeTruthy();
   });
 
-  it("sync --check runs the plan-md projection without writing", () => {
+  it("sync --target md --check runs the plan-md projection without writing", () => {
     const run = runCli(["sync", "--target", "md", "--check", "--plan", "e2e-plan", "--json"], repo);
     expect(run.status).toBe(0);
     const parsed = JSON.parse(run.stdout) as { target: string; check: boolean; diff: unknown };
     expect(parsed.target).toBe("md");
     expect(parsed.check).toBe(true);
     expect(parsed.diff).toBeTruthy();
+  });
+
+  it("recall returns structured lexical results from the Brain", () => {
+    const run = runCli(["recall", "First task", "--json"], repo);
+    expect(run.status).toBe(0);
+    const parsed = JSON.parse(run.stdout) as {
+      mode: string;
+      results: Array<{ urn: string; title: string; matchType: string }>;
+    };
+    expect(parsed.mode).toBe("lexical_only");
+    expect(Array.isArray(parsed.results)).toBe(true);
+    expect(parsed.results.length).toBeGreaterThan(0);
+    expect(parsed.results[0]?.matchType).toBe("lexical");
+    expect(parsed.results[0]?.title).toContain("task");
+  });
+
+  it("recall rejects missing query", () => {
+    const run = runCli(["recall", "--json"], repo);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("recall requires <query>");
+  });
+
+  it("impact returns a blast-radius report for a file path", () => {
+    const run = runCli(["impact", "src/seed.ts", "--json"], repo);
+    expect(run.status).toBe(0);
+    const parsed = JSON.parse(run.stdout) as {
+      target: string;
+      impactedTasks: unknown[];
+      criticalPathNodes: unknown[];
+      linkedAdrs: unknown[];
+      linkedWaves: unknown[];
+      docRegenerationFlags: unknown[];
+      failureEpisodes: unknown[];
+    };
+    expect(parsed.target).toBe("src/seed.ts");
+    for (const key of [
+      "impactedTasks",
+      "criticalPathNodes",
+      "linkedAdrs",
+      "linkedWaves",
+      "docRegenerationFlags",
+      "failureEpisodes",
+    ] as const) {
+      expect(Array.isArray(parsed[key])).toBe(true);
+    }
+  });
+
+  it("impact rejects missing target", () => {
+    const run = runCli(["impact", "--json"], repo);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("impact requires <file-or-urn>");
+  });
+
+  it("claim acquires a lease for an explicit task id", () => {
+    const run = runCli(["claim", "T01", "--plan", "e2e-plan", "--agent", "e2e-claim", "--session", "claim-s1", "--json"], repo);
+    expect(run.status).toBe(0);
+    const parsed = JSON.parse(run.stdout) as { ok: boolean; lease?: { task_urn: string; agent_runtime: string } };
+    expect(parsed.ok).toBe(true);
+    expect(parsed.lease?.task_urn).toContain("e2e-plan:W0/T01");
+    expect(parsed.lease?.agent_runtime).toBe("e2e-claim");
+  });
+
+  it("fail records a failure episode with reason", () => {
+    const run = runCli(["fail", "T01", "--plan", "e2e-plan", "--reason", "synthetic E2E failure", "--json"], repo);
+    expect(run.status).toBe(0);
+    const parsed = JSON.parse(run.stdout) as { ok: boolean; task_id: string; reason: string };
+    expect(parsed.ok).toBe(true);
+    expect(parsed.task_id).toBe("T01");
+    expect(parsed.reason).toContain("synthetic E2E failure");
+  });
+
+  it("fail rejects missing reason", () => {
+    const run = runCli(["fail", "T01", "--plan", "e2e-plan", "--json"], repo);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("fail requires <task-id> --reason <msg>");
+  });
+
+  it("intake converts a GitHub issue JSON into an intake draft", async () => {
+    const issuePath = join(repo, "e2e-issue.json");
+    await writeFile(
+      issuePath,
+      JSON.stringify({
+        issueNumber: 42,
+        title: "E2E issue",
+        body: "## Goal\n\nDo the thing.\n\n## Acceptance Criteria\n\n- works",
+        labels: ["enhancement"],
+        state: "open",
+      }),
+      "utf8"
+    );
+    try {
+      const run = runCli(
+        ["intake", "--github-issue", "e2e-issue.json", "--plan", "e2e-plan", "--org", "e2e", "--repo-name", "repo", "--json"],
+        repo
+      );
+      expect(run.status).toBe(0);
+      const parsed = JSON.parse(run.stdout) as { code: string; urn: string; title: string; githubIssueNumber: number };
+      expect(parsed.code).toBe("GH-42");
+      expect(parsed.title).toBe("E2E issue");
+      expect(parsed.githubIssueNumber).toBe(42);
+      expect(parsed.urn).toContain("e2e/repo:e2e-plan:intake/GH-42");
+    } finally {
+      await rm(issuePath, { force: true });
+    }
+  });
+
+  it("intake rejects missing --github-issue", () => {
+    const run = runCli(["intake", "--json"], repo);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("intake requires --github-issue");
+  });
+
+  it("sync --target taskos/docs/github/orm all emit a deterministic diff", () => {
+    for (const target of ["taskos", "docs", "github", "orm"]) {
+      const run = runCli(["sync", "--target", target, "--plan", "e2e-plan", "--json"], repo);
+      expect(run.status).toBe(0);
+      const parsed = JSON.parse(run.stdout) as {
+        target: string;
+        check: boolean;
+        diff: { added: unknown[]; changed: unknown[]; removed: unknown[]; content_hash: string };
+      };
+      expect(parsed.target).toBe(target);
+      expect(Array.isArray(parsed.diff.added)).toBe(true);
+      expect(Array.isArray(parsed.diff.changed)).toBe(true);
+      expect(Array.isArray(parsed.diff.removed)).toBe(true);
+      expect(parsed.diff.content_hash).toMatch(/^[0-9a-f]{64}$/);
+    }
   });
 
   it("export-swarm emits disjoint worker briefs with model tiers", () => {

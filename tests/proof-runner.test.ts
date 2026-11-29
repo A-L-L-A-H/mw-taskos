@@ -127,8 +127,11 @@ describe("proof-runner: out-of-scope rejection, verify failure escalation, circu
     await writeFile(join(repoPath, "packages", "foo.ts"), "export const foo = 1;\n", "utf8");
     await writeFile(join(repoPath, "packages", "bar.ts"), "export const bar = 2;\n", "utf8");
 
-    // Initial commit
+    // Initial commit (git identity + disable inherited global hooks)
     execSync("git add -A", { cwd: repoPath, encoding: "utf8" });
+    execSync('git config user.name "Test User"', { cwd: repoPath, encoding: "utf8" });
+    execSync('git config user.email "test@example.com"', { cwd: repoPath, encoding: "utf8" });
+    execSync('git config core.hooksPath /dev/null', { cwd: repoPath, encoding: "utf8" });
     execSync('git commit -m "initial"', { cwd: repoPath, encoding: "utf8" });
   }
 

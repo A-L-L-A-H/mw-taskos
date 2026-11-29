@@ -16,6 +16,7 @@ export * from "./core/verify-policy.js";
 export * from "./core/disjoint-prover.js";
 export * from "./core/dag.js";
 export * from "./core/authority.js";
+export * from "./reconciliation/index.js";
 
 // Brain — storage, schema, reindex, knowledge-graph, hybrid-recall, episodic-memory, merkle-dag
 export * from "./brain/storage.js";
@@ -49,3 +50,5 @@ export * from "./adapters/github.adapter.js";
 export * from "./adapters/orm-http.adapter.js";
 export * from "./adapters/swarm.adapter.js";
 export * from "./adapters/telemetry.adapter.js";
+export * from "./swarm/swarm-engine.js";
+export * from "./swarm/agent-ecosystem.js";

@@ -8,25 +8,33 @@
       "urn": "urn:mw:work:my-org/my-repo:my-plan:W0/T01",
       "code": "T01",
       "kind": "task",
-      "title": "Add pure example function with a direct return value",
+      "title": "Implement deterministic parser and unit test coverage",
       "lifecycle": {
-        "status": "backlog",
+        "status": "todo",
         "delivery_stage": "local",
-        "model_tier": "flash",
+        "model_tier": "fast",
         "risk_tier": "R1",
         "attempts": 0
       },
       "governance": {
-        "owner_files": ["src/example.ts"],
+        "owner_files": ["src/parser.ts", "tests/parser.test.ts"],
         "owner_globs": [],
-        "invariants": [],
-        "do_not": ["Never edit files outside owner_files"]
+        "invariants": [
+          {
+            "id": "INV-01",
+            "rule": "Parser rejects invalid input with explicit typed error code"
+          }
+        ],
+        "do_not": [
+          "Never edit files outside owner_files or owner_globs",
+          "Never add external dependencies for standard library parsing"
+        ]
       },
       "graph": {
         "depends_on": []
       },
       "knowledge": {
-        "spec_files": [".plan/my-plan/specs/W0.md#T01"],
+        "spec_files": [".plan/my-plan/specs/W0.md"],
         "adr_files": [".plan/my-plan/ADR-001-my-plan.md"],
         "invariant_urns": [],
         "doc_urns": []
@@ -34,13 +42,13 @@
       "verification": {
         "commands": [
           {
-            "cmd": "bun --filter @moonwitness/plan-taskos typecheck",
+            "cmd": "bun test tests/parser.test.ts",
             "expected_exit_code": 0
           }
         ],
         "acceptance_criteria": [
-          "example() returns the exact string replace me",
-          "typecheck exits 0"
+          "parser.ts returns explicit error on empty input",
+          "bun test tests/parser.test.ts exits 0 with all assertions green"
         ]
       },
       "projections": {
@@ -48,8 +56,8 @@
         "evidence": {
           "ledger_path": ".plan/my-plan/evidence/evidence-ledger.json",
           "evidence_ids": ["EV-001"],
-          "mainstream_pattern": "Broad utility function mixing validation and side effects",
-          "deliberate_departure": "One pure function with one return path verified by a direct unit test"
+          "mainstream_pattern": "Ad-hoc regex string splitting with silent null fallbacks",
+          "deliberate_departure": "Fail-closed parser with deterministic error codes and unit assertions"
         }
       }
     }

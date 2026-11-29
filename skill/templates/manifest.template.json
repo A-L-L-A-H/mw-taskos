@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "plan_id": "my-plan",
-  "title": "My Plan",
+  "title": "My Feature Implementation Plan",
   "repo": {
     "org": "my-org",
     "name": "my-repo",
@@ -10,10 +10,15 @@
   "adr_file": ".plan/my-plan/ADR-001-my-plan.md",
   "execution_policy": {
     "max_attempts_per_task": 2,
-    "default_model_tier": "flash",
-    "escalation_chain": ["flash", "neon", "argon", "human"],
+    "default_model_tier": "fast",
+    "escalation_chain": ["fast", "standard", "deep", "human"],
     "require_clean_scope": true,
-    "auto_commit": false
+    "auto_commit": false,
+    "model_routing": {
+      "fast": "tier:fast",
+      "standard": "tier:standard",
+      "deep": "tier:deep"
+    }
   },
   "projections": {
     "github_fold_mode": "wave",
@@ -37,8 +42,8 @@
       "title": "Evidence ledger for my-plan",
       "path": ".plan/my-plan/evidence/evidence-ledger.json",
       "source_type": "workspace",
-      "accessed_at": "YYYY-MM-DD",
-      "claims": ["Replace this with one claim supported by a verified source"],
+      "accessed_at": "2026-11-28",
+      "claims": ["Replace with one primary-source verified claim"],
       "confidence": "high"
     }
   ]

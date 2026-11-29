@@ -22,6 +22,12 @@ function git(repo: string, ...args: string[]): void {
   }
 }
 
+function initRepoWithIdentity(repo: string): void {
+  git(repo, "config", "user.email", "e2e@test.local");
+  git(repo, "config", "user.name", "E2E");
+  git(repo, "config", "core.hooksPath", "/dev/null");
+}
+
 interface JsonRpcFrame {
   jsonrpc: "2.0";
   id: number | string | null;
@@ -104,22 +110,8 @@ class StdioMcpClient {
   }
 }
 
-async function seedRepo(): Promise<string> {
-  const repo = await mkdtemp(join(tmpdir(), "plan-taskos-mcp-e2e-"));
-  git(repo, "init", "--initial-branch=main");
-  git(repo, "config", "user.email", "e2e@test.local");
-  git(repo, "config", "user.name", "E2E");
-  const planId = "mcp-plan";
-  const planDir = join(repo, ".plan", planId);
-  await mkdir(join(planDir, "waves"), { recursive: true });
-  await mkdir(join(repo, ".plan", ".brain"), { recursive: true });
-  await writeFile(
-    join(repo, ".gitignore"),
-    ".plan/.brain/\n.plan/*/.leases.local.json\n",
-    "utf8"
-  );
-
-  const manifest = {
+function buildMcpManifest(planId: string): Record<string, unknown> {
+  return {
     schema_version: "1.0.0",
     plan_id: planId,
     title: "MCP Plan",
@@ -138,9 +130,10 @@ async function seedRepo(): Promise<string> {
     ],
     documents: [],
   };
-  await writeFile(join(planDir, "manifest.json"), JSON.stringify(manifest, null, 2), "utf8");
+}
 
-  const wave = {
+function buildMcpWave(planId: string): Record<string, unknown> {
+  return {
     schema_version: "1.0.0",
     plan_id: planId,
     wave_id: "W0",
@@ -163,11 +156,22 @@ async function seedRepo(): Promise<string> {
       },
     ],
   };
-  await writeFile(join(planDir, "waves", "W0.json"), JSON.stringify(wave, null, 2), "utf8");
+}
+
+async function seedRepo(): Promise<string> {
+  const repo = await mkdtemp(join(tmpdir(), "plan-taskos-mcp-e2e-"));
+  git(repo, "init", "--initial-branch=main");
+  const planId = "mcp-plan";
+  const planDir = join(repo, ".plan", planId);
+  await mkdir(join(planDir, "waves"), { recursive: true });
+  await mkdir(join(repo, ".plan", ".brain"), { recursive: true });
+  await writeFile(join(repo, ".gitignore"), ".plan/.brain/\n.plan/*/.leases.local.json\n", "utf8");
+  await writeFile(join(planDir, "manifest.json"), JSON.stringify(buildMcpManifest(planId), null, 2), "utf8");
+  await writeFile(join(planDir, "waves", "W0.json"), JSON.stringify(buildMcpWave(planId), null, 2), "utf8");
   await mkdir(join(repo, "src"), { recursive: true });
   await writeFile(join(repo, "src", "example.ts"), "export const example = 1;\n", "utf8");
-  // Commit a clean baseline and reindex the Brain so recall/impact are live.
   git(repo, "add", "-A");
+  initRepoWithIdentity(repo);
   git(repo, "commit", "-m", "seed baseline");
   const reindex = spawnSync(process.execPath, [CLI_PATH, "reindex", "--json"], {
     cwd: repo,
@@ -255,32 +259,81 @@ describe("plan-taskos stdio MCP server (real subprocess)", () => {
     }
   });
 
-  it("rejects plan_complete when --allow-write is absent (read-only guard)", async () => {
+  it("rejects all controlled write tools when --allow-write is absent", async () => {
     const client = new StdioMcpClient(repo);
     try {
-      const response = await client.request("tools/call", {
-        name: "plan_complete",
-        arguments: { task_id: "T01", session_id: "e2e" },
-      });
-      expect(response.error).toBeDefined();
-      expect(response.error?.message).toContain("--allow-write");
+      const writeCalls: Array<{ name: string; arguments: Record<string, unknown> }> = [
+        { name: "plan_claim", arguments: { task_id: "T01", session_id: "ro" } },
+        { name: "plan_verify", arguments: { task_id: "T01" } },
+        { name: "plan_complete", arguments: { task_id: "T01", session_id: "ro" } },
+        { name: "plan_fail", arguments: { task_id: "T01", reason: "boom" } },
+        { name: "plan_sync", arguments: {} },
+      ];
+      for (const call of writeCalls) {
+        const response = await client.request("tools/call", call);
+        expect(response.error).toBeDefined();
+        expect(response.error?.message).toContain("--allow-write");
+      }
     } finally {
       await client.close();
     }
   });
 
-  it("allows plan_complete when started with --allow-write", async () => {
+  it("executes plan_claim, plan_verify, plan_fail, plan_sync, and plan_complete with --allow-write", async () => {
     const client = new StdioMcpClient(repo, ["--allow-write"]);
     try {
-      const response = await client.request("tools/call", {
+      const claimRes = await client.request("tools/call", {
+        name: "plan_claim",
+        arguments: { task_id: "T01", session_id: "e2e-writable", agent_runtime: "vitest" },
+      });
+      expect(claimRes.error).toBeUndefined();
+      const claimPayload = JSON.parse(
+        (claimRes.result as { content: Array<{ text: string }> }).content[0].text
+      ) as { ok?: boolean; lease?: { session_id: string } };
+      expect(claimPayload.ok).toBe(true);
+      expect(claimPayload.lease?.session_id).toBe("e2e-writable");
+
+      const verifyRes = await client.request("tools/call", {
+        name: "plan_verify",
+        arguments: { task_id: "T01" },
+      });
+      expect(verifyRes.error).toBeUndefined();
+      const verifyPayload = JSON.parse(
+        (verifyRes.result as { content: Array<{ text: string }> }).content[0].text
+      ) as { ok?: boolean; task_id?: string; results?: Array<{ exitCode: number }> };
+      expect(verifyPayload.ok).toBe(true);
+      expect(verifyPayload.task_id).toBe("T01");
+      expect(verifyPayload.results?.[0]?.exitCode).toBe(0);
+
+      const failRes = await client.request("tools/call", {
+        name: "plan_fail",
+        arguments: { task_id: "T01", reason: "synthetic failure check" },
+      });
+      expect(failRes.error).toBeUndefined();
+      const failPayload = JSON.parse(
+        (failRes.result as { content: Array<{ text: string }> }).content[0].text
+      ) as { ok?: boolean; task_id?: string };
+      expect(failPayload.ok).toBe(true);
+      expect(failPayload.task_id).toBe("T01");
+
+      const syncRes = await client.request("tools/call", {
+        name: "plan_sync",
+        arguments: {},
+      });
+      expect(syncRes.error).toBeUndefined();
+      const syncPayload = JSON.parse(
+        (syncRes.result as { content: Array<{ text: string }> }).content[0].text
+      ) as Record<string, unknown>;
+      expect(syncPayload).toBeTruthy();
+
+      const completeRes = await client.request("tools/call", {
         name: "plan_complete",
         arguments: { task_id: "T01", session_id: "e2e-writable" },
       });
-      expect(response.error).toBeUndefined();
+      expect(completeRes.error).toBeUndefined();
       const payload = JSON.parse(
-        (response.result as { content: Array<{ text: string }> }).content[0].text
+        (completeRes.result as { content: Array<{ text: string }> }).content[0].text
       ) as { ok?: boolean; error?: string; proofPath?: string };
-      // Clean git baseline + passing verify + no deps => the proof seals.
       expect(payload.ok).toBe(true);
       expect(payload.proofPath).toBeTruthy();
     } finally {

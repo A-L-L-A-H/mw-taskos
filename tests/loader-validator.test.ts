@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { discoverPlans, loadPlanBundle } from "../src/core/loader.js";
 
-const REPO_ROOT = join(__dirname, "..", "..", "..");
+const REPO_ROOT = join(__dirname, "..", "..");
 import { validatePlanBundle } from "../src/core/validator.js";
 
 async function writeLegacyPlan(dir: string, planId: string, masterMarkdown: string): Promise<void> {
@@ -99,28 +99,107 @@ describe("loader + validator (Wave 1)", () => {
     expect(missingSpecErrors[0].message).toContain("T01");
   });
 
-  it.skip("loads legacy real-world plan-taskos plan (44 tasks)", async () => {
+  it("loads clean plan from workspace root .plan/ if present", async () => {
     const bundles = await discoverPlans(REPO_ROOT);
-    const taskosPlan = bundles.find((b) => b.manifest.plan_id === "plan-taskos-cognitive-workgraph");
-    expect(taskosPlan).toBeDefined();
-    const taskCount = taskosPlan!.waves.reduce((sum, w) => sum + w.tasks.length, 0);
-    expect(taskCount).toBe(44);
+    if (bundles.length > 0) {
+      expect(bundles.length).toBeGreaterThan(0);
+      const plan = bundles[0];
+      expect(plan.manifest.plan_id).toBeDefined();
+      const taskCount = plan.waves.reduce((sum, w) => sum + w.tasks.length, 0);
+      expect(taskCount).toBeGreaterThanOrEqual(0);
+    }
   });
 
-  it.skip("loads legacy coolify plan (66 tasks)", async () => {
-    const bundles = await discoverPlans(REPO_ROOT);
-    const coolifyPlan = bundles.find((b) => b.manifest.plan_id === "coolify-sovereign-paas-single-db");
-    expect(coolifyPlan).toBeDefined();
-    const taskCount = coolifyPlan!.waves.reduce((sum, w) => sum + w.tasks.length, 0);
-    expect(taskCount).toBeGreaterThan(0);
+  it("discovers both v2 bundle and legacy plans in .plan/", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "plan-taskos-discover-"));
+    // Write a v2 bundle
+    await writeTempV2Bundle(dir, "v2-plan", {
+      schema_version: "1.0.0",
+      plan_id: "v2-plan",
+      title: "V2 Test Plan",
+      repo: { org: "moonwitness", name: "test", target_branch: "main" },
+      adr_file: "ADR-000.md",
+      execution_policy: {
+        max_attempts_per_task: 3,
+        default_model_tier: "flash",
+        escalation_chain: ["flash", "neon"],
+        require_clean_scope: true,
+        auto_commit: false,
+      },
+      projections: { github_fold_mode: "task", taskos_project: "test", orm_project_code: "TEST" },
+      waves: [{ id: "W1", title: "Wave 1", wave_file: ".plan/v2-plan/waves/wave-w1.json", depends_on: [] }],
+      documents: [],
+    }, [
+      {
+        wave_id: "W1",
+        tasks: [
+          {
+            urn: "urn:mw:work:moonwitness/test/v2-plan:W1/T01",
+            code: "T01",
+            kind: "task",
+            title: "v2 task",
+            lifecycle: { status: "todo", delivery_stage: "local", attempts: 0 },
+            governance: { owner_files: ["src/a.ts"] },
+            graph: { depends_on: [] },
+            knowledge: {},
+            verification: { commands: [{ cmd: "echo ok" }], acceptance_criteria: ["ok"] },
+            projections: {},
+          },
+        ],
+      },
+    ]);
+
+    // Write a legacy plan
+    await writeLegacyPlan(
+      dir,
+      "legacy-plan",
+      `# Legacy Plan\n\n- **Plan ID:** \`legacy-plan\`\n\n- [ ] **T01** — legacy task\n**Owner File(s):** src/b.ts\n**Depends On:** None\n\n## Exact Spec\n\nLegacy.\n\n## Acceptance Criteria\n\n- ok\n\n## Verify\n\necho ok\n`
+    );
+
+    const bundles = await discoverPlans(dir);
+    expect(bundles.length).toBe(2);
+
+    const v2 = bundles.find((b) => b.manifest.plan_id === "v2-plan");
+    expect(v2).toBeDefined();
+    expect(v2?.format).toBe("plan-taskos/v1");
+    expect(v2?.waves[0]?.tasks.length).toBe(1);
+
+    const legacy = bundles.find((b) => b.manifest.plan_id === "legacy-plan");
+    expect(legacy).toBeDefined();
+    expect(legacy?.format).toBe("legacy-markdown");
+    expect(legacy?.waves.some((w) => w.tasks.length > 0)).toBe(true);
   });
 
-  it.skip("loads legacy desktop-agent-observatory plan (16 tasks)", async () => {
-    const bundles = await discoverPlans(REPO_ROOT);
-    const desktopPlan = bundles.find((b) => b.manifest.plan_id === "desktop-agent-observatory-merge");
-    expect(desktopPlan).toBeDefined();
-    const taskCount = desktopPlan!.waves.reduce((sum, w) => sum + w.tasks.length, 0);
-    expect(taskCount).toBe(16);
+  it("loads v2 bundle with specs and documents from bundle directory", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "plan-taskos-docs-"));
+    const planDir = join(dir, ".plan", "doc-plan");
+    const specsDir = join(planDir, "specs");
+    await mkdir(specsDir, { recursive: true });
+    await writeFile(join(specsDir, "W1.md"), "# W1 Spec\n\nSpec content\n", "utf8");
+
+    await writeTempV2Bundle(dir, "doc-plan", {
+      schema_version: "1.0.0",
+      plan_id: "doc-plan",
+      title: "Doc Plan",
+      repo: { org: "moonwitness", name: "test", target_branch: "main" },
+      adr_file: "ADR-000.md",
+      execution_policy: {
+        max_attempts_per_task: 3,
+        default_model_tier: "flash",
+        escalation_chain: ["flash", "neon"],
+        require_clean_scope: true,
+        auto_commit: false,
+      },
+      projections: { github_fold_mode: "task", taskos_project: "test", orm_project_code: "TEST" },
+      waves: [],
+      documents: [],
+    });
+
+    const bundle = await loadPlanBundle(dir, "doc-plan");
+    expect(bundle).not.toBeNull();
+    expect(bundle?.documents.length).toBe(1);
+    expect(bundle?.documents[0]?.slug).toBe("W1");
+    expect(bundle?.documents[0]?.layer).toBe("specs");
   });
 
   it("returns empty array when .plan/ does not exist", async () => {

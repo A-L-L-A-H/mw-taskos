@@ -1,0 +1,32 @@
+.obs-service-health-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.obs-service-health-fallback summary {
+  cursor: pointer;
+  padding: 0.35rem 0;
+}
+
+.obs-service-health-fallback summary:focus-visible {
+  outline: 2px solid var(--mw-ui-focus, #eab308);
+  outline-offset: 2px;
+}
+
+.obs-service-health-services {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obs-service-health-chart *,
+  .obs-service-health-chart *::before,
+  .obs-service-health-chart *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
