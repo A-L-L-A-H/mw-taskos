@@ -208,6 +208,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin https://github-actions[bot]:${{ github.token }}@github.com/${{ github.repository }}.git
           current_main="$(git ls-remote origin refs/heads/main | cut -f1)"
           if [[ "$current_main" != "$EXPECTED_MAIN_SHA" ]]; then
             echo "main advanced to $current_main; skipping stale sync."
