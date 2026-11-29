@@ -104,7 +104,7 @@
     },
     "model_tier": {
       "type": "string",
-      "enum": ["flash", "neon", "argon", "human"]
+      "enum": ["fast", "standard", "deep", "human", "flash", "neon", "argon"]
     },
     "agent_runtime": {
       "type": "string",

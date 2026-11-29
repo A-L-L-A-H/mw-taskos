@@ -106,14 +106,19 @@ export async function completeMicroTask(
     return { ok: false, taskCode: taskId, error: leaseResult.error ?? "LEASE_FAILED" };
   }
 
-  // 4. Capture baseline dirty files if requireCleanScope
-  // Use provided baselineDirtyFiles or capture if not provided and requireCleanScope is true
-  let baselineDirtyFiles: string[] = [];
-  if (options.requireCleanScope) {
-    baselineDirtyFiles = options.baselineDirtyFiles !== undefined
+  // 4. Resolve baseline dirty files:
+  // When requireCleanScope is true, only explicitly-supplied baselineDirtyFiles
+  // (captured at claim time) are excused; any other unowned dirty file triggers
+  // SCOPE_VIOLATION. When requireCleanScope is false, pre-existing dirty files
+  // are excused while atomicCommit still stages only ownedChanged + planFiles.
+  const requireCleanScope =
+    options.requireCleanScope ?? executionPolicy.require_clean_scope ?? true;
+  const baselineDirtyFiles: string[] =
+    options.baselineDirtyFiles !== undefined
       ? [...options.baselineDirtyFiles]
-      : await captureBaselineDirtyFiles(repoRoot, { gitRunner: options.gitRunner });
-  }
+      : requireCleanScope
+        ? []
+        : await captureBaselineDirtyFiles(repoRoot, { gitRunner: options.gitRunner });
 
   try {
     // 5. Run verify commands
@@ -127,10 +132,19 @@ export async function completeMicroTask(
 
     // 6. Scope check
     const changedFilesResult = await inspectChangedFiles(repoRoot, { gitRunner: options.gitRunner });
+    const ownerPatterns = [
+      ...targetTask.governance.owner_files,
+      ...(targetTask.governance.owner_globs ?? []),
+    ];
+    const allowedPlanFiles = [
+      `.plan/${planId}/**`,
+      `.plan/.brain/**`,
+      `.plan/memory/**`,
+    ];
     const scopeCheck = checkOwnerFileScope(
       changedFilesResult.all,
-      [...targetTask.governance.owner_files],
-      [], // allowedPlanFiles
+      ownerPatterns,
+      allowedPlanFiles,
       baselineDirtyFiles
     );
 
@@ -448,7 +462,7 @@ async function updateProofLedger(
   });
 }
 
-async function updateWaveJson(
+export async function updateWaveJson(
   repoRoot: string,
   planId: string,
   taskId: string,
@@ -545,8 +559,9 @@ async function atomicCommit(
   const commitMsg = `chore(${taskId.toLowerCase()}): ${task.title}`;
 
   try {
-    // Stage files
-    execFileSync("git", ["add", ...ownedChanged, ...planFiles], {
+    const commitPaths = [...ownedChanged, ...planFiles];
+    // Stage only owned files + plan files
+    execFileSync("git", ["add", "--", ...commitPaths], {
       cwd: repoRoot,
       encoding: "utf8",
     });
@@ -555,10 +570,14 @@ async function atomicCommit(
     let committed = false;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        execFileSync("git", ["commit", "--only", ...ownedChanged, ...planFiles, "-m", commitMsg], {
-          cwd: repoRoot,
-          encoding: "utf8",
-        });
+        execFileSync(
+          "git",
+          ["commit", "--only", "-m", commitMsg, "--", ...commitPaths],
+          {
+            cwd: repoRoot,
+            encoding: "utf8",
+          }
+        );
         committed = true;
         break;
       } catch {

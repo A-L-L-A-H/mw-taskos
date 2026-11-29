@@ -57,13 +57,13 @@
         },
         "default_model_tier": {
           "type": "string",
-          "enum": ["flash", "neon", "argon", "human"]
+          "enum": ["fast", "standard", "deep", "human", "flash", "neon", "argon"]
         },
         "escalation_chain": {
           "type": "array",
           "items": {
             "type": "string",
-            "enum": ["flash", "neon", "argon", "human"]
+            "enum": ["fast", "standard", "deep", "human", "flash", "neon", "argon"]
           },
           "minItems": 1
         },
@@ -75,7 +75,7 @@
         },
         "model_routing": {
           "type": "object",
-          "description": "Vendor-neutral model-tier → runtime model id mapping (e.g. {flash: 'my-local-fast'}).",
+          "description": "Vendor-neutral model-tier â†’ runtime model id mapping (e.g. {flash: 'my-local-fast'}).",
           "additionalProperties": { "type": "string", "minLength": 1 }
         }
       }
@@ -155,3 +155,4 @@
     }
   }
 }
+

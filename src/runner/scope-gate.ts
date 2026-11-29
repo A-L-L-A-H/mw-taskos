@@ -37,7 +37,7 @@ function parseGitStatus(output: string): ChangedFilesResult {
   const unstaged: string[] = [];
   const untracked: string[] = [];
 
-  for (const line of output.trim().split("\n")) {
+  for (const line of output.split(/\r?\n/)) {
     if (!line.trim()) continue;
     const status = line.slice(0, 2);
     const path = line.slice(3).replace(/\\/g, "/"); // normalize to POSIX
@@ -97,7 +97,7 @@ function inspectWorkspaceGit(workspaceRoot: string): ChangedFilesResult {
     } catch {
       continue;
     }
-    for (const line of output.trim().split("\n")) {
+    for (const line of output.split(/\r?\n/)) {
       if (!line.trim()) continue;
       const status = line.slice(0, 2);
       const path = normalizeGitStatusPath(line.slice(3), root, workspaceRoot);
@@ -142,6 +142,14 @@ export interface ScopeCheckResult {
   readonly baselineDirtyFiles?: readonly string[];
 }
 
+function matchesScopePattern(file: string, pattern: string): boolean {
+  if (pattern.endsWith("/**") || pattern.endsWith("*")) {
+    const prefix = pattern.replace(/\/\*\*$/, "").replace(/\*$/, "");
+    return file.startsWith(prefix);
+  }
+  return file === pattern;
+}
+
 /**
  * Check that all changed files are within the task's owner_files allowlist.
  * If baselineDirtyFiles is provided (captured at lease claim time), allows
@@ -153,24 +161,18 @@ export function checkOwnerFileScope(
   allowedPlanFiles: readonly string[] = [],
   baselineDirtyFiles?: readonly string[]
 ): ScopeCheckResult {
-  const allowed = new Set([...ownerFiles, ...allowedPlanFiles]);
   const baseline = new Set(baselineDirtyFiles ?? []);
 
   const ownedChanged: string[] = [];
   const outOfScopeFiles: string[] = [];
 
   for (const file of changedFiles) {
-    const isAllowed = Array.from(allowed).some((allowedFile) => {
-      if (allowedFile.endsWith("/**") || allowedFile.endsWith("*")) {
-        const prefix = allowedFile.replace(/\/\*\*$/, "").replace(/\*$/, "");
-        return file.startsWith(prefix);
-      }
-      return file === allowedFile;
-    });
+    const isOwned = ownerFiles.some((pattern) => matchesScopePattern(file, pattern));
+    const isPlanBookkeeping = allowedPlanFiles.some((pattern) => matchesScopePattern(file, pattern));
 
-    if (isAllowed) {
+    if (isOwned) {
       ownedChanged.push(file);
-    } else if (!baseline.has(file)) {
+    } else if (!isPlanBookkeeping && !baseline.has(file)) {
       // Only flag as out-of-scope if it wasn't already dirty at claim time
       outOfScopeFiles.push(file);
     }

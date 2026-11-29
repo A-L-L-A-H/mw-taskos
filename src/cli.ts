@@ -47,7 +47,7 @@ import { runNonRemSleepConsolidation } from "./brain/episodic-memory.js";
 import { compileCognitiveMicroBrief } from "./runner/brief-compiler.js";
 import { claimTaskLease, releaseTaskLease } from "./runner/lease-manager.js";
 import { executeVerifyCommands } from "./runner/scope-gate.js";
-import { completeMicroTask, recordMicroTaskFailure } from "./runner/proof-runner.js";
+import { completeMicroTask, recordMicroTaskFailure, updateWaveJson } from "./runner/proof-runner.js";
 import { exportSwarmWaveManifest } from "./adapters/swarm.adapter.js";
 import { parseGitHubIssueToIntakeDraft } from "./adapters/github.adapter.js";
 import { runStdioServer } from "./mcp/stdio-server.js";
@@ -353,7 +353,11 @@ async function cmdVerify(repoRoot: string, args: ParsedArgs, json: boolean): Pro
     task.verification.commands.map((c) => ({ cmd: c.cmd, expectedExitCode: c.expected_exit_code })),
     { cwd: repoRoot }
   );
-  const ok = results.every((r) => r.exitCode === (task.verification.commands[0]?.expected_exit_code ?? 0) || r.exitCode === 0);
+  // Compare each result with its own command's expected exit code (default 0)
+  const ok = results.every((r, i) => {
+    const expected = task.verification.commands[i]?.expected_exit_code ?? 0;
+    return r.exitCode === expected;
+  });
   out({ ok, results }, json);
   if (!ok) process.exitCode = 1;
 }
@@ -368,6 +372,7 @@ async function cmdComplete(repoRoot: string, args: ParsedArgs, json: boolean): P
       sessionId: (args.flags.session as string | undefined) ?? `cli-${Date.now()}`,
       agentRuntime: (args.flags.agent as string | undefined) ?? "cli",
       autoCommit: args.flags.commit === true,
+      requireCleanScope: bundle.manifest.execution_policy.require_clean_scope,
     });
     out(result, json);
     if (!result.ok) process.exitCode = 1;
@@ -400,7 +405,30 @@ async function cmdBlock(repoRoot: string, args: ParsedArgs, json: boolean): Prom
   const taskId = args.positional[0];
   const reason = args.flags.reason as string | undefined;
   if (!taskId || !reason) fail("block requires <task-id> --reason <msg>");
-  await findTask(repoRoot, args.flags.plan as string | undefined, taskId);
+  const { bundle, task } = await findTask(repoRoot, args.flags.plan as string | undefined, taskId);
+
+  // Update wave JSON with blocked status
+  await updateWaveJson(repoRoot, bundle.manifest.plan_id, taskId, {
+    status: "blocked",
+    delivery_stage: "na",
+  });
+
+  // Update Brain nodes table with blocked metadata
+  const store = await openStoreFor(repoRoot);
+  try {
+    store.run(
+      "UPDATE nodes SET status = ?," +
+        " metadata_json = json_set(COALESCE(metadata_json, '{}'), '$.blocked_reason', ?)" +
+        " WHERE code = ? AND plan_id = ?",
+      "blocked",
+      reason,
+      task.code,
+      bundle.manifest.plan_id
+    );
+  } finally {
+    store.close();
+  }
+
   out({ ok: true, task_id: taskId, blocked: true, reason }, json);
 }
 
@@ -429,7 +457,7 @@ async function cmdIntake(repoRoot: string, args: ParsedArgs, json: boolean): Pro
   const issue = JSON.parse(raw) as { issueNumber: number; title: string; body: string; labels: string[]; state: "open" | "closed" };
   const draft = parseGitHubIssueToIntakeDraft(issue, (args.flags.plan as string | undefined) ?? "intake", {
     org: (args.flags.org as string | undefined) ?? "local",
-    name: (args.flags.repo as string | undefined) ?? "repo",
+    name: (args.flags["repo-name"] as string | undefined) ?? "repo",
   });
   out(draft, json);
 }

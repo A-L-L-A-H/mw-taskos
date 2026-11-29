@@ -66,6 +66,7 @@ plan-taskos sync
 | `sync [--target md\|taskos\|docs\|github\|orm] [--check]` | Split-Authority projections |
 | `intake --github-issue <path>` | Convert GitHub issue to intake draft |
 | `export-swarm [plan-id] [--wave W1] [--max-parallel 4]` | Disjoint `/swarm` briefs |
+| `doctor` | Local health check (brain, proof, DAG, leases) |
 | `mcp [--allow-write]` | Start stdio JSON-RPC MCP server |
 
 ## Architecture highlights
@@ -98,9 +99,10 @@ plan-taskos sync
 ## Verify
 
 ```bash
-bun run build
-bun test
-bun run typecheck
+npm run build
+npm run lint
+npm test
+npm run typecheck
 ```
 
 ## Configuration
@@ -116,7 +118,7 @@ bun run typecheck
 
 ## Notes
 
-- **Vendor-neutral by design.** `ModelTier` (`flash | neon | argon`) is a capability tier, not a product name. Map it to any runtime via `execution_policy.model_routing` or `--model-routing`. Semantic recall accepts any loopback `POST /api/embeddings` service (Ollama is an example, not a requirement). Telemetry sinks are plain functions consumable by any OTLP/OTel collector or pager.
+- **Vendor-neutral by design.** `ModelTier` (`fast | standard | deep | human`, with legacy aliases `flash | neon | argon`) is a capability tier, not a product name. Map it to any runtime via `execution_policy.model_routing` or `--model-routing`. Semantic recall accepts any loopback `POST /api/embeddings` service (Ollama is an example, not a requirement). Telemetry sinks are plain functions consumable by any OTLP/OTel collector or pager.
 - Plans are repo-agnostic and live in `.plan/<plan-id>/` of the consuming repository.
 - The Brain DB (`.plan/.brain/`) and lease mirrors are gitignored and rebuilt deterministically from Git.
 - Secrets are scrubbed from all recall output and proof envelopes via `redactSensitiveText`.

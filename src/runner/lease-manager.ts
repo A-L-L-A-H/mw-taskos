@@ -6,7 +6,8 @@
  */
 
 import type { BrainStorageDriver } from "../brain/storage.js";
-import { join } from "node:path";import { writeFile, mkdir } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { writeFile, mkdir } from "node:fs/promises";
 
 export interface LeaseClaimInput {
   readonly taskUrn: string;
@@ -126,7 +127,7 @@ export async function claimTaskLease(
   });
 
   if (result.ok && result.lease) {
-    await mirrorLeasesLocal(store, input.taskUrn.split(":")[4]?.split("/")[0] ?? "default");
+    await mirrorLeasesLocal(store, extractPlanIdFromUrn(input.taskUrn));
   }
 
   return result;
@@ -175,7 +176,7 @@ export async function renewTaskLease(
   });
 
   if (result.ok && result.lease) {
-    await mirrorLeasesLocal(store, taskUrn.split(":")[4]?.split("/")[0] ?? "default");
+    await mirrorLeasesLocal(store, extractPlanIdFromUrn(taskUrn));
   }
 
   return result;
@@ -210,7 +211,7 @@ export async function releaseTaskLease(
   });
 
   if (result.ok) {
-    await mirrorLeasesLocal(store, taskUrn.split(":")[4]?.split("/")[0] ?? "default");
+    await mirrorLeasesLocal(store, extractPlanIdFromUrn(taskUrn));
   }
 
   return result;
@@ -253,11 +254,23 @@ export async function reapExpiredLeases(store: BrainStorageDriver, nowIso?: stri
   return count;
 }
 
+function extractPlanIdFromUrn(taskUrn: string): string {
+  const parts = taskUrn.split(":");
+  if (parts.length >= 6) return parts[4]?.split("/")[0] || "default";
+  if (parts.length === 5) return parts[3]?.split("/")[0] || "default";
+  return "default";
+}
+
 /**
  * Mirror active leases to gitignored .leases.local.json for lightweight readers.
  */
 async function mirrorLeasesLocal(store: BrainStorageDriver, planId: string): Promise<void> {
   try {
+    if (!store.dbPath || store.dbPath === ":memory:") return;
+    const brainDir = dirname(store.dbPath);
+    const planDir = dirname(brainDir);
+    if (basename(brainDir) !== ".brain" || basename(planDir) !== ".plan") return;
+
     const nowIso = new Date().toISOString();
     const rows = store.all(
       `SELECT task_urn, agent_runtime, session_id, model_tier, acquired_at, expires_at, renewed_at
@@ -275,7 +288,7 @@ async function mirrorLeasesLocal(store: BrainStorageDriver, planId: string): Pro
       renewedAt: r.renewed_at,
     }));
 
-    const localPath = join(process.cwd(), ".plan", planId, ".leases.local.json");
+    const localPath = join(planDir, planId, ".leases.local.json");
     await mkdir(join(localPath, ".."), { recursive: true });
     await writeFile(localPath, JSON.stringify({ leases: leasesLocal, updatedAt: nowIso }, null, 2), "utf8");
   } catch {

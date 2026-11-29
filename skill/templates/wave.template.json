@@ -12,7 +12,7 @@
       "lifecycle": {
         "status": "backlog",
         "delivery_stage": "local",
-        "model_tier": "flash",
+        "model_tier": "fast",
         "risk_tier": "R1",
         "attempts": 0
       },

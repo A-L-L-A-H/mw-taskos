@@ -12,7 +12,7 @@ export type WorkStatus =
 
 export type DeliveryStage = "local" | "verified_dev" | "in_main" | "released" | "na";
 
-export type ModelTier = "flash" | "neon" | "argon" | "human";
+export type ModelTier = "fast" | "standard" | "deep" | "human" | "flash" | "neon" | "argon";
 
 export type RiskTier = "R0" | "R1" | "R2" | "R3" | "R4";
 

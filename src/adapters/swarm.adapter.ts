@@ -17,6 +17,9 @@ import { buildWorkGraphDag, selectDisjointFrontier } from "../core/dag.js";
  * `execution_policy.model_routing` or `--model-routing`.
  */
 export const MODEL_TIER_ROUTING: Readonly<Record<Exclude<ModelTier, "human">, string>> = {
+  fast: "tier:fast",
+  standard: "tier:standard",
+  deep: "tier:deep",
   flash: "tier:flash",
   neon: "tier:neon",
   argon: "tier:argon",

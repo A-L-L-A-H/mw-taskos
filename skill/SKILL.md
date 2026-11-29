@@ -86,7 +86,7 @@ Good: `validator.ts rejects owner_files.length > 3 with code TASK_TOO_LARGE.`
 Notes:
 - `next --claim` acquires a SQLite `BEGIN IMMEDIATE` lease. Stale leases are reaped so parallel agents do not double-claim.
 - `complete` verifies commands, checks scope, scrubs secrets, and seals a DAG-Merkle proof that references predecessor proof hashes.
-- Failed verification escalates model tier from flash to neon to argon and blocks the task after `max_attempts_per_task`. Use `plan-taskos fail <id> --reason <msg>`.
+- Failed verification escalates model tier along `escalation_chain` (canonically `fast` -> `standard` -> `deep` -> `human`; legacy aliases `flash` -> `neon` -> `argon` remain supported) and blocks the task after `max_attempts_per_task`. Use `plan-taskos fail <id> --reason <msg>`.
 - Run `plan-taskos sleep` after a burst of execution for episodic consolidation. Invariant proposals are never promoted automatically.
 
 ## 5. Brain Queries

@@ -10,8 +10,8 @@
   "adr_file": ".plan/my-plan/ADR-001-my-plan.md",
   "execution_policy": {
     "max_attempts_per_task": 2,
-    "default_model_tier": "flash",
-    "escalation_chain": ["flash", "neon", "argon", "human"],
+    "default_model_tier": "fast",
+    "escalation_chain": ["fast", "standard", "deep", "human"],
     "require_clean_scope": true,
     "auto_commit": false
   },
