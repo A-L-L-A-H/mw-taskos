@@ -235,9 +235,9 @@ export function checkOwnerFileScope(
     const isOwned = ownerFiles.some((pattern) => matchesAllowedScope(pattern, file));
     const isPlanBookkeeping = allowedPlanFiles.some((pattern) => matchesAllowedScope(pattern, file));
 
-    if (isOwned) {
+    if (isOwned || isPlanBookkeeping) {
       ownedChanged.push(file);
-    } else if (isPlanBookkeeping || baseline.has(file)) {
+    } else if (baseline.has(file)) {
       continue;
     } else if (concurrentSiblingPatterns.some((pattern) => matchesAllowedScope(pattern, file))) {
       continue;
