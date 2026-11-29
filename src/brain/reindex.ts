@@ -10,7 +10,7 @@ import type { BrainStorageDriver } from "./storage.js";
 import { initializeBrainSchema, BRAIN_SCHEMA_VERSION } from "./schema.js";
 import { discoverPlans } from "../core/loader.js";
 import { redactSensitiveText, sha256Hex } from "../core/redaction.js";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
 const GRAPH_RELATIONS = [
@@ -364,15 +364,28 @@ export async function reindexBrainFromRepo(
 
   // Evidence proofs from .plan/*/evidence/*.proof.json (best-effort scan).
   const evidenceIndex = await readTextIfExists(join(repoRoot, ".plan", "evidence-index.json"));
-  if (evidenceIndex) {
-    for (const { envelope } of loadProofLedgers(evidenceIndex)) {
+  const evidenceEnvelopes = evidenceIndex ? loadProofLedgers(evidenceIndex) : [];
+  try {
+    const planDirs = await readdir(join(repoRoot, ".plan"), { withFileTypes: true });
+    for (const dir of planDirs) {
+      if (!dir.isDirectory()) continue;
+      const evidenceDir = join(repoRoot, ".plan", dir.name, "evidence");
+      let files = [];
+      try { files = await readdir(evidenceDir); } catch { continue; }
+      for (const file of files.filter((name) => name.endsWith(".proof.json"))) {
+        const text = await readTextIfExists(join(evidenceDir, file));
+        try { evidenceEnvelopes.push({ envelope: JSON.parse(text) as Record<string, unknown> }); } catch { /* ignore malformed evidence */ }
+      }
+    }
+  } catch { /* no plan directory */ }
+  for (const { envelope } of evidenceEnvelopes) {
       const envelopeSha = (envelope.envelope_sha256 as string) ?? sha256Hex(safeJson(envelope));
       proofRows.push({
         envelope_sha256: envelopeSha,
         task_urn: (envelope.task_urn as string) ?? "",
-        task_code: (envelope.task_code as string) ?? "",
-        plan_id: (envelope.plan_id as string) ?? "",
-        wave_id: (envelope.wave_id as string) ?? "",
+        task_code: (envelope.task_code as string) ?? (envelope.code as string) ?? "",
+        plan_id: (envelope.plan_id as string) ?? ((envelope.task_urn as string)?.split(":")[4] ?? ""),
+        wave_id: (envelope.wave_id as string) ?? ((envelope.task_urn as string)?.split(":")[5]?.split("/")[0] ?? ""),
         verify_exit_code: (envelope.verify_exit_code as number) ?? 0,
         parent_proof_hashes: safeJson(envelope.parent_proof_hashes ?? []),
         merkle_root: (envelope.merkle_root as string) ?? "",
@@ -387,7 +400,6 @@ export async function reindexBrainFromRepo(
         });
       }
     }
-  }
 
   const nodeCount = nodes.length + invariantIds.length;
   const edgeCount = edges.length;

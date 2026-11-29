@@ -1,45 +1,44 @@
-# ADR-001: My Plan
+# ADR-001: <Plan Title>
 
 - **Status:** Accepted
 - **Date:** YYYY-MM-DD
+- **Plan ID:** `my-plan`
 - **Plan Tracker:** `.plan/my-plan.md`
 - **Evidence Ledger:** `.plan/my-plan/evidence/evidence-ledger.json`
 
-## 1. Context and Problem Statement
+## 1. Context & Failure Mode Statement
 
-Describe the exact failure mode, architectural bottleneck, or product need that motivates this plan. Reference current behavior and why it no longer holds.
+Describe the exact bug, scaling bottleneck, or architectural constraint motivating this change. Include measured baseline facts (commands run, file paths, latency/error counts) before any implementation begins.
 
-## 2. Evidence Table
+## 2. Explicit Scope, Constraints & Non-Goals
 
-| ID | Source type | URL | Accessed | Claim | Relevance | Confidence |
+- **In Scope:** Exact target modules, CLI contracts, and schemas covered.
+- **Constraints:** Runtime LTS pins, zero-egress/offline rules, file/complexity budgets, protected D12 surfaces.
+- **Non-Goals:** Work intentionally deferred or excluded to prevent scope creep.
+
+## 3. Evidence Ledger Summary
+
+| ID | Source Type | Location / URL | Accessed | Verified Claim | Impact on Design |
 |---|---|---|---|---|---|
-| EV-001 | paper | https://example.org/paper | YYYY-MM-DD | One claim supported by the source | Why it affects this decision | high |
+| `EV-001` | workspace / docs / paper | `<path-or-url>` | `YYYY-MM-DD` | One factual claim read directly from primary source | Exact architectural rule derived |
 
-Set `verified: true` in the ledger only after opening the source in the same run. Do not copy a claim from a search result snippet.
+## 4. Mainstream Pattern vs Deliberate Departure
 
-## 3. Mainstream Pattern vs Deliberate Departure
-
-| Mainstream pattern | Deliberate departure | Evidence |
+| Mainstream Pattern | Deliberate Departure | Evidence |
 |---|---|---|
-| What most similar implementations do | What this plan does instead and why | EV-001 |
+| Standard heavy vendor-coupled approach | Self-contained, deterministic, vendor-agnostic MoonWitness design | `EV-001` |
 
-## 4. Decision Drivers
+## 5. Options Considered & Decision Matrix
 
-- Micro-task atomicity: each micro-task owns 1 to 3 files, 1 to 5 binary acceptance criteria, 1 verify command, and 1 atomic commit.
-- Zero coupling: list the module boundaries this plan must not cross.
-- Determinism: every guarantee must be statically checkable or unit tested.
+### Decision 1: `<Short Title>`
+- **Chosen:** Concrete mechanism chosen and capability tier assignment strategy (`fast`/`standard`/`deep`).
+- **Rejected:** Main alternative and concrete rejection reason (latency, vendor lock-in, non-determinism, complexity).
+- **Trade-offs & Rollback:** What trade-off is accepted and how to revert safely (`git revert` / feature toggle / digest rollback).
 
-## 5. Architectural Decisions
+## 6. Mandatory Verification Gates
 
-### Decision 1: Short Name
-
-- Chosen: what was decided, concretely.
-- Rejected: the main alternative and why it loses, with latency, complexity, dependency weight, or determinism as the reason.
-- Consequence: what becomes true, and what trade-off is accepted.
-
-## 6. Repository Gate Invariants
-
-| Gate | Command or check | Requirement |
+| Gate | Command | Pass Condition |
 |---|---|---|
-| Schema and ownership | `plan-taskos lint` | Zero validation errors, ownership conflicts, or cycles. |
-| Tests | `<your test command>` | All tests pass before any task may complete. |
+| Schema & Ownership | `plan-taskos lint my-plan` | `errors=0, conflicts=0, cycles=0` |
+| Health & Brain | `plan-taskos doctor` | Every check reports `PASS` |
+| Quality & Tests | `<stack build && test command>` | Exit code `0` with all cases passing |

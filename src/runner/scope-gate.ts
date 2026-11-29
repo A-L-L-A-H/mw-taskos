@@ -7,6 +7,7 @@
 
 import { redactSensitiveText } from "../core/redaction.js";
 import { sha256Hex } from "../core/redaction.js";
+import { globMatchesPath, normalizeRepoPath } from "../core/paths.js";
 import { execFileSync, execSync } from "node:child_process";
 import { readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -40,20 +41,47 @@ function parseGitStatus(output: string): ChangedFilesResult {
   for (const line of output.split(/\r?\n/)) {
     if (!line.trim()) continue;
     const status = line.slice(0, 2);
-    const path = line.slice(3).replace(/\\/g, "/"); // normalize to POSIX
-    if (status[0] !== " " && status[0] !== "?") {
-      staged.push(path);
-    }
-    if (status[1] !== " " && status[1] !== "?") {
-      unstaged.push(path);
-    }
-    if (status === "??") {
-      untracked.push(path);
-    }
+    const path = line.slice(3).replace(/^"|"$/g, "").replace(/\\/g, "/");
+    if (!path) continue;
+    if (status[0] !== " " && status[0] !== "?") staged.push(path);
+    if (status[1] !== " " && status[1] !== "?") unstaged.push(path);
+    if (status === "??") untracked.push(path);
   }
 
   const all = [...new Set([...staged, ...unstaged, ...untracked])];
   return { staged, unstaged, untracked, all };
+}
+
+/**
+ * Parse `git status --porcelain=v1 -z` NUL-delimited output into ChangedFilesResult.
+ * Handles spaces in filenames, leading spaces on first path, and rename pairs (`R  dst\0src\0`).
+ */
+export function parseGitStatusZ(output: string): ChangedFilesResult {
+  const staged: string[] = [];
+  const unstaged: string[] = [];
+  const untracked: string[] = [];
+
+  const tokens = output.split("\0");
+  for (let i = 0; i < tokens.length; i++) {
+    const entry = tokens[i];
+    if (!entry || entry.length < 4) continue;
+    const status = entry.slice(0, 2);
+    const rawPath = entry.slice(3).replace(/^"|"$/g, "").replace(/\\/g, "/");
+    if (status[0] === "R" || status[0] === "C") {
+      i++; // Skip the second NUL-terminated path (source path of rename/copy).
+    }
+    if (!rawPath) continue;
+    if (status[0] !== " " && status[0] !== "?") staged.push(rawPath);
+    if (status[1] !== " " && status[1] !== "?") unstaged.push(rawPath);
+    if (status === "??") untracked.push(rawPath);
+  }
+
+  return {
+    staged,
+    unstaged,
+    untracked,
+    all: [...new Set([...staged, ...unstaged, ...untracked])],
+  };
 }
 
 function gitOk(repoRoot: string): boolean {
@@ -66,73 +94,97 @@ function gitOk(repoRoot: string): boolean {
   }
 }
 
-function discoverGitRoots(repoRoot: string): string[] {
-  if (gitOk(repoRoot)) return [repoRoot];
+export function extractTargetRepoNames(targetPaths?: readonly string[]): Set<string> | null {
+  if (!targetPaths || targetPaths.length === 0) return null;
+  const names = new Set<string>();
+  for (const raw of targetPaths) {
+    // Handle Windows paths with drive letters and backslashes
+    const clean = raw.replace(/\\/g, "/").replace(/^\.\//, "");
+    // Remove drive letter prefix if present (e.g., "C:/path" -> "path")
+    const noDrive = clean.replace(/^[A-Za-z]:\//, "");
+    const firstSegment = noDrive.split("/")[0]?.replace(/\*+$/, "");
+    if (!firstSegment || firstSegment === "*" || firstSegment === "**") {
+      return null;
+    }
+    if (firstSegment.startsWith(".")) continue;
+    names.add(firstSegment);
+  }
+  return names.size > 0 ? names : null;
+}
+
+function discoverGitRoots(workspaceRoot: string, targetPaths?: readonly string[]): string[] {
+  if (gitOk(workspaceRoot)) return [workspaceRoot];
+  const targeted = extractTargetRepoNames(targetPaths);
   const roots: string[] = [];
-  for (const entry of readdirSync(repoRoot, { withFileTypes: true })) {
-    if (!entry.isDirectory() || !entry.name.startsWith("mw-")) continue;
-    const candidate = join(repoRoot, entry.name);
+  for (const entry of readdirSync(workspaceRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    if (targeted) {
+      if (!targeted.has(entry.name)) continue;
+    }
+    // No hardcoded prefix filter; discover all git repos
+    const candidate = join(workspaceRoot, entry.name);
     if (gitOk(candidate)) roots.push(candidate);
   }
   return roots;
 }
 
 function normalizeGitStatusPath(rawPath: string, root: string, workspaceRoot: string): string {
-  let relative = rawPath.replace(/\\/g, "/").replace(/^"|"$/g, "");
-  if (root !== workspaceRoot) {
-    const prefix = root.slice(workspaceRoot.length).replace(/^[/\\]+/, "").replace(/\\/g, "/");
-    if (relative.startsWith(`${prefix}/`)) relative = relative.slice(prefix.length + 1);
-  }
-  return relative;
+  const normalized = rawPath.replace(/\\/g, "/").replace(/^"|"$/g, "");
+  // Handle rename indicator " -> " but only at the last occurrence (git uses "old -> new")
+  const arrowIdx = normalized.lastIndexOf(" -> ");
+  const destination = arrowIdx >= 0 ? normalized.slice(arrowIdx + 4) : normalized;
+  if (root === workspaceRoot) return destination;
+  // Handle Windows drive letters and path prefixes
+  const relRoot = root.slice(workspaceRoot.length).replace(/^[/\\]+/, "").replace(/\\/g, "/");
+  return relRoot ? `${relRoot}/${destination}` : destination;
 }
 
-function inspectWorkspaceGit(workspaceRoot: string): ChangedFilesResult {
+function inspectWorkspaceGit(workspaceRoot: string, targetPaths?: readonly string[]): ChangedFilesResult {
   const staged: string[] = [];
   const unstaged: string[] = [];
   const untracked: string[] = [];
-  for (const root of discoverGitRoots(workspaceRoot)) {
+  for (const root of discoverGitRoots(workspaceRoot, targetPaths)) {
     let output = "";
     try {
-      output = execFileSync("git", ["-C", root, "status", "--porcelain"], { encoding: "utf8", maxBuffer: 1024 * 1024 });
+      output = execFileSync("git", ["-C", root, "status", "--porcelain=v1", "-z", "-uall"], {
+        encoding: "utf8",
+        maxBuffer: 4 * 1024 * 1024,
+      });
     } catch {
       continue;
     }
-    for (const line of output.split(/\r?\n/)) {
-      if (!line.trim()) continue;
-      const status = line.slice(0, 2);
-      const path = normalizeGitStatusPath(line.slice(3), root, workspaceRoot);
-      if (status[0] !== " " && status[0] !== "?") staged.push(path);
-      if (status[1] !== " " && status[1] !== "?") unstaged.push(path);
-      if (status === "??") untracked.push(path);
-    }
+    const parsed = parseGitStatusZ(output);
+    for (const p of parsed.staged) staged.push(normalizeGitStatusPath(p, root, workspaceRoot));
+    for (const p of parsed.unstaged) unstaged.push(normalizeGitStatusPath(p, root, workspaceRoot));
+    for (const p of parsed.untracked) untracked.push(normalizeGitStatusPath(p, root, workspaceRoot));
   }
   return { staged, unstaged, untracked, all: [...new Set([...staged, ...unstaged, ...untracked])] };
 }
 
 /**
- * Collect changed files from git status --porcelain.
- * Returns repo-relative POSIX paths.
+ * Collect changed files from git status --porcelain=v1 -z.
+ * Returns repo-relative POSIX paths (workspace-relative in multi-repo mode).
  */
 export async function inspectChangedFiles(
   repoRoot: string,
-  options?: { gitRunner?: GitRunner }
+  options?: { gitRunner?: GitRunner; targetPaths?: readonly string[] }
 ): Promise<ChangedFilesResult> {
   const gitRunner = options?.gitRunner;
 
   if (gitRunner) {
     const result = await gitRunner("git status --porcelain", repoRoot);
-    return parseGitStatus(result.stdout);
+    return result.stdout.includes("\0") ? parseGitStatusZ(result.stdout) : parseGitStatus(result.stdout);
   }
 
-  if (!gitOk(repoRoot)) return inspectWorkspaceGit(repoRoot);
+  if (!gitOk(repoRoot)) return inspectWorkspaceGit(repoRoot, options?.targetPaths);
 
-  const output = execSync("git status --porcelain", {
+  const output = execSync("git status --porcelain=v1 -z -uall", {
     cwd: repoRoot,
     encoding: "utf8",
-    maxBuffer: 1024 * 1024,
+    maxBuffer: 4 * 1024 * 1024,
   });
 
-  return parseGitStatus(output);
+  return parseGitStatusZ(output);
 }
 
 export interface ScopeCheckResult {
@@ -142,24 +194,37 @@ export interface ScopeCheckResult {
   readonly baselineDirtyFiles?: readonly string[];
 }
 
-function matchesScopePattern(file: string, pattern: string): boolean {
-  if (pattern.endsWith("/**") || pattern.endsWith("*")) {
-    const prefix = pattern.replace(/\/\*\*$/, "").replace(/\*$/, "");
-    return file.startsWith(prefix);
+function matchesAllowedScope(allowedPattern: string, changedFile: string): boolean {
+  let cleanPattern = allowedPattern;
+  let cleanFile = changedFile;
+  try {
+    cleanPattern = normalizeRepoPath(allowedPattern.replace(/\/+$/, ""));
+    cleanFile = normalizeRepoPath(changedFile);
+  } catch {
+    // Fall back to direct string compare if non-standard path tokens appear.
   }
-  return file === pattern;
+  if (allowedPattern.endsWith("/")) {
+    return cleanFile.startsWith(allowedPattern.replace(/\\/g, "/")) || cleanFile === cleanPattern;
+  }
+  if (cleanFile === cleanPattern) return true;
+  if (cleanPattern.includes("*") || cleanPattern.includes("?")) {
+    return globMatchesPath(cleanPattern, cleanFile);
+  }
+  return false;
 }
 
 /**
  * Check that all changed files are within the task's owner_files allowlist.
  * If baselineDirtyFiles is provided (captured at lease claim time), allows
- * pre-existing dirty files but rejects NEW out-of-scope edits.
+ * pre-existing dirty files AND concurrent sibling leased files, rejecting only
+ * unowned NEW out-of-scope edits.
  */
 export function checkOwnerFileScope(
   changedFiles: readonly string[],
   ownerFiles: readonly string[],
   allowedPlanFiles: readonly string[] = [],
-  baselineDirtyFiles?: readonly string[]
+  baselineDirtyFiles?: readonly string[],
+  concurrentSiblingPatterns: readonly string[] = []
 ): ScopeCheckResult {
   const baseline = new Set(baselineDirtyFiles ?? []);
 
@@ -167,13 +232,16 @@ export function checkOwnerFileScope(
   const outOfScopeFiles: string[] = [];
 
   for (const file of changedFiles) {
-    const isOwned = ownerFiles.some((pattern) => matchesScopePattern(file, pattern));
-    const isPlanBookkeeping = allowedPlanFiles.some((pattern) => matchesScopePattern(file, pattern));
+    const isOwned = ownerFiles.some((pattern) => matchesAllowedScope(pattern, file));
+    const isPlanBookkeeping = allowedPlanFiles.some((pattern) => matchesAllowedScope(pattern, file));
 
     if (isOwned) {
       ownedChanged.push(file);
-    } else if (!isPlanBookkeeping && !baseline.has(file)) {
-      // Only flag as out-of-scope if it wasn't already dirty at claim time
+    } else if (isPlanBookkeeping || baseline.has(file)) {
+      continue;
+    } else if (concurrentSiblingPatterns.some((pattern) => matchesAllowedScope(pattern, file))) {
+      continue;
+    } else {
       outOfScopeFiles.push(file);
     }
   }
@@ -279,7 +347,7 @@ export async function executeVerifyCommands(
  */
 export async function captureBaselineDirtyFiles(
   repoRoot: string,
-  options?: { gitRunner?: GitRunner }
+  options?: { gitRunner?: GitRunner; targetPaths?: readonly string[] }
 ): Promise<string[]> {
   const result = await inspectChangedFiles(repoRoot, options);
   return [...result.all];

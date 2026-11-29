@@ -16,6 +16,8 @@ export interface LeaseClaimInput {
   readonly modelTier?: string;
   readonly ttlSec?: number;
   readonly nowIso?: string;
+  readonly repoRoot?: string;
+  readonly baselineDirtyFiles?: readonly string[];
 }
 
 export interface LeaseClaimResult {
@@ -33,6 +35,7 @@ export interface LeaseRecord {
   readonly acquired_at: string;
   readonly expires_at: string;
   readonly renewed_at: string;
+  readonly baseline_dirty_json?: string;
 }
 
 export interface LeaseRenewResult {
@@ -70,13 +73,16 @@ export async function claimTaskLease(
   const expiresSec = nowSec + ttlSec;
   const expiresIso = new Date(expiresSec * 1000).toISOString();
 
+  const baselineJson =
+    input.baselineDirtyFiles !== undefined ? JSON.stringify([...input.baselineDirtyFiles]) : "";
+
   const result = store.transactionImmediate((tx) => {
     // Reap expired leases first
     tx.run(`DELETE FROM leases WHERE expires_at <= ?;`, nowIso);
 
     // Check for existing active lease (unreleased)
     const existing = tx.get(
-      `SELECT task_urn, agent_runtime, session_id, model_tier, acquired_at, expires_at, renewed_at
+      `SELECT task_urn, agent_runtime, session_id, model_tier, acquired_at, expires_at, renewed_at, baseline_dirty_json
        FROM leases WHERE task_urn = ? AND expires_at > ? AND released = 0;`,
       input.taskUrn,
       nowIso
@@ -84,33 +90,35 @@ export async function claimTaskLease(
 
     if (existing) {
       if (existing.session_id === input.sessionId) {
+        const nextBaseline =
+          input.baselineDirtyFiles !== undefined
+            ? baselineJson
+            : (existing.baseline_dirty_json ?? "");
         // Same session - renew instead
-        tx.run(
-          `UPDATE leases SET expires_at = ?, renewed_at = ?, model_tier = ? WHERE task_urn = ? AND session_id = ?;`,
-          expiresIso,
-          nowIso,
-          input.modelTier ?? existing.model_tier,
-          input.taskUrn,
-          input.sessionId
-        );
-        return { ok: true, lease: { ...existing, expires_at: expiresIso, renewed_at: nowIso, model_tier: input.modelTier ?? existing.model_tier } };
+        const updSql =
+          "UPDATE leases SET expires_at = ?, renewed_at = ?, model_tier = ?, " +
+          "baseline_dirty_json = ? WHERE task_urn = ? AND session_id = ?;";
+        tx.run(updSql, expiresIso, nowIso, input.modelTier ?? existing.model_tier, nextBaseline, input.taskUrn, input.sessionId);
+        return {
+          ok: true,
+          lease: {
+            ...existing,
+            expires_at: expiresIso,
+            renewed_at: nowIso,
+            model_tier: input.modelTier ?? existing.model_tier,
+            baseline_dirty_json: nextBaseline,
+          },
+        };
       }
       // Different session holds lease
       return { ok: false, error: "LEASE_CONFLICT" as const, existingLease: existing };
     }
 
     // Insert new lease
-    tx.run(
-      `INSERT INTO leases (task_urn, agent_runtime, session_id, model_tier, acquired_at, expires_at, renewed_at, released)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 0);`,
-      input.taskUrn,
-      input.agentRuntime,
-      input.sessionId,
-      input.modelTier ?? "flash",
-      nowIso,
-      expiresIso,
-      nowIso
-    );
+    const insSql =
+      "INSERT INTO leases (task_urn, agent_runtime, session_id, model_tier, " +
+      "acquired_at, expires_at, renewed_at, released, baseline_dirty_json) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?);";
+    tx.run(insSql, input.taskUrn, input.agentRuntime, input.sessionId, input.modelTier ?? "fast", nowIso, expiresIso, nowIso, baselineJson);
 
     return {
       ok: true,
@@ -118,19 +126,43 @@ export async function claimTaskLease(
         task_urn: input.taskUrn,
         agent_runtime: input.agentRuntime,
         session_id: input.sessionId,
-        model_tier: input.modelTier ?? "flash",
+        model_tier: input.modelTier ?? "fast",
         acquired_at: nowIso,
         expires_at: expiresIso,
         renewed_at: nowIso,
+        baseline_dirty_json: baselineJson,
       },
     };
   });
 
   if (result.ok && result.lease) {
-    await mirrorLeasesLocal(store, extractPlanIdFromUrn(input.taskUrn));
+    await mirrorLeasesLocal(store, extractPlanIdFromUrn(input.taskUrn), input.repoRoot);
   }
 
   return result;
+}
+
+export function getActiveLease(
+  store: BrainStorageDriver,
+  taskUrn: string,
+  sessionId?: string
+): LeaseRecord | undefined {
+  const nowIso = new Date().toISOString();
+  if (sessionId) {
+    return store.get(
+      `SELECT task_urn, agent_runtime, session_id, model_tier, acquired_at, expires_at, renewed_at, baseline_dirty_json
+       FROM leases WHERE task_urn = ? AND session_id = ? AND expires_at > ? AND released = 0 LIMIT 1;`,
+      taskUrn,
+      sessionId,
+      nowIso
+    ) as LeaseRecord | undefined;
+  }
+  return store.get(
+    `SELECT task_urn, agent_runtime, session_id, model_tier, acquired_at, expires_at, renewed_at, baseline_dirty_json
+     FROM leases WHERE task_urn = ? AND expires_at > ? AND released = 0 ORDER BY acquired_at DESC LIMIT 1;`,
+    taskUrn,
+    nowIso
+  ) as LeaseRecord | undefined;
 }
 
 /**
@@ -141,7 +173,8 @@ export async function renewTaskLease(
   taskUrn: string,
   sessionId: string,
   ttlSec = 900,
-  nowIso?: string
+  nowIso?: string,
+  repoRoot?: string
 ): Promise<LeaseRenewResult> {
   const now = nowIso ?? new Date().toISOString();
   const nowSec = Math.floor(new Date(now).getTime() / 1000);
@@ -150,7 +183,7 @@ export async function renewTaskLease(
 
   const result = store.transactionImmediate((tx) => {
     const existing = tx.get(
-      `SELECT task_urn, agent_runtime, session_id, model_tier, acquired_at, expires_at, renewed_at
+      `SELECT task_urn, agent_runtime, session_id, model_tier, acquired_at, expires_at, renewed_at, baseline_dirty_json
        FROM leases WHERE task_urn = ? AND session_id = ? AND expires_at > ? AND released = 0;`,
       taskUrn,
       sessionId,
@@ -176,7 +209,7 @@ export async function renewTaskLease(
   });
 
   if (result.ok && result.lease) {
-    await mirrorLeasesLocal(store, extractPlanIdFromUrn(taskUrn));
+    await mirrorLeasesLocal(store, extractPlanIdFromUrn(taskUrn), repoRoot);
   }
 
   return result;
@@ -188,7 +221,8 @@ export async function renewTaskLease(
 export async function releaseTaskLease(
   store: BrainStorageDriver,
   taskUrn: string,
-  sessionId: string
+  sessionId: string,
+  repoRoot?: string
 ): Promise<LeaseReleaseResult> {
   const result = store.transactionImmediate((tx) => {
     const existing = tx.get(
@@ -211,7 +245,7 @@ export async function releaseTaskLease(
   });
 
   if (result.ok) {
-    await mirrorLeasesLocal(store, extractPlanIdFromUrn(taskUrn));
+    await mirrorLeasesLocal(store, extractPlanIdFromUrn(taskUrn), repoRoot);
   }
 
   return result;
@@ -262,14 +296,19 @@ function extractPlanIdFromUrn(taskUrn: string): string {
 }
 
 /**
- * Mirror active leases to gitignored .leases.local.json for lightweight readers.
+ * Mirror active leases to gitignored .leases.local.json inside explicit repoRoot (never polluting tool cwd).
  */
-async function mirrorLeasesLocal(store: BrainStorageDriver, planId: string): Promise<void> {
+async function mirrorLeasesLocal(store: BrainStorageDriver, planId: string, repoRoot?: string): Promise<void> {
   try {
     if (!store.dbPath || store.dbPath === ":memory:") return;
     const brainDir = dirname(store.dbPath);
-    const planDir = dirname(brainDir);
-    if (basename(brainDir) !== ".brain" || basename(planDir) !== ".plan") return;
+    const storePlanDir = dirname(brainDir);
+    const rootPlanDir = repoRoot
+      ? join(repoRoot, ".plan")
+      : basename(brainDir) === ".brain" && basename(storePlanDir) === ".plan"
+        ? storePlanDir
+        : null;
+    if (!rootPlanDir) return;
 
     const nowIso = new Date().toISOString();
     const rows = store.all(
@@ -288,7 +327,7 @@ async function mirrorLeasesLocal(store: BrainStorageDriver, planId: string): Pro
       renewedAt: r.renewed_at,
     }));
 
-    const localPath = join(planDir, planId, ".leases.local.json");
+    const localPath = join(rootPlanDir, planId, ".leases.local.json");
     await mkdir(join(localPath, ".."), { recursive: true });
     await writeFile(localPath, JSON.stringify({ leases: leasesLocal, updatedAt: nowIso }, null, 2), "utf8");
   } catch {

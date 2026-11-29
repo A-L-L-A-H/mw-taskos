@@ -10,7 +10,17 @@ const tempDirs: string[] = [];
 afterEach(async () => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop();
-    if (dir) await rm(dir, { recursive: true, force: true });
+    if (dir) {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        try {
+          await rm(dir, { recursive: true, force: true });
+          break;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "EBUSY" || attempt === 4) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)));
+        }
+      }
+    }
   }
 });
 

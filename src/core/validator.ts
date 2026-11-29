@@ -1,7 +1,8 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve, sep as pathSep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
+import * as Ajv2020Namespace from "ajv/dist/2020.js";
+import * as formatsModule from "ajv-formats";
 import type {
   LoadedPlanBundle,
   PlanManifest,
@@ -23,9 +24,29 @@ import { validateProofEnvelope, checkProofExists } from "./proof-validation.js";
 import { validateEvidenceReferences } from "./evidence-reference-validation.js";
 import { validateSpecParity } from "./spec-parity-validation.js";
 import { loadInvariantRules, validateInvariants } from "./invariant-validation.js";
+import { EMBEDDED_SCHEMAS } from "./embedded-schemas.js";
+
+function unwrapCallable<T>(mod: unknown, namedKey?: string): T {
+  let current: unknown = mod;
+  for (let depth = 0; depth < 3; depth++) {
+    if (typeof current === "function") return current as T;
+    if (!current || typeof current !== "object") break;
+    const record = current as Record<string, unknown>;
+    if (namedKey && typeof record[namedKey] === "function") {
+      return record[namedKey] as T;
+    }
+    if ("default" in record && record.default !== undefined) {
+      current = record.default;
+      continue;
+    }
+    break;
+  }
+  return current as T;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const Ajv2020Module: any = createRequire(import.meta.url)("ajv/dist/2020.js");
-import * as formatsModule from "ajv-formats";
+const Ajv2020Module = unwrapCallable<new (opts?: Record<string, unknown>) => any>(Ajv2020Namespace, "Ajv2020");
+const addFormatsFn = unwrapCallable<(ajv: unknown, opts: { mode: string }) => void>(formatsModule);
 
 type Ajv2020 = InstanceType<typeof Ajv2020Module>;
 
@@ -48,14 +69,20 @@ export let documentValidator: ReturnType<Ajv2020["compile"]> | null = null;
 export function getAjv(): Ajv2020 {
   if (ajvCache) return ajvCache;
   const ajv = new Ajv2020Module({ strict: true, allErrors: true });
-  formatsModule.default.default(ajv, { mode: "full" });
+  addFormatsFn(ajv, { mode: "full" });
   ajvCache = ajv;
   return ajv;
 }
 
 async function loadSchema<T>(name: string): Promise<T> {
-  const content = await readFile(join(__dirname, "..", "..", "schemas", `${name}.schema.json`), "utf8");
-  return JSON.parse(content);
+  try {
+    const content = await readFile(join(__dirname, "..", "..", "schemas", `${name}.schema.json`), "utf8");
+    return JSON.parse(content) as T;
+  } catch {
+    const embedded = EMBEDDED_SCHEMAS[name];
+    if (embedded) return embedded as unknown as T;
+    throw new Error(`Schema not found on disk or in embedded fallback: ${name}`);
+  }
 }
 
 let validatorsInitialized = false;

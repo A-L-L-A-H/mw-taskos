@@ -1,0 +1,71 @@
+.obs-governance {
+  min-width: 0;
+}
+
+.obs-governance-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+
+.obs-governance-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.obs-gate-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.obs-gate-facts {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.obs-gate-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0.75rem;
+}
+
+.obs-gate-lists section {
+  min-width: 0;
+  padding: 0.55rem;
+  border: 1px solid var(--mw-ui-border, #d1d5db);
+}
+
+.obs-gate-lists h4 {
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.obs-gate-lists ul,
+.obs-gate-lists ol {
+  margin: 0;
+  padding-left: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.obs-gate-lists li + li {
+  margin-top: 0.3rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obs-governance *,
+  .obs-governance *::before,
+  .obs-governance *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

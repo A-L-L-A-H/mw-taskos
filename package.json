@@ -1,9 +1,34 @@
 {
   "name": "@moonwitness/plan-taskos",
   "version": "1.0.0-rc.1",
+  "description": "Standalone Cognitive WorkGraph OS CLI, stdio MCP server, SQLite Brain, DAG-Merkle proof runner, and Realtime Observatory UI.",
+  "license": "ISC",
+  "sideEffects": false,
+  "keywords": [
+    "plan-taskos",
+    "workgraph",
+    "ai-agents",
+    "mcp",
+    "dag",
+    "merkle",
+    "sqlite",
+    "observatory"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/A-L-L-A-H/mw-taskos.git"
+  },
+  "homepage": "https://github.com/A-L-L-A-H/mw-taskos#readme",
+  "bugs": {
+    "url": "https://github.com/A-L-L-A-H/mw-taskos/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "packageManager": "bun@1.4.5",
   "type": "module",
   "engines": {
-    "node": "24.x"
+    "node": ">=24.0.0 <27.0.0"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -13,7 +38,9 @@
   "files": [
     "dist",
     "schemas",
-    "skill"
+    "skill",
+    "README.md",
+    "LICENSE"
   ],
   "exports": {
     ".": "./dist/index.js",
@@ -21,11 +48,14 @@
     "./schemas/*": "./schemas/*"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "ui:build": "bun run --cwd ui build && node scripts/sync-ui.mjs",
+    "build": "node scripts/sync-schemas.mjs && node scripts/sync-ui.mjs && tsc -p tsconfig.json",
+    "build:bin": "node scripts/sync-schemas.mjs && node scripts/sync-ui.mjs && bun build --compile --minify src/cli.ts --outfile .bin/plan-taskos.exe",
     "typecheck": "tsc --noEmit -p tsconfig.check.json",
     "lint": "tsc --noEmit -p tsconfig.check.json",
     "format:check": "node scripts/build-guard.mjs",
     "test": "tsc --noEmit -p tsconfig.check.json && vitest run --config test/vitest.config.ts",
+    "prepublishOnly": "bun run ui:build && bun run build && bun run test",
     "plan-taskos": "node scripts/build-guard.mjs && node dist/cli.js"
   },
   "dependencies": {

@@ -92,7 +92,15 @@ describe("brain storage adapter abstraction (SQLite / Memory / D1 / Turso)", () 
     }
     while (tempDirs.length > 0) {
       const dir = tempDirs.pop()!;
-      await rm(dir, { recursive: true, force: true });
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        try {
+          await rm(dir, { recursive: true, force: true });
+          break;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "EBUSY" || attempt === 4) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)));
+        }
+      }
     }
   });
 

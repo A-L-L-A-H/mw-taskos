@@ -1,33 +1,32 @@
-# Wave 0 Spec: My Plan
+# Wave <W> Spec: <Wave Title>
 
-Spec sections are keyed 1:1 by task code (`## Txx`). Each section carries the exact detail that does not belong in the strict wave JSON: evidence IDs, code to write, DO NOT rules, binary acceptance criteria, and a runnable verify command.
+Spec sections are keyed 1:1 by task `code` (`## <CODE>`). Keep JSON waves compact while recording full engineering contracts, edge cases, invariants, and verification commands here.
 
-## T01
+## T01 - <Concise Imperative Task Title>
 
-- Owner file(s): `src/example.ts`
-- Depends on: none
-- Evidence: `EV-001` from `.plan/my-plan/evidence/evidence-ledger.json`
-- Mainstream pattern avoided: a broad utility function that mixes validation and side effects.
-- Deliberate departure: one pure function with one return path, verified by a direct unit test.
-- Exact spec:
+- **Capability Tier:** `fast` | **Risk:** `R1`
+- **Owner Files:** `src/parser.ts`, `tests/parser.test.ts`
+- **Owner Globs:** _(none)_
+- **Depends On:** _(none)_
+- **Evidence:** `EV-001`
 
-  ```ts
-  export function example(): string {
-    return "replace me";
-  }
-  ```
+### Public Contract & Changes Required
+Describe exact function signatures, JSON shapes, database migrations, or CLI flags added/modified.
 
-- DO NOT:
-  - Touch files outside `owner_files`.
-  - Add a dependency to make a trivial task pass.
-  - Use a vague adjective as an acceptance criterion.
+### Edge Cases & Error Handling
+- Empty / malformed inputs must fail closed with explicit error codes (`INVALID_*`).
+- Concurrent multi-agent updates must use atomic transactions or locks.
 
-- Acceptance criteria:
-  - `example()` returns the exact string `replace me`.
-  - `bun --filter @moonwitness/plan-taskos typecheck` exits 0.
+### Invariants & DO NOT
+- `INV-01`: Parser never throws unhandled exceptions or mutates files outside `owner_files`.
+- DO NOT edit unrelated modules, bypass typecheck/lint gates, or introduce runtime mocks in production paths.
 
-- Verify:
+### Binary Acceptance Criteria
+- [ ] `parser.ts` rejects empty strings with `INVALID_INPUT` without crashing.
+- [ ] `bun test tests/parser.test.ts` exits `0`.
 
-  ```bash
-  bun --filter @moonwitness/plan-taskos typecheck
-  ```
+### Verify & Commit
+```bash
+bun test tests/parser.test.ts
+```
+`chore(t01): Implement deterministic parser and unit test coverage`

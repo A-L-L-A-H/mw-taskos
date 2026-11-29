@@ -12,7 +12,23 @@ export type WorkStatus =
 
 export type DeliveryStage = "local" | "verified_dev" | "in_main" | "released" | "na";
 
-export type ModelTier = "fast" | "standard" | "deep" | "human" | "flash" | "neon" | "argon";
+export type CanonicalModelTier = "fast" | "standard" | "deep" | "human";
+
+export type ModelTier = CanonicalModelTier | "flash" | "neon" | "argon";
+
+const LEGACY_TO_CANONICAL_TIER: Readonly<Record<ModelTier, CanonicalModelTier>> = {
+  fast: "fast",
+  standard: "standard",
+  deep: "deep",
+  human: "human",
+  flash: "fast",
+  neon: "standard",
+  argon: "deep",
+};
+
+export function normalizeModelTier(tier: ModelTier): CanonicalModelTier {
+  return LEGACY_TO_CANONICAL_TIER[tier];
+}
 
 export type RiskTier = "R0" | "R1" | "R2" | "R3" | "R4";
 
