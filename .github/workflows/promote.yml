@@ -226,7 +226,7 @@ jobs:
             echo "dev fast-forwarded to main $EXPECTED_MAIN_SHA."
           else
             git checkout -B dev origin/dev
-            git merge --no-edit -m "chore(sync): merge main into dev" "$EXPECTED_MAIN_SHA"
+            git merge --no-edit -X ours -m "chore(sync): merge main into dev" "$EXPECTED_MAIN_SHA"
             git push origin dev:refs/heads/dev
             echo "dev merged main $EXPECTED_MAIN_SHA."
           fi
