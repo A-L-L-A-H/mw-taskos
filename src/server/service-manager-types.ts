@@ -3,7 +3,7 @@
  */
 
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 export const WINDOWS_TASK_NAME = "MoonWitness-PlanTaskOS-Observatory";
 export const WINDOWS_RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -49,7 +49,6 @@ export function defaultTaskosHomeDir(): string {
 }
 
 export function isCompiledBinaryImpl(execPath = process.execPath): boolean {
-  const { basename } = require("node:path");
   const base = basename(execPath).toLowerCase();
   return base !== "node" && base !== "node.exe" && base !== "bun" && base !== "bun.exe";
 }
