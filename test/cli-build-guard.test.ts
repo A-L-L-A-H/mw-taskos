@@ -54,7 +54,7 @@ describe("plan-taskos root CLI build guard", () => {
       const planTaskosScript = rootManifest.scripts["plan-taskos"];
       if (!planTaskosScript) throw new Error("root plan-taskos script missing");
 
-      const buildGuardSource = join(repoRoot, "scripts", "build-guard.mjs");
+      const buildGuardSource = join(repoRoot, "scripts", "build", "build-guard.mjs");
       if (!existsSync(buildGuardSource)) {
         throw new Error("scripts/build-guard.mjs missing");
       }
@@ -81,10 +81,10 @@ describe("plan-taskos root CLI build guard", () => {
         '{"extends":"./tsconfig.json","compilerOptions":{"noEmit":true},"include":["src/**/*.ts"]}'
       );
       symlinkSync(join(repoRoot, "node_modules"), fixtureNodeModules, "junction");
-      mkdirSync(scriptsRoot, { recursive: true });
+      mkdirSync(join(scriptsRoot, "build"), { recursive: true });
       mkdirSync(sourceRoot, { recursive: true });
       writeFileSync(
-        join(scriptsRoot, "build-guard.mjs"),
+        join(scriptsRoot, "build", "build-guard.mjs"),
         readFileSync(buildGuardSource)
       );
       writeFileSync(

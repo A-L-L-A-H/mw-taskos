@@ -48,15 +48,15 @@
     "./schemas/*": "./schemas/*"
   },
   "scripts": {
-    "ui:build": "bun run --cwd ui build && node scripts/sync-ui.mjs",
-    "build": "node scripts/sync-schemas.mjs && node scripts/sync-ui.mjs && tsc -p tsconfig.json",
-    "build:bin": "node scripts/sync-schemas.mjs && node scripts/sync-ui.mjs && bun build --compile --minify src/cli.ts --outfile .bin/plan-taskos.exe",
+    "ui:build": "bun run --cwd ui build && node scripts/build/sync-ui.mjs",
+    "build": "node scripts/build/sync-schemas.mjs && node scripts/build/sync-ui.mjs && tsc -p tsconfig.json",
+    "build:bin": "node scripts/build/sync-schemas.mjs && node scripts/build/sync-ui.mjs && bun build --compile --minify src/cli.ts --outfile .bin/plan-taskos.exe",
     "typecheck": "tsc --noEmit -p tsconfig.check.json",
     "lint": "tsc --noEmit -p tsconfig.check.json",
-    "format:check": "node scripts/build-guard.mjs",
+    "format:check": "node scripts/build/build-guard.mjs",
     "test": "tsc --noEmit -p tsconfig.check.json && vitest run --config test/vitest.config.ts",
     "prepublishOnly": "bun run ui:build && bun run build && bun run test",
-    "plan-taskos": "node scripts/build-guard.mjs && node dist/cli.js"
+    "plan-taskos": "node scripts/build/build-guard.mjs && node dist/cli.js"
   },
   "dependencies": {
     "ajv": "^8.20.0",
