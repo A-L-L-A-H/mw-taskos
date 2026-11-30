@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const root = join(import.meta.dirname, "..");
-const source = readFileSync(join(root, "ui/src/components/LiveTicker.tsx"), "utf8");
+const source = readFileSync(join(root, "ui/src/components/views/LiveTicker.tsx"), "utf8");
 const styles = readFileSync(join(root, "ui/src/styles/live-ticker.css"), "utf8");
 
 describe("LiveTicker", () => {

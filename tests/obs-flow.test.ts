@@ -52,7 +52,7 @@ describe("FlowBoard lanes", () => {
   });
 
   it("marks cards with lane, changed, and blocked attributes", () => {
-    const source = readFileSync(join(root, "ui/src/components/FlowBoard.tsx"), "utf8");
+    const source = readFileSync(join(root, "ui/src/components/views/FlowBoard.tsx"), "utf8");
     expect(source).toContain("data-lane={lane.id}");
     expect(source).toContain('data-changed={changedTaskCodes?.has(task.code) ? "true" : "false"}');
     expect(source).toContain('data-blocked={blocked ? "true" : "false"}');
