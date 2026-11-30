@@ -39,13 +39,21 @@ export async function openBrainStore(options: OpenBrainStoreOptions = {}): Promi
     return new InMemoryBrainStore();
   }
 
+  if (mode === "d1" || mode === "turso") {
+    throw new Error(`openBrainStore(mode: '${mode}') is not synchronous; use openAsyncBrainStore instead`);
+  }
+
   const store = new NodeSqliteBrainStore(dbPath);
   await store.ensureDb();
   return store;
 }
 
 export async function openAsyncBrainStore(options: OpenAsyncBrainStoreOptions = {}): Promise<AsyncBrainStorageDriver> {
-  const mode = options.mode ?? "d1";
+  const mode = resolveAsyncMode(options);
+
+  if (mode === "memory" || mode === "sqlite") {
+    return toAsyncBrainStore(await openBrainStore({ dbPath: options.dbPath, mode }));
+  }
 
   if (mode === "d1") {
     if (!options.d1Binding) {
@@ -122,3 +130,17 @@ export type {
   TransactionHandle,
   BrainMode,
 } from "./storage-types.js";
+/** Infer the async backend when the caller does not pass an explicit mode. */
+function resolveAsyncMode(options: OpenAsyncBrainStoreOptions): BrainMode {
+  if (options.mode) return options.mode;
+  if (options.d1Binding) return "d1";
+  if (
+    options.tursoClient ||
+    options.url ||
+    (options.dbPath && /^(?:libsql|https?):\/\//i.test(options.dbPath))
+  ) {
+    return "turso";
+  }
+  if (options.dbPath === ":memory:") return "memory";
+  return "sqlite";
+}

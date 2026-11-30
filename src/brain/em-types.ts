@@ -2,6 +2,8 @@
  * Episodic Memory — shared types, constants, and row coercion helpers.
  */
 
+import { join } from "node:path";
+import { sha256Hex } from "../core/redaction.js";
 import type { BrainStorageDriver } from "./storage.js";
 
 export const PROTECTED_GATES = [
@@ -143,13 +145,10 @@ export function parseOwnerFiles(raw: string | undefined | null): string[] {
 }
 
 export function episodeKey(urnOrPath: string): string {
-  // Imported from redaction module to avoid circular deps
-  const { sha256Hex } = require("../core/redaction.js");
   return `urn:mw:episode:${sha256Hex(urnOrPath)}`;
 }
 
 export function episodeFilePath(repoRoot: string): string {
-  const { join } = require("node:path");
   return join(repoRoot, ".plan", "memory", "episodes.jsonl");
 }
 
