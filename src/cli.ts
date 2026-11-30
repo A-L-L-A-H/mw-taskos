@@ -91,8 +91,8 @@ import {
   cmdReconcile,
   cmdIntake,
   cmdExportSwarm,
-  cmdDoctor,
 } from "./cli-commands-serve.js";
+import { cmdDoctor } from "./cli-commands-doctor.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -185,6 +185,75 @@ async function findTask(repoRoot: string, planId: string | undefined, taskId: st
 // Entry
 // ---------------------------------------------------------------------------
 
+type CommandCtx = {
+  repoRoot: string;
+  explicitRepo: string | undefined;
+  args: ParsedArgs;
+  json: boolean;
+};
+
+async function withStore(
+  repoRoot: string,
+  fn: (store: Awaited<ReturnType<typeof openStoreFor>>) => Promise<void>
+): Promise<void> {
+  const store = await openStoreFor(repoRoot);
+  try {
+    await fn(store);
+  } finally {
+    store.close();
+  }
+}
+
+const COMMANDS: Record<string, (ctx: CommandCtx) => Promise<void>> = {
+  init: ({ repoRoot, args, json }) => cmdInit(repoRoot, args, json),
+  status: ({ repoRoot, args, json }) =>
+    withStore(repoRoot, (s) =>
+      cmdStatus(repoRoot, args.positional[0] ?? (args.flags.plan as string | undefined), s, json)
+    ),
+  wave: async ({ repoRoot, args, json }) => {
+    if (args.positional[0] === "add") {
+      return cmdWaveAdd(repoRoot, { positional: args.positional.slice(1), flags: args.flags }, json);
+    }
+    fail(`unknown wave subcommand: ${args.positional[0] ?? "(none)"}`);
+  },
+  task: async ({ repoRoot, args, json }) => {
+    if (args.positional[0] === "add") {
+      return cmdTaskAdd(repoRoot, { positional: args.positional.slice(1), flags: args.flags }, json);
+    }
+    fail(`unknown task subcommand: ${args.positional[0] ?? "(none)"}`);
+  },
+  "compile-spec": ({ repoRoot, args, json }) => cmdCompileSpec(repoRoot, args, json),
+  lint: ({ repoRoot, args, json }) => cmdLint(repoRoot, args, json),
+  reindex: ({ repoRoot, json }) => cmdReindex(repoRoot, json),
+  dag: ({ repoRoot, args, json }) => cmdDag(repoRoot, args, json),
+  next: ({ repoRoot, args, json }) => cmdNext(repoRoot, args, json),
+  recall: ({ repoRoot, args, json }) => cmdRecall(repoRoot, args, json),
+  impact: ({ repoRoot, args, json }) => cmdImpact(repoRoot, args, json),
+  claim: ({ repoRoot, args, json }) => cmdClaim(repoRoot, args, json),
+  verify: ({ repoRoot, args, json }) => cmdVerify(repoRoot, args, json),
+  complete: ({ repoRoot, args, json }) => cmdComplete(repoRoot, args, json),
+  fail: ({ repoRoot, args, json }) => cmdFail(repoRoot, args, json),
+  block: ({ repoRoot, args, json }) => cmdBlock(repoRoot, args, json),
+  sleep: ({ repoRoot, json }) => cmdSleep(repoRoot, json),
+  sync: ({ repoRoot, args, json }) => cmdSync(repoRoot, args, json),
+  reconcile: ({ repoRoot, args, json }) => cmdReconcile(repoRoot, args, json),
+  intake: ({ repoRoot, args, json }) => cmdIntake(repoRoot, args, json),
+  "export-swarm": ({ repoRoot, args, json }) => cmdExportSwarm(repoRoot, args, json),
+  swarm: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdSwarm(repoRoot, args, s, json)),
+  heartbeat: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdHeartbeat(repoRoot, args, s, json)),
+  lease: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdLease(repoRoot, args, s, json)),
+  watch: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdWatch(repoRoot, args, s, json)),
+  "verify-workspace": ({ repoRoot, args, json }) => cmdVerifyWorkspace(repoRoot, args, json),
+  serve: ({ explicitRepo, args, json }) => cmdServe(explicitRepo, args, json),
+  setup: ({ explicitRepo, args, json }) => cmdSetup(explicitRepo, args, __filename, json),
+  service: ({ explicitRepo, args, json }) => cmdService(explicitRepo, args, __filename, json),
+  registry: ({ args, json }) => cmdRegistry(args, json),
+  ask: ({ explicitRepo, repoRoot, args, json }) =>
+    cmdAsk(explicitRepo ? repoRoot : pickDefaultWorkspace(loadOrScanRegistry()), args, json),
+  doctor: ({ repoRoot, json }) => cmdDoctor(repoRoot, json),
+  mcp: ({ repoRoot, args }) => cmdMcp(repoRoot, args),
+};
+
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   if (argv.length === 0 || argv[0] === "--help" || argv[0] === "-h") {
@@ -201,112 +270,9 @@ async function main(): Promise<void> {
   const repoRoot = resolve(explicitRepo ?? process.cwd());
   const json = args.flags.json === true;
 
-  switch (args.command) {
-    case "init":
-      return cmdInit(repoRoot, args, json);
-    case "status": {
-      const store = await openStoreFor(repoRoot);
-      try {
-        return await cmdStatus(repoRoot, args.positional[0] ?? (args.flags.plan as string | undefined), store, json);
-      } finally {
-        store.close();
-      }
-    }
-    case "wave":
-      if (args.positional[0] === "add") {
-        return cmdWaveAdd(repoRoot, { positional: args.positional.slice(1), flags: args.flags }, json);
-      }
-      fail(`unknown wave subcommand: ${args.positional[0] ?? "(none)"}`);
-    case "task":
-      if (args.positional[0] === "add") {
-        return cmdTaskAdd(repoRoot, { positional: args.positional.slice(1), flags: args.flags }, json);
-      }
-      fail(`unknown task subcommand: ${args.positional[0] ?? "(none)"}`);
-    case "compile-spec":
-      return cmdCompileSpec(repoRoot, args, json);
-    case "lint":
-      return cmdLint(repoRoot, args, json);
-    case "reindex":
-      return cmdReindex(repoRoot, json);
-    case "dag":
-      return cmdDag(repoRoot, args, json);
-    case "next":
-      return cmdNext(repoRoot, args, json);
-    case "recall":
-      return cmdRecall(repoRoot, args, json);
-    case "impact":
-      return cmdImpact(repoRoot, args, json);
-    case "claim":
-      return cmdClaim(repoRoot, args, json);
-    case "verify":
-      return cmdVerify(repoRoot, args, json);
-    case "complete":
-      return cmdComplete(repoRoot, args, json);
-    case "fail":
-      return cmdFail(repoRoot, args, json);
-    case "block":
-      return cmdBlock(repoRoot, args, json);
-    case "sleep":
-      return cmdSleep(repoRoot, json);
-    case "sync":
-      return cmdSync(repoRoot, args, json);
-    case "reconcile":
-      return cmdReconcile(repoRoot, args, json);
-    case "intake":
-      return cmdIntake(repoRoot, args, json);
-    case "export-swarm":
-      return cmdExportSwarm(repoRoot, args, json);
-    case "swarm": {
-      const store = await openStoreFor(repoRoot);
-      try {
-        return await cmdSwarm(repoRoot, args, store, json);
-      } finally {
-        store.close();
-      }
-    }
-    case "heartbeat": {
-      const store = await openStoreFor(repoRoot);
-      try {
-        return await cmdHeartbeat(repoRoot, args, store, json);
-      } finally {
-        store.close();
-      }
-    }
-    case "lease": {
-      const store = await openStoreFor(repoRoot);
-      try {
-        return await cmdLease(repoRoot, args, store, json);
-      } finally {
-        store.close();
-      }
-    }
-    case "watch": {
-      const store = await openStoreFor(repoRoot);
-      try {
-        return await cmdWatch(repoRoot, args, store, json);
-      } finally {
-        store.close();
-      }
-    }
-    case "verify-workspace":
-      return cmdVerifyWorkspace(repoRoot, args, json);
-    case "serve":
-      return cmdServe(explicitRepo, args, json);
-    case "setup":
-      return cmdSetup(explicitRepo, args, __filename, json);
-    case "service":
-      return cmdService(explicitRepo, args, __filename, json);
-    case "registry":
-      return cmdRegistry(args, json);
-    case "ask":
-      return cmdAsk(explicitRepo ? repoRoot : pickDefaultWorkspace(loadOrScanRegistry()), args, json);
-    case "doctor":
-      return cmdDoctor(repoRoot, json);
-    case "mcp":
-      return cmdMcp(repoRoot, args);
-    default:
-      fail(`unknown command: ${args.command} (run with --help)`);
-  }
+  const handler = COMMANDS[args.command];
+  if (!handler) fail(`unknown command: ${args.command} (run with --help)`);
+  await handler({ repoRoot, explicitRepo, args, json });
 }
 
 main().catch((e: Error) => {
