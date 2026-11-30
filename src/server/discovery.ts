@@ -210,8 +210,16 @@ async function probeSingleService(spec: { id: string; name: string; port: number
   }
 }
 
+const PROBE_CACHE_TTL_MS = 5000;
+let cachedProbes: { expiresAt: number; data: DiscoveredService[] } | null = null;
+
 export async function probeLocalServices(): Promise<DiscoveredService[]> {
-  return Promise.all(LOOPBACK_SERVICES.map((svc) => probeSingleService(svc)));
+  if (cachedProbes && Date.now() < cachedProbes.expiresAt) {
+    return cachedProbes.data;
+  }
+  const data = await Promise.all(LOOPBACK_SERVICES.map((svc) => probeSingleService(svc)));
+  cachedProbes = { expiresAt: Date.now() + PROBE_CACHE_TTL_MS, data };
+  return data;
 }
 
 async function readSingleRepoState(name: string, repoDir: string): Promise<WorkspaceRepoState> {

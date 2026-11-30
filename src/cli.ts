@@ -37,6 +37,7 @@ import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 
 import { discoverPlans, loadPlanBundle } from "./core/loader.js";
+import { sha256Hex } from "./core/redaction.js";
 import { validatePlanBundle } from "./core/validator.js";
 import { proveDisjointOwnership } from "./core/disjoint-prover.js";
 import { buildWorkGraphDag, selectDisjointFrontier } from "./core/dag.js";
@@ -88,7 +89,8 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
     if (arg.startsWith("--")) {
       const key = arg.slice(2);
       const next = argv[i + 1];
-      if (key === "claim" && argv[i + 2] && !argv[i + 2]!.startsWith("--")) {
+      // `--claim` is a boolean switch (e.g. `next --claim <plan-id>`), never a value flag
+      if (key === "claim") {
         flags[key] = true;
       } else if (next !== undefined && !next.startsWith("--")) {
         flags[key] = next;
@@ -417,6 +419,7 @@ async function cmdFail(repoRoot: string, args: ParsedArgs, json: boolean): Promi
       verifyResults: [],
       scopeCheck: { ok: false, ownedChanged: [], outOfScopeFiles: [] },
       attemptNumber: task.lifecycle.attempts + 1,
+      reason,
     });
     out({ ok: true, task_id: task.code, reason }, json);
   } finally {
@@ -452,12 +455,56 @@ async function cmdSleep(repoRoot: string, json: boolean): Promise<void> {
 }
 
 async function cmdSync(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
-  const target = (args.flags.target as string | undefined) ?? "md";
-  const check = args.flags.check === true || args.flags.apply !== true && target !== undefined;
+  const target = ((args.flags.target as string | undefined) ?? "md").trim();
+  const check = args.flags.check === true;
   const bundle = await firstBundle(repoRoot, args.flags.plan as string | undefined);
-  const { planMarkdownAdapter } = await import("./adapters/plan-md.adapter.js");
-  const diff = await planMarkdownAdapter.planSync(bundle, { planRoot: repoRoot, checkOnly: target === "md" ? check : false });
-  out({ target, check, diff }, json);
+
+  if (target === "md") {
+    const { planMarkdownAdapter } = await import("./adapters/plan-md.adapter.js");
+    const diff = await planMarkdownAdapter.planSync(bundle, { planRoot: repoRoot, checkOnly: check });
+    out({ target, check, diff }, json);
+    return;
+  }
+
+  if (target === "taskos") {
+    const { projectBundleToTaskosV2 } = await import("./adapters/taskos-v2.adapter.js");
+    const projection = projectBundleToTaskosV2(bundle);
+    const hash = sha256Hex(JSON.stringify(projection));
+    out({ target, check, diff: { added: [], changed: [], removed: [], content_hash: hash } }, json);
+    return;
+  }
+
+  if (target === "docs") {
+    const { analyzeDocsImpact } = await import("./adapters/docs.adapter.js");
+    const report = analyzeDocsImpact(bundle.waves.flatMap((w) => w.tasks));
+    const hash = sha256Hex(JSON.stringify(report));
+    out({ target, check, diff: { added: [], changed: [], removed: [], content_hash: hash } }, json);
+    return;
+  }
+
+  if (target === "github") {
+    const { planGitHubOperations } = await import("./adapters/github.adapter.js");
+    const ops = planGitHubOperations({
+      bundle,
+      context: {
+        repoId: `${bundle.manifest.repo.org}/${bundle.manifest.repo.name}`,
+        foldMode: (bundle.manifest.projections.github_fold_mode as "plan" | "wave") ?? "wave",
+      },
+    });
+    const hash = sha256Hex(JSON.stringify(ops));
+    out({ target, check, diff: { added: [], changed: [], removed: [], content_hash: hash } }, json);
+    return;
+  }
+
+  if (target === "orm") {
+    const { buildPlanSyncPayload } = await import("./adapters/orm-http.adapter.js");
+    const payload = buildPlanSyncPayload(bundle);
+    const hash = sha256Hex(JSON.stringify(payload));
+    out({ target, check, diff: { added: [], changed: [], removed: [], content_hash: hash } }, json);
+    return;
+  }
+
+  fail(`unknown sync target: ${target} (expected md|taskos|docs|github|orm)`);
 }
 
 async function cmdReconcile(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
@@ -559,8 +606,13 @@ async function probeHealthUrl(url: string): Promise<boolean> {
 }
 
 function openBrowserIfRequested(url: string, shouldOpen: boolean): void {
-  if (shouldOpen && process.platform === "win32") {
+  if (!shouldOpen) return;
+  if (process.platform === "win32") {
     spawnSync("cmd.exe", ["/c", "start", "", url], { stdio: "ignore", windowsHide: true });
+  } else if (process.platform === "darwin") {
+    spawnSync("open", [url], { stdio: "ignore" });
+  } else {
+    spawnSync("xdg-open", [url], { stdio: "ignore" });
   }
 }
 
@@ -569,9 +621,16 @@ async function cmdServe(explicitRepo: string | undefined, args: ParsedArgs, json
   const host = (args.flags.host as string | undefined) ?? "127.0.0.1";
   const url = `http://${host}:${port}`;
 
+  const ifNotRunning = args.flags["if-not-running"] === true;
+
   if (await probeHealthUrl(url)) {
     openBrowserIfRequested(url, args.flags.open === true);
     out(json ? { ok: true, alreadyRunning: true, url } : `plan-taskos observatory already running on ${url}`, json);
+    return;
+  }
+  if (ifNotRunning && args.flags.daemon !== true) {
+    // Nothing running and we were only asked to ensure it is: exit cleanly.
+    out(json ? { ok: true, alreadyRunning: false, url } : `plan-taskos observatory not running on ${url} (--if-not-running; nothing to do)`, json);
     return;
   }
 

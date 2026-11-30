@@ -10,6 +10,7 @@ import { dirname, extname, join, resolve } from "node:path";
 import { openBrainStore, type BrainStorageDriver } from "../brain/storage.js";
 import { initializeBrainSchema } from "../brain/schema.js";
 import { reindexBrainFromRepo } from "../brain/reindex.js";
+import { loadPlanBundle } from "../core/loader.js";
 import { recordAgentHeartbeat } from "../cli-ops.js";
 import { reapExpiredLeases } from "../runner/lease-manager.js";
 import { collectObservatorySnapshot } from "./discovery.js";
@@ -234,9 +235,17 @@ async function handleRequest(
         "/api/graph",
         "/api/impact",
         "/api/memory/pitfalls",
+        "/api/swarm/*",
+        "/api/registry/scan",
+        "/api/registry/select",
+        "/api/plans/:id/reindex",
       ],
       capabilities: [
         "workgraph-dag",
+        "universal-swarm",
+        "workspace-registry-scan",
+        "workspace-registry-select",
+        "plan-reindex",
         "auto-discovery-radar",
         "sse-stream",
         "agent-heartbeat",
@@ -309,6 +318,19 @@ async function handleRequest(
     if (!nextPath || !existsSync(nextPath)) {
       sendJson(res, 400, { ok: false, error: "WORKSPACE_NOT_FOUND" });
       return;
+    }
+    const known = state.registry.entries.some((e) => resolve(e.path) === nextPath);
+    if (!known) {
+      // The registry may have been scanned from a narrower root; rescan the parent so a
+      // sibling workspace can still be selected, then register it.
+      const rescanned = scanOsWorkspaces({ roots: [dirname(nextPath)], maxDepth: 1 });
+      const found = rescanned.entries.find((e) => resolve(e.path) === nextPath);
+      if (!found) {
+        sendJson(res, 400, { ok: false, error: "WORKSPACE_NOT_REGISTERED" });
+        return;
+      }
+      state.registry = { ...state.registry, entries: [...state.registry.entries, found] };
+      saveRegistry(state.registry, registryPath);
     }
     const nextDbPath = join(nextPath, ".plan", ".brain", "taskos.sqlite");
     const nextStore = await openBrainStore({ dbPath: nextDbPath });
@@ -444,9 +466,19 @@ async function handleRequest(
   }
 
   if (method === "POST" && path.startsWith("/api/plans/") && path.endsWith("/reindex")) {
-    const result = await reindexBrainFromRepo(state.store, state.repoRoot);
+    const planId = path.slice("/api/plans/".length, -"/reindex".length);
+    if (!planId) {
+      sendJson(res, 400, { ok: false, error: "PLAN_ID_REQUIRED" });
+      return;
+    }
+    const bundle = await loadPlanBundle(state.repoRoot, planId);
+    if (!bundle) {
+      sendJson(res, 404, { ok: false, error: `plan not found: ${planId}` });
+      return;
+    }
+    const result = await reindexBrainFromRepo(state.store, state.repoRoot, { planId });
     await broadcast();
-    sendJson(res, 200, { ok: true, result });
+    sendJson(res, 200, { ok: true, planId, result });
     return;
   }
 

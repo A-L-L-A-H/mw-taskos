@@ -13,6 +13,7 @@ import { recordEpisode } from "../brain/episodic-memory.js";
 import type { GitRunner, CommandRunner } from "./scope-gate.js";
 import { inspectChangedFiles, checkOwnerFileScope, executeVerifyCommands, captureBaselineDirtyFiles } from "./scope-gate.js";
 import { claimTaskLease, releaseTaskLease } from "./lease-manager.js";
+import { buildWorkUrn } from "../core/urn.js";
 import { join } from "node:path";
 import { writeFile, mkdir, readdir, readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
@@ -47,6 +48,7 @@ export interface FailureInfo {
   readonly verifyResults: Awaited<ReturnType<typeof executeVerifyCommands>>;
   readonly scopeCheck: ReturnType<typeof checkOwnerFileScope>;
   readonly attemptNumber: number;
+  readonly reason?: string;
 }
 
 /**
@@ -126,6 +128,7 @@ export async function completeMicroTask(
       cmd: c.cmd,
       timeoutSec: 120,
       expectedExitCode: c.expected_exit_code ?? 0,
+      ...(c.expected_output !== undefined ? { expectedOutput: c.expected_output } : {}),
     }));
 
     const verifyResults = await executeVerifyCommands(verifyCommands, { cwd: repoRoot, runner: options.commandRunner });
@@ -148,7 +151,7 @@ export async function completeMicroTask(
 
     // 7. Check if any verify command failed
     // Use the actual expectedExitCode from verifyResults
-    const verifyFailed = verifyResults.some((r) => r.exitCode !== r.expectedExitCode);
+    const verifyFailed = verifyResults.some((r) => r.exitCode !== r.expectedExitCode || !r.outputMatched);
     const hasScopeViolation = !scopeCheck.ok;
 
     if (verifyFailed || hasScopeViolation) {
@@ -357,6 +360,31 @@ function resolveBaselineFiles(
 }
 
 /**
+ * Canonical `urn:mw:work:<org>/<repo>:<planId>:<waveId>/<taskId>` built via
+ * buildWorkUrn. Falls back to the legacy raw `urn:mw:work:<planId>:<taskId>`
+ * when repo identity or wave id cannot be resolved (or the segments do not
+ * satisfy the URN grammar).
+ */
+async function canonicalTaskUrn(repoRoot: string, planId: string, taskCode: string): Promise<string> {
+  try {
+    const bundles = await discoverPlans(repoRoot);
+    const bundle = bundles.find((b) => b.manifest.plan_id === planId);
+    if (!bundle) return `urn:mw:work:${planId}:${taskCode}`;
+    const repo = bundle.manifest.repo;
+    const wave = bundle.waves.find((w) => w.tasks.some((t) => t.code === taskCode));
+    return buildWorkUrn({
+      org: repo.org,
+      repo: repo.name,
+      planId,
+      ...(wave ? { waveId: wave.wave_id } : {}),
+      taskId: taskCode,
+    });
+  } catch {
+    return `urn:mw:work:${planId}:${taskCode}`;
+  }
+}
+
+/**
  * Record a micro-task failure.
  */
 export async function recordMicroTaskFailure(
@@ -367,11 +395,11 @@ export async function recordMicroTaskFailure(
   failureInfo: FailureInfo
 ): Promise<void> {
   await recordEpisode(store, repoRoot, {
-    summary: `Task ${taskId} attempt ${failureInfo.attemptNumber} failed: ${failureInfo.verifyResults.map((r) => r.exitCode !== 0 ? r.cmd : "").filter(Boolean).join(", ") || "scope violation"}`,
+    summary: `Task ${taskId} attempt ${failureInfo.attemptNumber} failed${failureInfo.reason ? `: ${failureInfo.reason}` : `: ${failureInfo.verifyResults.map((r) => r.exitCode !== 0 ? r.cmd : "").filter(Boolean).join(", ") || "scope violation"}`}`,
     kind: "failure",
     failure_pattern: failureInfo.scopeCheck.ok ? "verify_failed" : "scope_violation",
     owner_files: failureInfo.scopeCheck.ownedChanged,
-    task_urn: `urn:mw:work:${planId}:${taskId}`,
+    task_urn: await canonicalTaskUrn(repoRoot, planId, taskId),
     plan_id: planId,
     importance_bps: 8000,
   });
@@ -426,7 +454,7 @@ async function recordFailureEpisode(
     kind: "failure",
     failure_pattern: scopeViolations.length > 0 ? "scope_violation" : "verify_failed",
     owner_files: scopeCheck.ownedChanged,
-    task_urn: `urn:mw:work:${planId}:${taskCode}`,
+    task_urn: await canonicalTaskUrn(repoRoot, planId, taskCode),
     plan_id: planId,
     importance_bps: 8000,
   });

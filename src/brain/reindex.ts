@@ -135,13 +135,22 @@ export interface ReindexResult {
  */
 export async function reindexBrainFromRepo(
   store: BrainStorageDriver,
-  repoRoot: string
+  repoRoot: string,
+  options: { planId?: string } = {}
 ): Promise<ReindexResult> {
   const startedAt = process.hrtime.bigint();
 
   initializeBrainSchema(store);
 
-  const bundles = await discoverPlans(repoRoot);
+  const allBundles = await discoverPlans(repoRoot);
+  // Scope to one plan when requested: keep only its nodes/edges/proofs.
+  const planIdFilter = options.planId;
+  const bundles = planIdFilter
+    ? allBundles.filter((b) => b.manifest.plan_id === planIdFilter)
+    : allBundles;
+  if (planIdFilter && bundles.length === 0) {
+    throw new Error(`plan not found: ${planIdFilter}`);
+  }
 
   const nodes: NodeRow[] = [];
   const edges: EdgeRow[] = [];

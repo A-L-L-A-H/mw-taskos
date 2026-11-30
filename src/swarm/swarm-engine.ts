@@ -12,6 +12,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { BrainStorageDriver } from "../brain/storage.js";
 import { loadPlanBundle, discoverPlans } from "../core/loader.js";
+import { normalizeModelTier } from "../core/types.js";
 import { compileCognitiveMicroBrief } from "../runner/brief-compiler.js";
 import { claimTaskLease, releaseTaskLease } from "../runner/lease-manager.js";
 import { captureBaselineDirtyFiles } from "../runner/scope-gate.js";
@@ -212,6 +213,7 @@ export async function addSwarmWorker(
   let taskUrn = "";
   let taskCode = input.taskCode ?? "";
   let modelTier = input.modelTier ?? "standard";
+  let resolvedModelOverride: string | undefined;
   let ownerHint: string | undefined;
   let compiledBrief = input.brief?.trim() ?? "";
 
@@ -225,6 +227,12 @@ export async function addSwarmWorker(
     taskUrn = task.urn;
     taskCode = task.code;
     modelTier = task.lifecycle.model_tier ?? bundle.manifest.execution_policy.default_model_tier;
+    // Manifest model_routing wins over the default tier:<tier> label.
+    const tierKey = normalizeModelTier(modelTier as import("../core/types.js").ModelTier);
+    if (tierKey !== "human") {
+      const routed = bundle.manifest.execution_policy.model_routing?.[tierKey];
+      if (routed) resolvedModelOverride = routed;
+    }
     const owned = [...task.governance.owner_files, ...(task.governance.owner_globs ?? [])];
     ownerHint = owned[0];
     const baseline = await captureBaselineDirtyFiles(repoRoot, { targetPaths: owned });
@@ -239,13 +247,17 @@ export async function addSwarmWorker(
     if (!claim.ok) throw new Error(`failed to claim ${taskCode}: ${claim.error ?? "LEASE_CONFLICT"}`);
 
     if (!compiledBrief) {
-      compileCognitiveMicroBrief(store, bundle, taskCode);
-      compiledBrief = [
+      // Reuse the compiled brief instead of discarding it.
+      const brief = compileCognitiveMicroBrief(store, bundle, taskCode);
+      compiledBrief = brief.renderedMarkdown || [
         `@${input.name} Own ${taskCode}: ${task.title}`,
         `Plan: ${bundle.manifest.plan_id} | Owned: ${owned.join(", ") || "(spec only)"}`,
         `Verify: ${task.verification.commands.map((c) => c.cmd).join(" ; ") || "none"}`,
         `Workflow: plan-taskos heartbeat ${taskCode} --agent ${input.name} --status working -> edit owned files -> plan-taskos verify ${taskCode} -> plan-taskos complete ${taskCode} -> plan-taskos swarm post --agent ${input.name} "@coordinator [done] ${taskCode} sealed"`,
       ].join("\n");
+      if (!compiledBrief.startsWith(`@${input.name}`)) {
+        compiledBrief = `@${input.name}\n${compiledBrief}`;
+      }
     }
   } else if (!compiledBrief) {
     compiledBrief = `@${input.name} Assigned as swarm ${role}. Check board with plan-taskos swarm read and report [done] when finished.`;
@@ -261,7 +273,7 @@ export async function addSwarmWorker(
 
   const spec = resolveRuntimeLaunchSpec(runtime, compiledBrief, { model: input.model, workspacePath });
   const pid = input.spawn ? spawnSwarmWorkerProcess({ repoRoot, memberName: input.name, spec, workspacePath }).pid : null;
-  const resolvedModel = input.model ?? `tier:${modelTier}`;
+  const resolvedModel = input.model ?? resolvedModelOverride ?? `tier:${modelTier}`;
 
   const mentions = extractMentions(compiledBrief);
   let briefSeq = 0;
