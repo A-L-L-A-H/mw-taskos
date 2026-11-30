@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { durationFor, tweenValue } from "../ui/src/lib/motion";
+import { durationFor, tweenValue } from "../ui/src/lib/motion.js";
 
 const root = join(import.meta.dirname, "..");
 

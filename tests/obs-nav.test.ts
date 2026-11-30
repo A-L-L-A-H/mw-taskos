@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { uiSource } from "./obs-source";
+import { uiSource } from "./obs-source.js";
 
 const ui = uiSource();
 

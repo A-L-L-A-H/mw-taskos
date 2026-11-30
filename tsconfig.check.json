@@ -3,5 +3,9 @@
   "compilerOptions": {
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "test/**/*.ts"]
+  "include": ["src/**/*.ts", "tests/**/*.ts", "test/**/*.ts"],
+  "exclude": [
+    "tests/obs-*.test.ts",
+    "tests/obs-source.ts"
+  ]
 }

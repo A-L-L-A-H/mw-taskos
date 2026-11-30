@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { uiSource } from "./obs-source";
+import { uiSource } from "./obs-source.js";
 
 const root = join(import.meta.dirname, "..");
 // The map was split into workgraph-map/*; assert the contract over the whole UI

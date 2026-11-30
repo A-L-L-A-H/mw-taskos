@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { diffSnapshot } from "../ui/src/lib/snapshotDiff";
-import type { ObservatorySnapshot, ObservatoryTaskRow } from "../ui/src/types";
+import { diffSnapshot } from "../ui/src/lib/snapshotDiff.js";
+import type { ObservatorySnapshot, ObservatoryTaskRow } from "../ui/src/types.js";
 
 function task(overrides: Partial<ObservatoryTaskRow> = {}): ObservatoryTaskRow {
   return {

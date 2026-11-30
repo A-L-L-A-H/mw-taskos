@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { uiSource } from "./obs-source";
+import { uiSource } from "./obs-source.js";
 
 const root = join(import.meta.dirname, "..");
 // View, table and freshness bookkeeping were split across three modules, so the

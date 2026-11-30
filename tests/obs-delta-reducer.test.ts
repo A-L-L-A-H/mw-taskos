@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyDelta, type TaskUpdateFrame } from "../ui/src/lib/deltaReducer";
-import type { ObservatorySnapshot, ObservatoryTaskRow } from "../ui/src/types";
+import { applyDelta, type TaskUpdateFrame } from "../ui/src/lib/deltaReducer.js";
+import type { ObservatorySnapshot, ObservatoryTaskRow } from "../ui/src/types.js";
 
 function task(code: string, overrides: Partial<ObservatoryTaskRow> = {}): ObservatoryTaskRow {
   return {
