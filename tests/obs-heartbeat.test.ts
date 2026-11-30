@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { freshnessOf } from "../ui/src/components/swarm-view/helpers.js";
+import { freshnessOf } from "../ui/src/lib/freshness.js";
 
 const root = join(import.meta.dirname, "..");
 const now = Date.parse("2026-11-30T12:00:00.000Z");

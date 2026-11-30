@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildLanes, laneOf } from "../ui/src/components/FlowBoard.js";
+import { buildLanes, laneOf } from "../ui/src/lib/flowLanes.js";
 import type { ObservatoryTaskRow } from "../ui/src/types.js";
 
 const root = join(import.meta.dirname, "..");

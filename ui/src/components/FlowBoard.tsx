@@ -1,45 +1,8 @@
 import type { ObservatoryPlanSnapshot, ObservatoryTaskRow } from "../types";
 import "../styles/flow-board.css";
-
-export type FlowLaneId = "ready" | "claimed" | "verifying" | "sealed";
-
-export interface FlowLane {
-  readonly id: FlowLaneId;
-  readonly title: string;
-  readonly tasks: readonly ObservatoryTaskRow[];
-}
-
-const LANE_TITLES: Record<FlowLaneId, string> = {
-  ready: "Ready",
-  claimed: "Claimed",
-  verifying: "Verifying",
-  sealed: "Sealed",
-};
-
-export function laneOf(task: ObservatoryTaskRow): FlowLaneId {
-  if (task.status === "done" || task.status === "skipped") return "sealed";
-  if (task.status === "review") return "verifying";
-  if (task.ready) return "ready";
-  return "claimed";
-}
-
-export function buildLanes(tasks: readonly ObservatoryTaskRow[]): readonly FlowLane[] {
-  const buckets: Record<FlowLaneId, ObservatoryTaskRow[]> = {
-    ready: [],
-    claimed: [],
-    verifying: [],
-    sealed: [],
-  };
-
-  for (const task of tasks) buckets[laneOf(task)].push(task);
-
-  return (["ready", "claimed", "verifying", "sealed"] as const).map((id) => ({
-    id,
-    title: LANE_TITLES[id],
-    tasks: buckets[id],
-  }));
-}
-
+import { buildLanes, laneOf, type FlowLane, type FlowLaneId } from "../lib/flowLanes.js";
+export { buildLanes, laneOf };
+export type { FlowLane, FlowLaneId };
 export interface FlowBoardProps {
   readonly plan: ObservatoryPlanSnapshot | undefined;
   readonly changedTaskCodes?: ReadonlySet<string>;
