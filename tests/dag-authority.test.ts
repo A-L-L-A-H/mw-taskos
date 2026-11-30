@@ -7,7 +7,12 @@ import {
 import { reconcileTaskPlanes, FIELD_AUTHORITY_MAP, mapWorkStatusToOrm } from "../src/core/authority.js";
 import type { PlanTaskIR } from "../src/core/types.js";
 
-function task(code: string, dependsOn: string[] = [], status: "backlog" | "todo" | "in_progress" | "review" | "done" | "blocked" | "skipped" | "cancelled" = "todo", ownerFiles: string[] = []): PlanTaskIR {
+function task(
+  code: string,
+  dependsOn: string[] = [],
+  status: "backlog" | "todo" | "in_progress" | "review" | "done" | "blocked" | "skipped" | "cancelled" = "todo",
+  ownerFiles: string[] = []
+): PlanTaskIR {
   return {
     urn: `urn:mw:work:moonwitness/test/plan:W1/${code}`,
     code,

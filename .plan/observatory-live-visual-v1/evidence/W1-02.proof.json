@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W1/W1-02",
+  "code": "W1-02",
+  "parent_proof_hashes": [],
+  "commands": [
+    {
+      "cmd": "bunx vitest run --config test/vitest.config.ts tests/obs-diff.test.ts",
+      "exit_code": 0,
+      "duration_ms": 1648,
+      "stdout_sha256": "5eab58b3c9f6439b912dbec5f615f65a0b32de1e35447ef75ed2d3d5157916e8",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90mZ:/repo/mw-taskos\u001b[39m\n\n \u001b[32m✓\u001b[39m tests/obs-diff.test.ts \u001b[2m(\u001b[22m\u001b[2m4 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 8\u001b[2mms\u001b[22m\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m4 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 13:40:04\n\u001b[2m   Duration \u001b[22m 315ms\u001b[2m (import 41%, transform 25%, wo"
+    }
+  ],
+  "diff_files": [
+    ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md",
+    ".plan/observatory-live-visual-v1/evidence/W0-01.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W0-02.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W0-03.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W0-04.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W1-01.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/evidence-ledger.json",
+    ".plan/observatory-live-visual-v1/manifest.json",
+    ".plan/observatory-live-visual-v1/specs/W0.md",
+    ".plan/observatory-live-visual-v1/specs/W1.md",
+    ".plan/observatory-live-visual-v1/specs/W2.md",
+    ".plan/observatory-live-visual-v1/specs/W3.md",
+    ".plan/observatory-live-visual-v1/waves/W0.json",
+    ".plan/observatory-live-visual-v1/waves/W1.json",
+    ".plan/observatory-live-visual-v1/waves/W2.json",
+    ".plan/observatory-live-visual-v1/waves/W3.json",
+    "tests/obs-diff.test.ts",
+    "ui/src/lib/snapshotDiff.ts"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "diffSnapshot returns W1-01 in changedTaskCodes when status changes from ready to done",
+      "satisfied": true
+    },
+    {
+      "criterion": "diffSnapshot returns empty changedTaskCodes for two equal snapshots",
+      "satisfied": true
+    },
+    {
+      "criterion": "tests/obs-diff.test.ts exits 0",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "standard",
+  "agent_runtime": "cli",
+  "verified_at": "2026-11-30T06:40:03.105Z",
+  "envelope_sha256": "89f43729bf45c4a17aa9dea25bdf502417f7731155d9ddd4ceb416ffed6bb478"
+}

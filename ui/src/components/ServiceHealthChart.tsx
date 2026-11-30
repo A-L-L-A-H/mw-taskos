@@ -10,6 +10,11 @@ interface Props {
   readonly samples: readonly ServiceSample[];
 }
 
+interface ServiceSeries {
+  readonly service: DiscoveredService;
+  readonly points: readonly ServiceSample[];
+}
+
 function sampleLabels(samples: readonly ServiceSample[]): readonly string[] {
   return samples.map((sample) => sample.timestamp.slice(11, 19) + "Z");
 }
@@ -18,8 +23,8 @@ function latencies(samples: readonly ServiceSample[]): readonly number[] {
   return samples.map((sample) => sample.latencyMs);
 }
 
-export function ServiceHealthChart({ services, samples }: Props) {
-  const servicesWithSamples = services
+function groupSamples(services: readonly DiscoveredService[], samples: readonly ServiceSample[]): ServiceSeries[] {
+  return services
     .map((service) => ({
       service,
       points: samples
@@ -27,10 +32,47 @@ export function ServiceHealthChart({ services, samples }: Props) {
         .sort((a, b) => a.timestamp.localeCompare(b.timestamp)),
     }))
     .filter((entry) => entry.points.length > 0);
+}
 
+function SampleTable({ samples }: { samples: readonly ServiceSample[] }) {
+  return (
+    <details className="obs-service-health-fallback">
+      <summary>Text alternative: sample values</summary>
+      <Table scrollLabel="Service health sample values" density="compact">
+        <TableHead>
+          <TableRow>
+            <TableHeader>Time</TableHeader>
+            <TableHeader>Service</TableHeader>
+            <TableHeader>Online</TableHeader>
+            <TableHeader>Latency</TableHeader>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {samples.map((sample) => (
+            <TableRow key={`${sample.serviceId}:${sample.timestamp}`}>
+              <TableCell className="obs-mono">{sample.timestamp.slice(11, 19)}Z</TableCell>
+              <TableCell className="obs-mono">{sample.serviceId}</TableCell>
+              <TableCell>{sample.online ? "yes" : "no"}</TableCell>
+              <TableCell className="obs-mono">{sample.latencyMs} ms</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </details>
+  );
+}
+
+function SeriesSummary({ series }: { series: ServiceSeries }) {
+  const latest = series.points[series.points.length - 1]?.latencyMs ?? 0;
+  return (
+    <div className="obs-card-meta">
+      <strong>{series.service.name}</strong>: {series.points.length} sample(s), latest {latest} ms
+    </div>
+  );
+}
+
+export function ServiceHealthChart({ services, samples }: Props) {
   const allPoints = [...samples].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
-  const axisLabels = sampleLabels(allPoints);
-
   if (allPoints.length === 0) {
     return (
       <Panel
@@ -48,6 +90,7 @@ export function ServiceHealthChart({ services, samples }: Props) {
     );
   }
 
+  const series = groupSamples(services, samples);
   return (
     <Panel
       title={`Service health history (${allPoints.length} samples)`}
@@ -58,51 +101,18 @@ export function ServiceHealthChart({ services, samples }: Props) {
       <div className="obs-service-health-chart">
         <LineChart
           title="Loopback service latency"
-          labels={axisLabels}
+          labels={sampleLabels(allPoints)}
           valueLabel="ms"
           renderValue={(value) => `${value} ms`}
           emptyMessage="No service samples recorded."
-          series={[
-            {
-              label: "Latency (ms)",
-              values: latencies(allPoints),
-            },
-          ]}
+          series={[{ label: "Latency (ms)", values: latencies(allPoints) }]}
         />
-
-        <details className="obs-service-health-fallback">
-          <summary>Text alternative: sample values</summary>
-          <Table scrollLabel="Service health sample values" density="compact">
-            <TableHead>
-              <TableRow>
-                <TableHeader>Time</TableHeader>
-                <TableHeader>Service</TableHeader>
-                <TableHeader>Online</TableHeader>
-                <TableHeader>Latency</TableHeader>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {allPoints.map((sample) => (
-                <TableRow key={`${sample.serviceId}:${sample.timestamp}`}>
-                  <TableCell className="obs-mono">{sample.timestamp.slice(11, 19)}Z</TableCell>
-                  <TableCell className="obs-mono">{sample.serviceId}</TableCell>
-                  <TableCell>{sample.online ? "yes" : "no"}</TableCell>
-                  <TableCell className="obs-mono">{sample.latencyMs} ms</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </details>
-
+        <SampleTable samples={allPoints} />
         <div className="obs-service-health-services">
-          {servicesWithSamples.length === 0 ? (
+          {series.length === 0 ? (
             <p className="obs-card-meta">No service has an individual sample series yet.</p>
           ) : (
-            servicesWithSamples.map(({ service, points }) => (
-              <div key={service.id} className="obs-card-meta">
-                <strong>{service.name}</strong>: {points.length} sample(s), latest {points[points.length - 1]?.latencyMs ?? 0} ms
-              </div>
-            ))
+            series.map((entry) => <SeriesSummary key={entry.service.id} series={entry} />)
           )}
         </div>
       </div>

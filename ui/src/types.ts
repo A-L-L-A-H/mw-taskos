@@ -109,7 +109,11 @@ export interface ObservatoryTaskRow {
   readonly ownerGlobs: readonly string[];
   readonly invariants: readonly { readonly id: string; readonly rule: string }[];
   readonly doNot: readonly string[];
-  readonly verifyCommands: readonly { readonly cmd: string; readonly expectedExitCode?: number; readonly expectedOutput?: string }[];
+  readonly verifyCommands: readonly {
+    readonly cmd: string;
+    readonly expectedExitCode?: number;
+    readonly expectedOutput?: string;
+  }[];
   readonly acceptanceCriteria: readonly string[];
   readonly depth: number;
   readonly onCriticalPath: boolean;
@@ -251,7 +255,15 @@ export interface AiProviderStatus {
   readonly latencyMs: number;
 }
 
-export type ReconciliationStatus = "in_sync" | "missing" | "added" | "changed" | "stale" | "conflict" | "unreadable" | "unauthorized";
+export type ReconciliationStatus =
+  | "in_sync"
+  | "missing"
+  | "added"
+  | "changed"
+  | "stale"
+  | "conflict"
+  | "unreadable"
+  | "unauthorized";
 
 export interface ReconciliationFinding {
   readonly status: ReconciliationStatus;

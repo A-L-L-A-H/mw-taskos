@@ -107,56 +107,67 @@ function parseGlobTokens(pattern: string): GlobToken[] {
   return tokens;
 }
 
+function matchTokenAt(
+  token: GlobToken,
+  tokens: readonly GlobToken[],
+  remaining: string,
+  index: number,
+  position: number,
+  matchAt: (i: number, pos: number) => boolean
+): boolean | null {
+  if (token.kind === "literal") {
+    const text = token.text;
+    if (!remaining.startsWith(text, position)) return false;
+    return matchAt(index + 1, position + text.length);
+  }
+  if (token.kind === "single") {
+    if (position >= remaining.length || remaining[position] === "/") return false;
+    return matchAt(index + 1, position + 1);
+  }
+  return null;
+}
+
+function matchWildAt(
+  tokens: readonly GlobToken[],
+  remaining: string,
+  index: number,
+  position: number,
+  matchAt: (i: number, pos: number) => boolean
+): boolean {
+  for (let end = position; end <= remaining.length; end += 1) {
+    if (end > position && remaining[end - 1] === "/") break;
+    if (matchAt(index + 1, end)) return true;
+  }
+  return false;
+}
+
+function matchGlobstarAt(
+  tokens: readonly GlobToken[],
+  remaining: string,
+  index: number,
+  position: number,
+  matchAt: (i: number, pos: number) => boolean
+): boolean {
+  for (let end = position; end <= remaining.length; end += 1) {
+    if (matchAt(index + 1, end)) return true;
+    const nextSlash = remaining.indexOf("/", end);
+    if (nextSlash < 0) return matchAt(index + 1, remaining.length);
+    end = nextSlash;
+  }
+  return false;
+}
+
 function matchGlob(pattern: string, path: string): boolean {
   const tokens = parseGlobTokens(pattern);
   const remaining = path;
 
   function matchAt(tokenIndex: number, position: number): boolean {
-    if (tokenIndex === tokens.length) {
-      return position === remaining.length;
-    }
+    if (tokenIndex === tokens.length) return position === remaining.length;
     const token = tokens[tokenIndex];
-    switch (token.kind) {
-      case "literal": {
-        const text = token.text;
-        if (!remaining.startsWith(text, position)) {
-          return false;
-        }
-        return matchAt(tokenIndex + 1, position + text.length);
-      }
-      case "single": {
-        if (position >= remaining.length || remaining[position] === "/") {
-          return false;
-        }
-        return matchAt(tokenIndex + 1, position + 1);
-      }
-      case "wild": {
-        // `*` matches zero or more characters, but never `/`.
-        for (let end = position; end <= remaining.length; end += 1) {
-          if (end > position && remaining[end - 1] === "/") {
-            break;
-          }
-          if (matchAt(tokenIndex + 1, end)) {
-            return true;
-          }
-        }
-        return false;
-      }
-      case "globstar": {
-        // `**` matches zero or more segments (including trailing leaf segments).
-        for (let end = position; end <= remaining.length; end += 1) {
-          if (matchAt(tokenIndex + 1, end)) {
-            return true;
-          }
-          const nextSlash = remaining.indexOf("/", end);
-          if (nextSlash < 0) {
-            return matchAt(tokenIndex + 1, remaining.length);
-          }
-          end = nextSlash;
-        }
-        return false;
-      }
-    }
+    const simple = matchTokenAt(token, tokens, remaining, tokenIndex, position, matchAt);
+    if (simple !== null) return simple;
+    if (token.kind === "wild") return matchWildAt(tokens, remaining, tokenIndex, position, matchAt);
+    return matchGlobstarAt(tokens, remaining, tokenIndex, position, matchAt);
   }
 
   return matchAt(0, 0);
@@ -209,6 +220,43 @@ function globToConservativeRegex(pattern: string): RegExp {
   return new RegExp(`${source}$`, "u");
 }
 
+function generalizePattern(pattern: string): string {
+  let generalized = pattern.replace(/\*\*/g, "A");
+  generalized = generalized.replace(/\*/g, "A");
+  return generalized.replace(/\?/g, "A");
+}
+
+function differingSegmentOverlap(
+  segA: readonly string[],
+  segB: readonly string[],
+  index: number
+): boolean {
+  const aGlobstar = segA.slice(0, index).some((s) => /\*\*/.test(s));
+  const bGlobstar = segB.slice(0, index).some((s) => /\*\*/.test(s));
+  if (!aGlobstar && !bGlobstar) return false;
+  return segA.some((s, j) => j < index && /\*\*/.test(s)) ||
+    segB.some((s, j) => j < index && /\*\*/.test(s));
+}
+
+function segmentsOverlap(segA: readonly string[], segB: readonly string[]): boolean {
+  const minLength = Math.min(segA.length, segB.length);
+  for (let i = 0; i < minLength; i += 1) {
+    const sa = segA[i];
+    const sb = segB[i];
+    if (/[*?]/.test(sa) || /[*?]/.test(sb)) continue;
+    if (sa !== sb) return differingSegmentOverlap(segA, segB, i);
+  }
+  return true;
+}
+
+function prefixOverlap(segA: readonly string[], segB: readonly string[]): boolean {
+  if (segA.length === segB.length) return true;
+  const shorter = segA.length < segB.length ? segA : segB;
+  const lastShorter = shorter[shorter.length - 1];
+  if (/[*?]/.test(lastShorter) || lastShorter === "**") return true;
+  return shorter.some((s) => /\*\*/.test(s));
+}
+
 /**
  * Static conservative overlap proof: returns `true` whenever ANY path could
  * satisfy both patterns (e.g. `packages/orm-cloud/src/**` overlaps
@@ -219,97 +267,14 @@ function globToConservativeRegex(pattern: string): RegExp {
 export function globsMayOverlap(patternA: string, patternB: string): boolean {
   const a = normalizeRepoPath(patternA);
   const b = normalizeRepoPath(patternB);
-  if (a === b) {
-    return true;
-  }
+  if (a === b) return true;
   // A concrete path or pattern that the other pattern matches -> overlap.
-  if (matchGlob(a, b) || matchGlob(b, a)) {
-    return true;
-  }
-  // Conservative wildcard generalization: strip wildcards from each side and
-  // let the generalized regexes intersect.
-  const generalize = (pattern: string): string => {
-    let generalized = pattern.replace(/\*\*/g, "A");
-    generalized = generalized.replace(/\*/g, "A");
-    generalized = generalized.replace(/\?/g, "A");
-    // Any literal segment could be replaced by a wildcard-matched segment,
-    // so compare only fixed non-wildcard structure at both ends.
-    return generalized;
-  };
-  const regexA = globToConservativeRegex(a.replace(/[?*]+/g, "A").replace(/A(\.A)*$/u, "A"));
-  const regexB = globToConservativeRegex(b.replace(/[?*]+/g, "A").replace(/A(\.A)*$/u, "A"));
+  if (matchGlob(a, b) || matchGlob(b, a)) return true;
   const wildcardA = /[*?]/.test(a);
   const wildcardB = /[*?]/.test(b);
-  if (!wildcardA && !wildcardB) {
-    return false; // two concrete paths, already compared above
-  }
-  // Mutual static-segment compatibility: compare the concrete prefix/suffix
-  // structure of both patterns. If either side can match a path the other
-  // side also matches, the generalized regexes both accept the empty-ish
-  // candidate; the conservative answer is YES unless concrete fixed segments
-  // provably disagree at the same index.
+  if (!wildcardA && !wildcardB) return false;
   const segA = a.split("/");
   const segB = b.split("/");
-  const minLength = Math.min(segA.length, segB.length);
-  // If one pattern has more segments than the other and neither ends in a
-  // globstar family pattern, they can still overlap via a trailing `**`
-  // pattern. Handle the decisive disagreement check:
-  const canGrowA = wildcardA || segA.length >= minLength;
-  const canGrowB = wildcardB || segB.length >= minLength;
-  if (!canGrowA && segA.length !== segB.length) {
-    return false;
-  }
-  if (!canGrowB && segA.length !== segB.length) {
-    return false;
-  }
-  for (let i = 0; i < minLength; i += 1) {
-    const sa = segA[i];
-    const sb = segB[i];
-    const wildA = /[*?]/.test(sa);
-    const wildB = /[*?]/.test(sb);
-    if (wildA || wildB) {
-      continue;
-    }
-    if (sa !== sb) {
-      // Different concrete segment at the same index — but one side may still
-      // be matched with fewer leading segments if it is a globstar start.
-      const aHasLeadingGlobstar = segA.slice(0, i).some((s) => /\*\*/.test(s));
-      const bHasLeadingGlobstar = segB.slice(0, i).some((s) => /\*\*/.test(s));
-      if (!aHasLeadingGlobstar && !bHasLeadingGlobstar) {
-        return false;
-      }
-      // Even with leading globstars, a differing concrete segment at the same
-      // index can only coincide if one pattern's globstar absorbed it.
-      const aAbsorbs = segA.some((s, j) => j < i && /\*\*/.test(s));
-      const bAbsorbs = segB.some((s, j) => j < i && /\*\*/.test(s));
-      if (!aAbsorbs && !bAbsorbs) {
-        return false;
-      }
-      return true;
-    }
-  }
-  // One pattern is a strict prefix (segment-wise) of the other: overlap only
-  // if the shorter side ends with a wildcard or globstar.
-  if (segA.length !== segB.length) {
-    const [shorter, longer] = segA.length < segB.length ? [segA, segB] : [segB, segA];
-    const lastShorter = shorter[shorter.length - 1];
-    if (/[*?]/.test(lastShorter) || lastShorter === "**") {
-      return true;
-    }
-    // The longer side's next segment could be matched by `**` in the shorter
-    // side only when the shorter side contains a globstar before its end.
-    if (shorter.some((s) => /\*\*/.test(s))) {
-      return true;
-    }
-    return false;
-  }
-  // Same segment count with at least one wildcard: fall back to regex
-  // generalization intersection check on a synthetic candidate.
-  const ga = generalize(a);
-  const gb = generalize(b);
-  if (ga === gb) {
-    return true;
-  }
-  // Last-resort conservative answer with wildcards present.
-  return true;
+  if (!segmentsOverlap(segA, segB)) return false;
+  return prefixOverlap(segA, segB);
 }

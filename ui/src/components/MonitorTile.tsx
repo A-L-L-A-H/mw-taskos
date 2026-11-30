@@ -16,7 +16,7 @@ export function MonitorTile({ label, value, detail, accent, attention = false }:
         value={value}
         detail={detail}
         accent={accent}
-        surface="default"
+        surface="paper"
         frame="line"
         size="compact"
       />

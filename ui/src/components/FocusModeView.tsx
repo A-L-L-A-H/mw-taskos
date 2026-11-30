@@ -3,6 +3,7 @@ import { Button } from "@moonwitness/ui/components/button";
 import { Panel } from "@moonwitness/ui/components/panel";
 import type { ObservatorySnapshot } from "../types";
 import { MonitorTile } from "./MonitorTile";
+import { buildTiles, type FocusTile } from "./focusTiles";
 import "./../styles/focus-mode.css";
 
 interface Props {
@@ -12,6 +13,14 @@ interface Props {
 }
 
 const STORAGE_KEY = "mw-obs-focus-tiles";
+
+function MonitorWall({ tiles }: { tiles: readonly FocusTile[] }) {
+  return (
+    <div className="obs-monitor-wall" aria-label="Decision cockpit monitor wall">
+      {tiles.map((tile) => <MonitorTile key={tile.label} {...tile} />)}
+    </div>
+  );
+}
 
 export function FocusModeView({ snapshot, focusMode, onToggleFocusMode }: Props) {
   const [compact, setCompact] = useState(() => {
@@ -28,21 +37,7 @@ export function FocusModeView({ snapshot, focusMode, onToggleFocusMode }: Props)
   }, [compact]);
 
   const toggleCompact = useCallback(() => setCompact((current) => !current), []);
-
-  const health = snapshot?.health;
-  const stalled = snapshot?.swarm.stalledMembers.length ?? 0;
-  const proofCount = snapshot?.proofs.length ?? 0;
-
-  const tiles = [
-    { label: "Next action", value: snapshot?.nextAction?.label ?? "idle", detail: snapshot?.nextAction?.reason ?? "no action", accent: "yellow" as const, attention: snapshot?.nextAction?.kind !== "idle" },
-    { label: "Service health", value: `${(snapshot?.services ?? []).filter((s) => s.online).length}/${snapshot?.services.length ?? 0}`, detail: `${health?.offlineServices ?? 0} offline services`, accent: "cyan" as const, attention: (health?.offlineServices ?? 0) > 0 },
-    { label: "Active leases", value: health?.activeLeases ?? 0, detail: `${snapshot?.leases.length ?? 0} lease rows`, accent: "green" as const, attention: false },
-    { label: "Blocked tasks", value: health?.blockedTasks ?? 0, detail: `${health?.readyTasks ?? 0} ready tasks`, accent: "magenta" as const, attention: (health?.blockedTasks ?? 0) > 0 },
-    { label: "Stale leases", value: health?.staleLeases ?? 0, detail: "expired before snapshot time", accent: "yellow" as const, attention: (health?.staleLeases ?? 0) > 0 },
-    { label: "Offline services", value: health?.offlineServices ?? 0, detail: "loopback probe misses", accent: "violet" as const, attention: (health?.offlineServices ?? 0) > 0 },
-    { label: "Swarm stalls", value: stalled, detail: `${snapshot?.swarm.members.length ?? 0} swarm members`, accent: "magenta" as const, attention: stalled > 0 },
-    { label: "Proofs", value: proofCount, detail: `${health?.proofCount ?? 0} health count`, accent: "green" as const, attention: false },
-  ];
+  const tiles = buildTiles(snapshot);
 
   return (
     <div className={`obs-focus-mode${compact ? " obs-focus-mode--compact" : ""}`} data-focus={focusMode}>
@@ -62,11 +57,7 @@ export function FocusModeView({ snapshot, focusMode, onToggleFocusMode }: Props)
           </div>
         }
       >
-        <div className="obs-monitor-wall" aria-label="Decision cockpit monitor wall">
-          {tiles.map((tile) => (
-            <MonitorTile key={tile.label} {...tile} />
-          ))}
-        </div>
+        <MonitorWall tiles={tiles} />
       </Panel>
     </div>
   );

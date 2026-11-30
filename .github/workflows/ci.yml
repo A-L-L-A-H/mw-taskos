@@ -46,8 +46,12 @@ jobs:
           fi
 
   verify:
-    name: verify
-    runs-on: ubuntu-24.04
+    name: verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -62,26 +66,32 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Typecheck
+        shell: bash
         run: |
           if grep -q '"typecheck"' package.json; then bun run typecheck; fi
 
       - name: Lint
+        shell: bash
         run: |
           if grep -q '"lint"' package.json; then bun run lint; fi
 
       - name: Format check
+        shell: bash
         run: |
           if grep -q '"format:check"' package.json; then bun run format:check; fi
 
       - name: Build
+        shell: bash
         run: |
           if grep -q '"build"' package.json; then bun run build; fi
 
       - name: Test
+        shell: bash
         run: |
           if grep -q '"test"' package.json; then bun run test; else bun test; fi
 
       - name: Observability endpoints
+        shell: bash
         run: |
           grep -R --include='*.ts' -E '/health|/metrics' . || echo "No /health or /metrics endpoint found"
 

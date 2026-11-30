@@ -55,7 +55,9 @@ describe("knowledge-graph: 2-hop context, blast radius, export subgraph", () => 
 
   it("queryBlastRadiusImpact on a file path returns impacted tasks, ADRs, waves, and failure episodes", () => {
     // Pick a file from owner_files
-    const files = store.all("SELECT owner_files FROM nodes WHERE kind='task' AND owner_files != '[]' LIMIT 1;") as Array<{ owner_files: string }>;
+    const files = store.all(
+      "SELECT owner_files FROM nodes WHERE kind='task' AND owner_files != '[]' LIMIT 1;"
+    ) as Array<{ owner_files: string }>;
     let targetPath = "packages/plan-taskos/src/brain/storage.ts";
     if (files.length > 0) {
       try {
@@ -89,7 +91,9 @@ describe("knowledge-graph: 2-hop context, blast radius, export subgraph", () => 
   });
 
   it("exportSubgraph returns compact nodes and edges for observatory", () => {
-    const tasks = store.all("SELECT plan_id, urn FROM nodes WHERE kind='task' LIMIT 1;") as Array<{ plan_id: string; urn: string }>;
+    const tasks = store.all(
+      "SELECT plan_id, urn FROM nodes WHERE kind='task' LIMIT 1;"
+    ) as Array<{ plan_id: string; urn: string }>;
     if (tasks.length === 0) return;
     const { plan_id, urn } = tasks[0];
     const subgraph = exportSubgraph(store, { planId: plan_id, centerUrn: urn, maxHops: 2 });

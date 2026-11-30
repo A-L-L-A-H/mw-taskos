@@ -49,21 +49,31 @@ async function initTempRepo(): Promise<string> {
   return repo;
 }
 
-/** Build a minimal v2 bundle with two independent tasks. */
-async function seedBundle(repo: string): Promise<void> {
-  const planId = "e2e-plan";
-  const planDir = join(repo, ".plan", planId);
-  await mkdir(join(planDir, "waves"), { recursive: true });
-  await mkdir(join(planDir, "specs"), { recursive: true });
+function buildSeedTask(planId: string, code: string, ownerFile: string, dependsOn: string[]) {
+  return {
+    urn: `urn:mw:work:e2e/repo:${planId}:W0/${code}`,
+    code,
+    kind: "task",
+    title: code === "T01" ? "First task" : "Second task",
+    lifecycle: { status: "todo", delivery_stage: "local", attempts: 0 },
+    governance: {
+      owner_files: [ownerFile],
+      owner_globs: [],
+      invariants: [],
+      do_not: [],
+    },
+    graph: { depends_on: dependsOn },
+    knowledge: { spec_files: [], adr_files: [], invariant_urns: [], doc_urns: [] },
+    verification: {
+      commands: [{ cmd: "node -e \"process.exit(0)\"", expected_exit_code: 0 }],
+      acceptance_criteria: ["node exists"],
+    },
+    projections: { taskos_code: code },
+  };
+}
 
-  // Mirror the repo-level invariants so leases/brains never trip the scope gate.
-  await writeFile(
-    join(repo, ".gitignore"),
-    ".plan/.brain/\n.plan/*/.leases.local.json\n",
-    "utf8"
-  );
-
-  const manifest = {
+function buildSeedManifest(planId: string) {
+  return {
     schema_version: "1.0.0",
     plan_id: planId,
     title: "E2E Plan",
@@ -76,68 +86,100 @@ async function seedBundle(repo: string): Promise<void> {
       require_clean_scope: true,
       auto_commit: false,
     },
-    projections: { github_fold_mode: "wave", taskos_project: planId, orm_project_code: planId },
+    projections: {
+      github_fold_mode: "wave",
+      taskos_project: planId,
+      orm_project_code: planId,
+    },
     waves: [
       { id: "W0", title: "Wave 0", wave_file: `.plan/${planId}/waves/W0.json`, depends_on: [] },
     ],
     documents: [],
   };
-  await writeFile(join(planDir, "manifest.json"), JSON.stringify(manifest, null, 2), "utf8");
+}
 
+/** Build a minimal v2 bundle with two independent tasks. */
+async function seedBundle(repo: string): Promise<void> {
+  const planId = "e2e-plan";
+  const planDir = join(repo, ".plan", planId);
+  await mkdir(join(planDir, "waves"), { recursive: true });
+  await mkdir(join(planDir, "specs"), { recursive: true });
+
+  await writeGitIgnore(repo);
+  await writeManifest(planDir, planId);
+  await writeWave(planDir, planId);
+  await writeSpec(planDir);
+  await writeAdr(planDir, planId);
+  await writeSrcFiles(repo);
+  await commitBaseline(repo);
+}
+
+async function writeGitIgnore(repo: string): Promise<void> {
+  await writeFile(
+    join(repo, ".gitignore"),
+    ".plan/.brain/\n.plan/*/.leases.local.json\n",
+    "utf8"
+  );
+}
+
+async function writeManifest(planDir: string, planId: string): Promise<void> {
+  await writeFile(
+    join(planDir, "manifest.json"),
+    JSON.stringify(buildSeedManifest(planId), null, 2),
+    "utf8"
+  );
+}
+
+async function writeWave(planDir: string, planId: string): Promise<void> {
   const wave = {
     schema_version: "1.0.0",
     plan_id: planId,
     wave_id: "W0",
     title: "Wave 0",
     tasks: [
-      {
-        urn: `urn:mw:work:e2e/repo:${planId}:W0/T01`,
-        code: "T01",
-        kind: "task",
-        title: "First task",
-        lifecycle: { status: "todo", delivery_stage: "local", attempts: 0 },
-        governance: { owner_files: ["src/seed.ts"], owner_globs: [], invariants: [], do_not: [] },
-        graph: { depends_on: [] },
-        knowledge: { spec_files: [], adr_files: [], invariant_urns: [], doc_urns: [] },
-        verification: {
-          commands: [{ cmd: "node -e \"process.exit(0)\"", expected_exit_code: 0 }],
-          acceptance_criteria: ["node exists"],
-        },
-        projections: { taskos_code: "T01" },
-      },
-      {
-        urn: `urn:mw:work:e2e/repo:${planId}:W0/T02`,
-        code: "T02",
-        kind: "task",
-        title: "Second task",
-        lifecycle: { status: "todo", delivery_stage: "local", attempts: 0 },
-        governance: { owner_files: ["src/example.ts"], owner_globs: [], invariants: [], do_not: [] },
-        graph: { depends_on: ["T01"] },
-        knowledge: { spec_files: [], adr_files: [], invariant_urns: [], doc_urns: [] },
-        verification: {
-          commands: [{ cmd: "node -e \"process.exit(0)\"", expected_exit_code: 0 }],
-          acceptance_criteria: ["node exists"],
-        },
-        projections: { taskos_code: "T02" },
-      },
+      buildSeedTask(planId, "T01", "src/seed.ts", []),
+      buildSeedTask(planId, "T02", "src/example.ts", ["T01"]),
     ],
   };
   await writeFile(join(planDir, "waves", "W0.json"), JSON.stringify(wave, null, 2), "utf8");
+}
+
+async function writeSpec(planDir: string): Promise<void> {
   await writeFile(
     join(planDir, "specs", "W0.md"),
-    `# Wave 0 Spec\n\n## T01\n\n- Owner File(s): src/seed.ts\n- Verify: node --version\n\n## T02\n\n- Owner File(s): src/example.ts\n- Verify: node --version\n`,
+    [
+      "# Wave 0 Spec",
+      "",
+      "## T01",
+      "",
+      "- Owner File(s): src/seed.ts",
+      "- Verify: node --version",
+      "",
+      "## T02",
+      "",
+      "- Owner File(s): src/example.ts",
+      "- Verify: node --version",
+      "",
+    ].join("\n"),
     "utf8"
   );
+}
+
+async function writeAdr(planDir: string, planId: string): Promise<void> {
   await writeFile(
     join(planDir, `ADR-001-${planId}.md`),
     `# ADR-001 — E2E Plan\n\n## Status\n\naccepted\n`,
     "utf8"
   );
+}
+
+async function writeSrcFiles(repo: string): Promise<void> {
   await mkdir(join(repo, "src"), { recursive: true });
   await writeFile(join(repo, "src", "seed.ts"), "export const seed = true;\n", "utf8");
   await writeFile(join(repo, "src", "example.ts"), "export const example = 1;\n", "utf8");
+}
 
-  // Commit a clean baseline so the scope membrane only sees task-scoped diffs.
+async function commitBaseline(repo: string): Promise<void> {
   git(repo, "add", "-A");
   git(repo, "commit", "-m", "seed baseline");
 }
@@ -330,7 +372,20 @@ describe("plan-taskos CLI E2E (real subprocess)", () => {
   });
 
   it("claim acquires a lease for an explicit task id", () => {
-    const run = runCli(["claim", "T01", "--plan", "e2e-plan", "--agent", "e2e-claim", "--session", "claim-s1", "--json"], repo);
+    const run = runCli(
+      [
+        "claim",
+        "T01",
+        "--plan",
+        "e2e-plan",
+        "--agent",
+        "e2e-claim",
+        "--session",
+        "claim-s1",
+        "--json",
+      ],
+      repo
+    );
     expect(run.status).toBe(0);
     const parsed = JSON.parse(run.stdout) as { ok: boolean; lease?: { task_urn: string; agent_runtime: string } };
     expect(parsed.ok).toBe(true);
@@ -368,7 +423,18 @@ describe("plan-taskos CLI E2E (real subprocess)", () => {
     );
     try {
       const run = runCli(
-        ["intake", "--github-issue", "e2e-issue.json", "--plan", "e2e-plan", "--org", "e2e", "--repo-name", "repo", "--json"],
+        [
+          "intake",
+          "--github-issue",
+          "e2e-issue.json",
+          "--plan",
+          "e2e-plan",
+          "--org",
+          "e2e",
+          "--repo-name",
+          "repo",
+          "--json",
+        ],
         repo
       );
       expect(run.status).toBe(0);

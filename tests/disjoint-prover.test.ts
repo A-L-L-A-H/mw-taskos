@@ -2,7 +2,12 @@ import { describe, it, expect } from "vitest";
 import { proveDisjointOwnership } from "../src/core/disjoint-prover.js";
 import type { PlanTaskIR } from "../src/core/types.js";
 
-function task(code: string, ownerFiles: string[], dependsOn: string[] = [], status: "todo" | "done" | "skipped" | "cancelled" = "todo"): PlanTaskIR {
+function task(
+  code: string,
+  ownerFiles: string[],
+  dependsOn: string[] = [],
+  status: "todo" | "done" | "skipped" | "cancelled" = "todo"
+): PlanTaskIR {
   return {
     urn: `urn:mw:work:moonwitness/test/plan:W1/${code}`,
     code,

@@ -8,27 +8,45 @@ interface Props {
   readonly onInspect: (episode: EpisodeMetadata) => void;
 }
 
+function PitfallHead({ episode }: { episode: EpisodeMetadata }) {
+  const statusVariant = episode.kind === "fix" ? "clean" : "dirty";
+  const taskLabel = episode.taskCode ?? "no task";
+  return (
+    <div className="obs-pitfall-row-head">
+      <StatusPill variant={statusVariant} size="sm">{episode.kind}</StatusPill>
+      <Badge variant={episode.taskCode ? "cyan" : "default"} size="sm">{taskLabel}</Badge>
+      <span className="obs-card-meta">{episode.recordedAt.slice(0, 19)}Z</span>
+    </div>
+  );
+}
+
+function pitfallMeta(episode: EpisodeMetadata): string {
+  const pattern = episode.failurePattern || "none";
+  return [
+    `failure pattern: ${pattern}`,
+    `importance ${episode.importance}`,
+    `access ${episode.accessCount}`,
+    `status ${episode.status}`,
+  ].join(" · ");
+}
+
+function PitfallPaths({ episode }: { episode: EpisodeMetadata }) {
+  const pathLabel = episode.path ?? episode.taskUrn ?? "no path";
+  return (
+    <div className="obs-pitfall-paths">
+      <span className="obs-mono">{pathLabel}</span>
+      <span className="obs-mono">proof {episode.provenanceHash}</span>
+    </div>
+  );
+}
+
 export function PitfallRow({ episode, onInspect }: Props) {
   return (
     <article className="obs-pitfall-row">
-      <div className="obs-pitfall-row-head">
-        <StatusPill variant={episode.kind === "fix" ? "clean" : "dirty"} size="sm">
-          {episode.kind}
-        </StatusPill>
-        <Badge variant={episode.taskCode ? "cyan" : "default"} size="sm">
-          {episode.taskCode ?? "no task"}
-        </Badge>
-        <span className="obs-card-meta">{episode.recordedAt.slice(0, 19)}Z</span>
-      </div>
-
+      <PitfallHead episode={episode} />
       <p className="obs-card-title">{episode.summaryRedacted}</p>
-      <p className="obs-card-meta">
-        failure pattern: {episode.failurePattern || "none"} · importance {episode.importance} · access {episode.accessCount} · status {episode.status}
-      </p>
-      <div className="obs-pitfall-paths">
-        <span className="obs-mono">{episode.path ?? episode.taskUrn ?? "no path"}</span>
-        <span className="obs-mono">proof {episode.provenanceHash}</span>
-      </div>
+      <p className="obs-card-meta">{pitfallMeta(episode)}</p>
+      <PitfallPaths episode={episode} />
       <Button size="xs" variant="outline" onClick={() => onInspect(episode)}>Inspect pitfall</Button>
     </article>
   );

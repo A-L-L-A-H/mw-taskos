@@ -33,12 +33,20 @@ export interface AiAnalysisResult {
   readonly error?: string;
 }
 
+function envString(key: string, fallback: string): string {
+  return process.env[key] ?? fallback;
+}
+
 export function resolveAiConfig(override?: Partial<AiAdvisorConfig>): AiAdvisorConfig {
   return {
-    baseUrl: (override?.baseUrl ?? process.env.TASKOS_AI_BASE_URL ?? "http://127.0.0.1:3425/v1").replace(/\/+$/, ""),
-    model: override?.model ?? process.env.TASKOS_AI_MODEL ?? "group/never-stuck",
-    apiKey: override?.apiKey ?? process.env.TASKOS_AI_API_KEY ?? "magpie",
+    baseUrl: trimTrailingSlash(override?.baseUrl ?? envString("TASKOS_AI_BASE_URL", "http://127.0.0.1:3425/v1")),
+    model: override?.model ?? envString("TASKOS_AI_MODEL", "group/never-stuck"),
+    apiKey: override?.apiKey ?? envString("TASKOS_AI_API_KEY", "magpie"),
   };
+}
+
+function trimTrailingSlash(value: string): string {
+  return value.replace(/\/+$/, "");
 }
 
 function providerLabel(baseUrl: string): string {
@@ -103,8 +111,26 @@ export async function probeAiProvider(override?: Partial<AiAdvisorConfig>): Prom
   };
 }
 
+function extractLeases(leases: ObservatorySnapshot["leases"]) {
+  return leases.slice(0, 8);
+}
+function extractHeartbeats(heartbeats: ObservatorySnapshot["heartbeats"]) {
+  return heartbeats.slice(0, 8);
+}
+function extractEpisodes(episodes: ObservatorySnapshot["episodes"]) {
+  return episodes.slice(0, 6);
+}
+function extractServices(services: ObservatorySnapshot["services"]) {
+  return services.filter((s) => s.online).map((s) => `${s.id}:${s.port}`);
+}
+function extractDirtyRepos(repos: ObservatorySnapshot["repos"]) {
+  return repos.filter((r) => r.dirtyCount > 0).map((r) => `${r.name}(${r.dirtyCount})`).slice(0, 12);
+}
+
 function buildCompactContext(snapshot: ObservatorySnapshot, planId?: string): string {
-  const plan = (planId ? snapshot.plans.find((p) => p.planId === planId) : undefined) ?? snapshot.plans[0];
+  const plan = (planId
+    ? snapshot.plans.find((p) => p.planId === planId)
+    : undefined) ?? snapshot.plans[0];
   const compact = {
     repoRoot: snapshot.repoRoot,
     plan: plan
@@ -117,11 +143,11 @@ function buildCompactContext(snapshot: ObservatorySnapshot, planId?: string): st
           blockedTasks: plan.tasks.filter((t) => t.status === "blocked").slice(0, 8),
         }
       : null,
-    activeLeases: snapshot.leases.slice(0, 8),
-    recentHeartbeats: snapshot.heartbeats.slice(0, 8),
-    recentEpisodes: snapshot.episodes.slice(0, 6),
-    servicesOnline: snapshot.services.filter((s) => s.online).map((s) => `${s.id}:${s.port}`),
-    dirtyRepos: snapshot.repos.filter((r) => r.dirtyCount > 0).map((r) => `${r.name}(${r.dirtyCount})`).slice(0, 12),
+    activeLeases: extractLeases(snapshot.leases),
+    recentHeartbeats: extractHeartbeats(snapshot.heartbeats),
+    recentEpisodes: extractEpisodes(snapshot.episodes),
+    servicesOnline: extractServices(snapshot.services),
+    dirtyRepos: extractDirtyRepos(snapshot.repos),
     detectedAgents: snapshot.detectedAgents,
   };
   return JSON.stringify(compact, null, 2);
@@ -130,11 +156,22 @@ function buildCompactContext(snapshot: ObservatorySnapshot, planId?: string): st
 function promptForMode(mode: AnalysisMode, userPrompt?: string): string {
   switch (mode) {
     case "diagnose":
-      return "Diagnose stalled tasks, blocked dependencies, active lease conflicts, dirty repos, and recent failure episodes. Give concrete CLI next steps.";
+      return [
+        "Diagnose stalled tasks, blocked dependencies, active lease conflicts,",
+        "dirty repos, and recent failure episodes.",
+        "Give concrete CLI next steps.",
+      ].join(" ");
     case "dispatch":
-      return "Recommend exact parallel worker dispatch for the current ready frontier without file-ownership conflicts, specifying fast/standard/deep capability tiers.";
+      return [
+        "Recommend exact parallel worker dispatch for the current ready frontier",
+        "without file-ownership conflicts, specifying fast/standard/deep",
+        "capability tiers.",
+      ].join(" ");
     case "health":
-      return "Summarize overall workspace velocity, online services vs offline dependencies, and top operational risks in concise bullet points.";
+      return [
+        "Summarize overall workspace velocity, online services vs offline",
+        "dependencies, and top operational risks in concise bullet points.",
+      ].join(" ");
     default:
       return userPrompt?.trim() || "Summarize current plan progress and next priority actions.";
   }
@@ -180,12 +217,18 @@ export async function analyzeWorkspaceWithAi(
         messages: [
           {
             role: "system",
-            content:
-              "You are the MoonWitness Plan-TaskOS Advisor. Answer concisely using ONLY facts from the live WorkGraph snapshot JSON.",
+            content: [
+              "You are the MoonWitness Plan-TaskOS Advisor.",
+              "Answer concisely using ONLY facts from the live",
+              "WorkGraph snapshot JSON.",
+            ].join(" "),
           },
           {
             role: "user",
-            content: `${promptForMode(mode, request.prompt)}\n\nSNAPSHOT:\n${buildCompactContext(snapshot, request.planId)}`,
+            content: [
+              promptForMode(mode, request.prompt),
+              "\n\nSNAPSHOT:\n" + buildCompactContext(snapshot, request.planId),
+            ],
           },
         ],
       }),

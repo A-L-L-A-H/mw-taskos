@@ -48,6 +48,28 @@ function log(message: string): void {
   process.stderr.write(`[plan-taskos-mcp] ${message}\n`);
 }
 
+function respondToToolCall(req: JsonRpcRequest, ctx: Parameters<typeof callTool>[2]): void {
+  const name = String(req.params?.name ?? "");
+  const args = (req.params?.arguments as Record<string, unknown> | undefined) ?? {};
+  void callTool(name, args, ctx).then((outcome) => {
+    if (outcome.ok) {
+      respond(req.id ?? null, { content: [{ type: "text", text: JSON.stringify(outcome.result, null, 2) }] });
+    } else {
+      respond(req.id ?? null, undefined, { code: -32000, message: outcome.error });
+    }
+  });
+}
+
+function respondToListTools(id: JsonRpcRequest["id"]): void {
+  respond(id ?? null, {
+    tools: MCP_TOOLS.map((t) => ({
+      name: t.name,
+      description: t.description,
+      inputSchema: t.inputSchema,
+    })),
+  });
+}
+
 function handleRequest(req: JsonRpcRequest, ctx: Parameters<typeof callTool>[2]): { shutdown: boolean } {
   switch (req.method) {
     case "initialize": {
@@ -63,25 +85,11 @@ function handleRequest(req: JsonRpcRequest, ctx: Parameters<typeof callTool>[2])
       return { shutdown: false };
     }
     case "tools/list": {
-      respond(req.id ?? null, {
-        tools: MCP_TOOLS.map((t) => ({
-          name: t.name,
-          description: t.description,
-          inputSchema: t.inputSchema,
-        })),
-      });
+      respondToListTools(req.id);
       return { shutdown: false };
     }
     case "tools/call": {
-      const name = String(req.params?.name ?? "");
-      const args = (req.params?.arguments as Record<string, unknown> | undefined) ?? {};
-      void callTool(name, args, ctx).then((outcome) => {
-        if (outcome.ok) {
-          respond(req.id ?? null, { content: [{ type: "text", text: JSON.stringify(outcome.result, null, 2) }] });
-        } else {
-          respond(req.id ?? null, undefined, { code: -32000, message: outcome.error });
-        }
-      });
+      respondToToolCall(req, ctx);
       return { shutdown: false };
     }
     case "shutdown":

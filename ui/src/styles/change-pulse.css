@@ -1,0 +1,59 @@
+/* Change pulse + loading skeleton. */
+
+.obs-change-pulse {
+  display: block;
+  min-width: 0;
+}
+
+.obs-change-pulse[data-pulse='on'] {
+  animation: obs-pulse-once 600ms var(--obs-motion-ease, ease-out) 1;
+}
+
+@keyframes obs-pulse-once {
+  0% {
+    outline: 2px solid var(--mw-primary);
+    outline-offset: 0;
+    background-color: color-mix(in srgb, var(--mw-primary) 14%, transparent);
+  }
+  100% {
+    outline: 2px solid transparent;
+    outline-offset: 6px;
+    background-color: transparent;
+  }
+}
+
+.obs-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mw-space-2);
+  padding: var(--mw-space-2) 0;
+}
+
+.obs-skeleton-row {
+  height: 42px;
+  border: 1px solid var(--mw-border-subtle);
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--mw-ink) 4%, transparent) 0%,
+    color-mix(in srgb, var(--mw-ink) 10%, transparent) 50%,
+    color-mix(in srgb, var(--mw-ink) 4%, transparent) 100%
+  );
+  background-size: 200% 100%;
+  animation: obs-skeleton-shimmer 1.4s linear infinite;
+}
+
+@keyframes obs-skeleton-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obs-change-pulse[data-pulse='on'],
+  .obs-skeleton-row {
+    animation: none;
+  }
+}

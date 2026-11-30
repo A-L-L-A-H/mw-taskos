@@ -46,7 +46,8 @@ export function recordAgentHeartbeat(
 
   store.transactionImmediate((tx) => {
     tx.run(
-      "INSERT INTO agent_heartbeats (heartbeat_id, agent_runtime, session_id, task_urn, status, note, model_tier, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
+      "INSERT INTO agent_heartbeats (heartbeat_id, agent_runtime, session_id, task_urn," +
+        " status, note, model_tier, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
       id,
       input.agentRuntime,
       input.sessionId,
@@ -72,7 +73,8 @@ export function recordAgentHeartbeat(
 
 export function listRecentHeartbeats(store: BrainStorageDriver, limit = 30): HeartbeatRecord[] {
   return store.all(
-    "SELECT heartbeat_id, agent_runtime, session_id, task_urn, status, note, model_tier, recorded_at FROM agent_heartbeats ORDER BY recorded_at DESC LIMIT ?;",
+    "SELECT heartbeat_id, agent_runtime, session_id, task_urn, status, note, model_tier," +
+      " recorded_at FROM agent_heartbeats ORDER BY recorded_at DESC LIMIT ?;",
     limit
   ) as HeartbeatRecord[];
 }
@@ -149,7 +151,9 @@ export async function cmdLease(
     process.stdout.write("no active leases\n");
     return;
   }
-  const lines = leases.map((l) => `${l.taskUrn} | agent=${l.agentRuntime} session=${l.sessionId} expires=${l.expiresAt}`);
+  const lines = leases.map(
+    (l) => `${l.taskUrn} | agent=${l.agentRuntime} session=${l.sessionId} expires=${l.expiresAt}`
+  );
   process.stdout.write(`${lines.join("\n")}\n`);
 }
 
@@ -168,6 +172,42 @@ export async function cmdVerifyWorkspace(
   if (!result.ok) process.exitCode = 1;
 }
 
+async function buildWatchSnapshot(
+  repoRoot: string,
+  planId: string | undefined,
+  store: BrainStorageDriver
+): Promise<{
+  timestamp: string;
+  plan_id: string;
+  done: number;
+  total: number;
+  frontier: string[];
+  active_leases: number;
+  heartbeats: HeartbeatRecord[];
+}> {
+  const bundle = planId
+    ? await loadPlanBundle(repoRoot, planId)
+    : (await discoverPlans(repoRoot))[0] ?? null;
+  if (!bundle) throw new Error(`plan not found: ${planId ?? "(none)"}`);
+  const tasks = bundle.waves.flatMap((w) => w.tasks);
+  const done = tasks.filter(
+    (t) => t.lifecycle.status === "done" || t.lifecycle.status === "skipped"
+  ).length;
+  const dag = buildWorkGraphDag(tasks);
+  const frontier = selectDisjointFrontier(dag, 6).map((n) => n.code);
+  const leases = await listActiveLeases(store);
+  const heartbeats = listRecentHeartbeats(store, 5);
+  return {
+    timestamp: new Date().toISOString(),
+    plan_id: bundle.manifest.plan_id,
+    done,
+    total: tasks.length,
+    frontier,
+    active_leases: leases.length,
+    heartbeats,
+  };
+}
+
 export async function cmdWatch(
   repoRoot: string,
   args: OpsCliArgs,
@@ -179,30 +219,17 @@ export async function cmdWatch(
   const intervalMs = Math.max(1000, Number(args.flags.interval ?? 3) * 1000);
 
   const renderOnce = async () => {
-    const bundle = planId ? await loadPlanBundle(repoRoot, planId) : (await discoverPlans(repoRoot))[0] ?? null;
-    if (!bundle) throw new Error(`plan not found: ${planId ?? "(none)"}`);
-    const tasks = bundle.waves.flatMap((w) => w.tasks);
-    const done = tasks.filter((t) => t.lifecycle.status === "done" || t.lifecycle.status === "skipped").length;
-    const dag = buildWorkGraphDag(tasks);
-    const frontier = selectDisjointFrontier(dag, 6).map((n) => n.code);
-    const leases = await listActiveLeases(store);
-    const heartbeats = listRecentHeartbeats(store, 5);
-    const snapshot = {
-      timestamp: new Date().toISOString(),
-      plan_id: bundle.manifest.plan_id,
-      done,
-      total: tasks.length,
-      frontier,
-      active_leases: leases.length,
-      heartbeats,
-    };
+    const snapshot = await buildWatchSnapshot(repoRoot, planId, store);
     if (json) {
       process.stdout.write(`${JSON.stringify(snapshot)}\n`);
       return;
     }
+    const heartbeats = snapshot.heartbeats;
     const hbLine = heartbeats.map((h) => `${h.agent_runtime}:${h.status}`).join(", ") || "none";
+    const frontier = snapshot.frontier.join(", ");
     process.stdout.write(
-      `[${snapshot.timestamp}] ${snapshot.plan_id} ${done}/${tasks.length} | frontier=[${frontier.join(", ")}] | leases=${leases.length} | agents=[${hbLine}]\n`
+      `[${snapshot.timestamp}] ${snapshot.plan_id} ${snapshot.done}/${snapshot.total}` +
+        ` | frontier=[${frontier}] | leases=${snapshot.active_leases} | agents=[${hbLine}]\n`
     );
   };
 

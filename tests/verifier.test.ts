@@ -15,7 +15,7 @@ describe("runner/verifier: runCompositeVerifier and formatVerifierOutput", () =>
 
   beforeEach(async () => {
     tempRepoRoot = await mkdtemp(join(tmpdir(), "plan-taskos-test-repo-"));
-    await initializeTestRepo(tempRepoRoot);
+    await initializeTestRepo(tempRepoRoot, PLAN_ID);
 
     // Create brain DB at the expected location
     const brainDir = join(tempRepoRoot, ".plan", ".brain");
@@ -31,48 +31,51 @@ describe("runner/verifier: runCompositeVerifier and formatVerifierOutput", () =>
     try { await rm(tempRepoRoot, { recursive: true, force: true }); } catch (e) { void e; }
   });
 
-  async function initializeTestRepo(repoPath: string) {
-    const { execSync } = await import("node:child_process");
-    execSync("git init", { cwd: repoPath, encoding: "utf8" });
-    execSync("git config user.name 'Test User'", { cwd: repoPath, encoding: "utf8" });
-    execSync("git config user.email 'test@example.com'", { cwd: repoPath, encoding: "utf8" });
-    execSync('git config core.hooksPath /dev/null', { cwd: repoPath, encoding: "utf8" });
-    execSync("git checkout -b dev", { cwd: repoPath, encoding: "utf8" });
+async function initializeTestRepo(repoPath: string, planId: string) {
+  await initGitRepo(repoPath);
+  await writeWorkspaceManifest(repoPath, planId);
+  await setupTaskosRepo(repoPath);
+  await setupXvRepo(repoPath);
+  await writeCITemplates(repoPath);
+}
 
-    // workspace.json at repo root - use the structure verifier expects (camelCase keys, per-repo defaultBranch)
-    const workspaceManifest = {
-      schemaVersion: "1.1.0",
-      workspace: "moonwitness",
-      organization: "A-L-L-A-H",
-      repositories: [
-        { name: "mw-taskos", github: "A-L-L-A-H/mw-taskos", port: 4550, defaultBranch: "dev" },
-        { name: "mw-xv", github: "A-L-L-A-H/mw-xv", port: 3000, defaultBranch: "dev" },
-      ],
-    };
-    await writeFile(join(repoPath, "workspace.json"), JSON.stringify(workspaceManifest, null, 2), "utf8");
+async function initGitRepo(repoPath: string) {
+  const { execSync } = await import("node:child_process");
+  execSync("git init", { cwd: repoPath, encoding: "utf8" });
+  execSync("git config user.name 'Test User'", { cwd: repoPath, encoding: "utf8" });
+  execSync("git config user.email 'test@example.com'", { cwd: repoPath, encoding: "utf8" });
+  execSync('git config core.hooksPath /dev/null', { cwd: repoPath, encoding: "utf8" });
+  execSync("git checkout -b dev", { cwd: repoPath, encoding: "utf8" });
+}
 
-    // mw-taskos subdir
-    const taskosDir = join(repoPath, "mw-taskos");
-    await mkdir(taskosDir, { recursive: true });
-    execSync("git init", { cwd: taskosDir, encoding: "utf8" });
-    execSync("git config user.name 'Test User'", { cwd: taskosDir, encoding: "utf8" });
-    execSync("git config user.email 'test@example.com'", { cwd: taskosDir, encoding: "utf8" });
-    execSync('git config core.hooksPath /dev/null', { cwd: taskosDir, encoding: "utf8" });
-    execSync("git checkout -b dev", { cwd: taskosDir, encoding: "utf8" });
-    execSync("git remote add origin https://github.com/A-L-L-A-H/mw-taskos.git", { cwd: taskosDir, encoding: "utf8" });
+async function writeWorkspaceManifest(repoPath: string, _planId: string) {
+  const workspaceManifest = {
+    schemaVersion: "1.1.0",
+    workspace: "moonwitness",
+    organization: "A-L-L-A-H",
+    repositories: [
+      { name: "mw-taskos", github: "A-L-L-A-H/mw-taskos", port: 4550, defaultBranch: "dev" },
+      { name: "mw-xv", github: "A-L-L-A-H/mw-xv", port: 3000, defaultBranch: "dev" },
+    ],
+  };
+  await writeFile(join(repoPath, "workspace.json"), JSON.stringify(workspaceManifest, null, 2), "utf8");
+}
 
-    // package.json
-    await writeFile(join(taskosDir, "package.json"), JSON.stringify({
-      name: "mw-taskos",
-      version: "1.0.0",
-      scripts: { test: "vitest run", typecheck: "tsc --noEmit" },
-    }), "utf8");
+async function setupTaskosRepo(repoPath: string) {
+  const { execSync } = await import("node:child_process");
+  const taskosDir = join(repoPath, "mw-taskos");
+  await mkdir(taskosDir, { recursive: true });
+  await initGitRepo(taskosDir);
+  execSync("git remote add origin https://github.com/A-L-L-A-H/mw-taskos.git", { cwd: taskosDir, encoding: "utf8" });
 
-    // bun.lock (lockfile)
-    await writeFile(join(taskosDir, "bun.lock"), "lockfile v1\n", "utf8");
+  await writeFile(join(taskosDir, "package.json"), JSON.stringify({
+    name: "mw-taskos",
+    version: "1.0.0",
+    scripts: { test: "vitest run", typecheck: "tsc --noEmit" },
+  }), "utf8");
+  await writeFile(join(taskosDir, "bun.lock"), "lockfile v1\n", "utf8");
 
-    // README.md with required sections
-    await writeFile(join(taskosDir, "README.md"), `# mw-taskos
+  await writeFile(join(taskosDir, "README.md"), `# mw-taskos
 
 ## What it does
 TaskOS CLI.
@@ -87,9 +90,8 @@ bun test
 None
 `, "utf8");
 
-    // .github/workflows/ci.yml with gitleaks
-    await mkdir(join(taskosDir, ".github", "workflows"), { recursive: true });
-    await writeFile(join(taskosDir, ".github", "workflows", "ci.yml"), `
+  await mkdir(join(taskosDir, ".github", "workflows"), { recursive: true });
+  await writeFile(join(taskosDir, ".github", "workflows", "ci.yml"), `
 name: CI
 on: [push, pull_request]
 jobs:
@@ -101,34 +103,30 @@ jobs:
       - run: bun test
 `, "utf8");
 
-    // LICENSE, CONTRIBUTING, SECURITY, .env.example, .gitignore
-    await writeFile(join(taskosDir, "LICENSE"), "MIT\n", "utf8");
-    await writeFile(join(taskosDir, "CONTRIBUTING.md"), "# Contributing\n", "utf8");
-    await writeFile(join(taskosDir, "SECURITY.md"), "# Security\n", "utf8");
-    await writeFile(join(taskosDir, ".env.example"), "# env\n", "utf8");
-    await writeFile(join(taskosDir, ".gitignore"), "node_modules\n", "utf8");
+  await writeFile(join(taskosDir, "LICENSE"), "MIT\n", "utf8");
+  await writeFile(join(taskosDir, "CONTRIBUTING.md"), "# Contributing\n", "utf8");
+  await writeFile(join(taskosDir, "SECURITY.md"), "# Security\n", "utf8");
+  await writeFile(join(taskosDir, ".env.example"), "# env\n", "utf8");
+  await writeFile(join(taskosDir, ".gitignore"), "node_modules\n", "utf8");
 
-    // Initial commit
-    execSync("git add -A", { cwd: taskosDir, encoding: "utf8" });
-    execSync('git commit -m "initial"', { cwd: taskosDir, encoding: "utf8" });
+  execSync("git add -A", { cwd: taskosDir, encoding: "utf8" });
+  execSync('git commit -m "initial"', { cwd: taskosDir, encoding: "utf8" });
+}
 
-    // mw-xv subdir (minimal)
-    const xvDir = join(repoPath, "mw-xv");
-    await mkdir(xvDir, { recursive: true });
-    execSync("git init", { cwd: xvDir, encoding: "utf8" });
-    execSync("git config user.name 'Test User'", { cwd: xvDir, encoding: "utf8" });
-    execSync("git config user.email 'test@example.com'", { cwd: xvDir, encoding: "utf8" });
-    execSync('git config core.hooksPath /dev/null', { cwd: xvDir, encoding: "utf8" });
-    execSync("git checkout -b dev", { cwd: xvDir, encoding: "utf8" });
-    execSync("git remote add origin https://github.com/A-L-L-A-H/mw-xv.git", { cwd: xvDir, encoding: "utf8" });
+async function setupXvRepo(repoPath: string) {
+  const { execSync } = await import("node:child_process");
+  const xvDir = join(repoPath, "mw-xv");
+  await mkdir(xvDir, { recursive: true });
+  await initGitRepo(xvDir);
+  execSync("git remote add origin https://github.com/A-L-L-A-H/mw-xv.git", { cwd: xvDir, encoding: "utf8" });
 
-    await writeFile(join(xvDir, "package.json"), JSON.stringify({
-      name: "mw-xv",
-      version: "1.0.0",
-      scripts: { test: "vitest run" },
-    }), "utf8");
-    await writeFile(join(xvDir, "bun.lock"), "lockfile v1\n", "utf8");
-    await writeFile(join(xvDir, "README.md"), `# mw-xv
+  await writeFile(join(xvDir, "package.json"), JSON.stringify({
+    name: "mw-xv",
+    version: "1.0.0",
+    scripts: { test: "vitest run" },
+  }), "utf8");
+  await writeFile(join(xvDir, "bun.lock"), "lockfile v1\n", "utf8");
+  await writeFile(join(xvDir, "README.md"), `# mw-xv
 
 ## What it does
 XV app.
@@ -142,8 +140,8 @@ bun test on port 3000
 ## Notes
 None
 `, "utf8");
-    await mkdir(join(xvDir, ".github", "workflows"), { recursive: true });
-    await writeFile(join(xvDir, ".github", "workflows", "ci.yml"), `
+  await mkdir(join(xvDir, ".github", "workflows"), { recursive: true });
+  await writeFile(join(xvDir, ".github", "workflows", "ci.yml"), `
 name: CI
 on: [push]
 jobs:
@@ -154,18 +152,31 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
       - run: bun test
 `, "utf8");
-    await writeFile(join(xvDir, "LICENSE"), "MIT\n", "utf8");
-    await writeFile(join(xvDir, "CONTRIBUTING.md"), "# Contributing\n", "utf8");
-    await writeFile(join(xvDir, "SECURITY.md"), "# Security\n", "utf8");
-    await writeFile(join(xvDir, ".env.example"), "# env\n", "utf8");
-    await writeFile(join(xvDir, ".gitignore"), "node_modules\n", "utf8");
-    execSync("git add -A", { cwd: xvDir, encoding: "utf8" });
-    execSync('git commit -m "initial"', { cwd: xvDir, encoding: "utf8" });
+  await writeFile(join(xvDir, "LICENSE"), "MIT\n", "utf8");
+  await writeFile(join(xvDir, "CONTRIBUTING.md"), "# Contributing\n", "utf8");
+  await writeFile(join(xvDir, "SECURITY.md"), "# Security\n", "utf8");
+  await writeFile(join(xvDir, ".env.example"), "# env\n", "utf8");
+  await writeFile(join(xvDir, ".gitignore"), "node_modules\n", "utf8");
+  execSync("git add -A", { cwd: xvDir, encoding: "utf8" });
+  execSync('git commit -m "initial"', { cwd: xvDir, encoding: "utf8" });
+}
 
-    // Root CI templates
-    const templatesDir = join(repoPath, ".github", "workflow-templates");
-    await mkdir(templatesDir, { recursive: true });
-    await writeFile(join(templatesDir, "ci-bun.yml"), `
+async function writeCITemplates(repoPath: string) {
+  const templatesDir = join(repoPath, ".github", "workflow-templates");
+  await mkdir(templatesDir, { recursive: true });
+  await writeCiTemplate(templatesDir, "ci-bun.yml", ciBunYml);
+  await writeCiTemplate(templatesDir, "ci-go.yml", ciGoYml);
+  await writeCiTemplate(templatesDir, "ci-rust.yml", ciRustYml);
+  await writeCiTemplate(templatesDir, "ci-python.yml", ciPythonYml);
+  await writeCiTemplate(templatesDir, "ci-expo.yml", ciExpoYml);
+  await writeCiTemplate(templatesDir, "ci-data.yml", ciDataYml);
+}
+
+async function writeCiTemplate(dir: string, name: string, content: string) {
+  await writeFile(join(dir, name), content, "utf8");
+}
+
+const ciBunYml = `
 name: CI (Bun)
 on: [push]
 jobs:
@@ -175,8 +186,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: gitleaks/gitleaks-action@v2
       - run: bun audit --audit-level high
-`, "utf8");
-    await writeFile(join(templatesDir, "ci-go.yml"), `
+`;
+
+const ciGoYml = `
 name: CI (Go)
 on: [push]
 jobs:
@@ -187,8 +199,9 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
       - uses: securego/gosec@master
       - run: govulncheck ./...
-`, "utf8");
-    await writeFile(join(templatesDir, "ci-rust.yml"), `
+`;
+
+const ciRustYml = `
 name: CI (Rust)
 on: [push]
 jobs:
@@ -198,10 +211,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: gitleaks/gitleaks-action@v2
       - run: cargo audit
-`, "utf8");
+`;
 
-    // Additional CI templates required by verifier
-    await writeFile(join(templatesDir, "ci-python.yml"), `
+const ciPythonYml = `
 name: CI (Python)
 on: [push]
 jobs:
@@ -212,8 +224,9 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
       - run: pip-audit
       - run: bandit -r .
-`, "utf8");
-    await writeFile(join(templatesDir, "ci-expo.yml"), `
+`;
+
+const ciExpoYml = `
 name: CI (Expo)
 on: [push]
 jobs:
@@ -223,8 +236,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: gitleaks/gitleaks-action@v2
       - run: npm audit
-`, "utf8");
-    await writeFile(join(templatesDir, "ci-data.yml"), `
+`;
+
+const ciDataYml = `
 name: CI (Data)
 on: [push]
 jobs:
@@ -233,8 +247,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: gitleaks/gitleaks-action@v2
-`, "utf8");
-  }
+`;
 
   it("runCompositeVerifier passes on a clean workspace with all required files", async () => {
     const result = await runCompositeVerifier({ repoRoot: tempRepoRoot });
@@ -293,7 +306,10 @@ jobs:
       - run: bun test
 `, "utf8");
     const { execSync } = await import("node:child_process");
-    execSync("git add .github/workflows/ci.yml && git commit -m \"remove gitleaks\"", { cwd: taskosDir, encoding: "utf8" });
+    execSync(
+      "git add .github/workflows/ci.yml && git commit -m \"remove gitleaks\"",
+      { cwd: taskosDir, encoding: "utf8" }
+    );
 
     const result = await runCompositeVerifier({ repoRoot: tempRepoRoot });
     expect(result.ok).toBe(false);

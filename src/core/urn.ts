@@ -1,5 +1,10 @@
-const WORK_URN_PATTERN =
-  /^urn:mw:work:([a-z0-9][a-z0-9-]{0,63})\/([a-z0-9][a-z0-9-]{0,63}):([a-z0-9][a-z0-9-]{1,63})(?::([A-Za-z][A-Za-z0-9_-]{0,63}))?(?:\/([A-Za-z][A-Za-z0-9_-]{0,63}))?(?:#([A-Za-z][A-Za-z0-9_-]{0,63}))?$/;
+const WORK_URN_PATTERN = new RegExp(
+  "^urn:mw:work:" +
+    "([a-z0-9][a-z0-9-]{0,63})/([a-z0-9][a-z0-9-]{0,63}):([a-z0-9][a-z0-9-]{1,63})" +
+    "(?::([A-Za-z][A-Za-z0-9_-]{0,63}))?" +
+    "(?:/([A-Za-z][A-Za-z0-9_-]{0,63}))?" +
+    "(?:#([A-Za-z][A-Za-z0-9_-]{0,63}))?$"
+);
 
 export interface BuildWorkUrnInput {
   org: string;

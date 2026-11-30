@@ -60,6 +60,48 @@
   overflow-x: auto;
 }
 
+@keyframes obs-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.obs-card-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.obs-agent-dot {
+  flex: 0 0 auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--mw-ui-success, #15803d);
+}
+
+/* A member seen in the last minute breathes; warm is steady; stale fades out. */
+.obs-card[data-freshness="fresh"] .obs-agent-dot {
+  animation: obs-breathe 2s ease-in-out infinite;
+}
+
+.obs-card[data-freshness="warm"] .obs-agent-dot {
+  background: var(--mw-ui-warning, #b45309);
+  animation: none;
+}
+
+.obs-card[data-freshness="stale"] .obs-agent-dot {
+  background: var(--mw-ui-text-muted, #6b7280);
+  opacity: 0.4;
+  animation: none;
+}
+
 @media (max-width: 720px) {
   .obs-swarm-thread-detail {
     grid-template-columns: 1fr;
@@ -78,5 +120,10 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .obs-agent-dot {
+    animation: none !important;
+    opacity: 1 !important;
   }
 }

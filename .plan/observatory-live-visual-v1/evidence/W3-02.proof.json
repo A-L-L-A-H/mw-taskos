@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W3/W3-02",
+  "code": "W3-02",
+  "parent_proof_hashes": [
+    "2d77e0aef19b118cde56e8e33a429fea8b3e1289ec3f79b413e81bbc6002573d",
+    "56cd1b3edfa87d8de5ee3617e692d6974048429ac249d1638d5748c0c3d181e4"
+  ],
+  "commands": [
+    {
+      "cmd": "bunx vitest run --config test/vitest.config.ts tests/obs-proofchain.test.ts",
+      "exit_code": 0,
+      "duration_ms": 1704,
+      "stdout_sha256": "7df086beb39058f15488d0f48a9d10ad78562bbb4533695d1b30796c3a4e53f7",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90mZ:/repo/mw-taskos\u001b[39m\n\n \u001b[32m✓\u001b[39m tests/obs-proofchain.test.ts \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 6\u001b[2mms\u001b[22m\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 13:49:48\n\u001b[2m   Duration \u001b[22m 315ms\u001b[2m (import 48%, transform 1"
+    }
+  ],
+  "diff_files": [
+    "ui/src/components/ProofChainView.tsx",
+    "ui/src/styles/proof-chain.css",
+    ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md",
+    ".plan/observatory-live-visual-v1/evidence/W0-01.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W0-02.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W0-03.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W0-04.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W1-01.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W1-02.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W1-03.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W1-04.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W1-05.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W2-01.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W2-02.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W2-03.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W2-04.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/W3-01.proof.json",
+    ".plan/observatory-live-visual-v1/evidence/evidence-ledger.json",
+    ".plan/observatory-live-visual-v1/manifest.json",
+    ".plan/observatory-live-visual-v1/specs/W0.md",
+    ".plan/observatory-live-visual-v1/specs/W1.md",
+    ".plan/observatory-live-visual-v1/specs/W2.md",
+    ".plan/observatory-live-visual-v1/specs/W3.md",
+    ".plan/observatory-live-visual-v1/waves/W0.json",
+    ".plan/observatory-live-visual-v1/waves/W1.json",
+    ".plan/observatory-live-visual-v1/waves/W2.json",
+    ".plan/observatory-live-visual-v1/waves/W3.json",
+    "tests/obs-proofchain.test.ts"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "ProofChainView sets data-sealed on each proof link",
+      "satisfied": true
+    },
+    {
+      "criterion": "proof-chain.css declares obs-link-seal keyframes",
+      "satisfied": true
+    },
+    {
+      "criterion": "tests/obs-proofchain.test.ts exits 0",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "deep",
+  "agent_runtime": "cli",
+  "verified_at": "2026-11-30T06:49:47.253Z",
+  "envelope_sha256": "8ce856edd6e55540bb87023c99e6dde6d278853da1898e9a80f4d2ff09690b07"
+}

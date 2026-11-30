@@ -132,8 +132,17 @@ describe("orm-http adapter (Wave 4)", () => {
     expect(JSON.parse(capturedBody)).toEqual(payload);
   });
 
-  it("posts work-contract to /projects/:id/tasks/:code/work-contract", async () => {
-    const t = task("T01", { lifecycle: { status: "in_progress", delivery_stage: "local", attempts: 2, model_tier: "neon" } });
+  it(
+    "posts work-contract to /projects/:id/tasks/:code/work-contract",
+    async () => {
+    const t = task("T01", {
+      lifecycle: {
+        status: "in_progress",
+        delivery_stage: "local",
+        attempts: 2,
+        model_tier: "neon",
+      },
+    });
     const payload = buildWorkContractPayload(t, "neon");
     expect(payload.task_urn).toContain("W1/T01");
     expect(payload.model_tier).toBe("neon");

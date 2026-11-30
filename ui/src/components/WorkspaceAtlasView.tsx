@@ -5,6 +5,7 @@ import { Input } from "@moonwitness/ui/components/input";
 import { Panel } from "@moonwitness/ui/components/panel";
 import type { WorkspaceRegistry, WorkspaceRegistryEntry } from "../types";
 import { AtlasEntryCard } from "./AtlasEntryCard";
+import { useRegistryActions } from "./useRegistryActions";
 import "./../styles/workspace-atlas.css";
 
 interface Props {
@@ -13,57 +14,57 @@ interface Props {
   readonly onRefresh: () => void;
 }
 
-function readErrorMessage(text: string, status: number): string {
-  const trimmed = text.trim();
-  if (trimmed === "") return `Request failed with HTTP ${status}.`;
-  try {
-    const parsed: unknown = JSON.parse(trimmed);
-    if (parsed && typeof parsed === "object" && "error" in parsed) {
-      const value = (parsed as { error?: unknown }).error;
-      if (typeof value === "string" && value.trim() !== "") return value;
-    }
-  } catch {
-    // The server does not always return JSON.
+function filterEntries(entries: readonly WorkspaceRegistryEntry[], query: string) {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return entries;
+  return entries.filter((entry) =>
+    `${entry.path} ${entry.name} ${entry.kind}`.toLowerCase().includes(needle)
+  );
+}
+
+function ScanButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  return (
+    <Button size="xs" variant="outline" disabled={busy} onClick={onClick}>
+      Scan OS
+    </Button>
+  );
+}
+
+function EntryGrid({ entries, activeWorkspace, busy, onSelect }: {
+  entries: readonly WorkspaceRegistryEntry[];
+  activeWorkspace: string;
+  busy: boolean;
+  onSelect: (entry: WorkspaceRegistryEntry) => void;
+}) {
+  if (entries.length === 0) {
+    return (
+      <EmptyState
+        title="No workspace entries"
+        description="Run Scan OS to discover local workspaces, or adjust the filter."
+        headingLevel={3}
+      />
+    );
   }
-  return trimmed.slice(0, 240);
+  return (
+    <div className="obs-atlas-grid">
+      {entries.map((entry) => (
+        <AtlasEntryCard
+          key={entry.path}
+          entry={entry}
+          active={entry.path === activeWorkspace}
+          busy={busy}
+          onSelect={onSelect}
+        />
+      ))}
+    </div>
+  );
 }
 
 export function WorkspaceAtlasView({ registry, activeWorkspace, onRefresh }: Props) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-
+  const { busy, error, result, postRegistry, handleSelect } = useRegistryActions(onRefresh);
   const entries = registry?.entries ?? [];
-  const needle = query.trim().toLowerCase();
-  const visible = entries.filter((entry) =>
-    needle === "" || `${entry.path} ${entry.name} ${entry.kind}`.toLowerCase().includes(needle)
-  );
-
-  const postRegistry = async (label: string, url: string, payload?: unknown) => {
-    setBusy(true);
-    setError(null);
-    setResult(null);
-    try {
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: payload ? JSON.stringify(payload) : "{}",
-      });
-      const text = await response.text();
-      if (!response.ok) throw new Error(readErrorMessage(text, response.status));
-      setResult(`${label} succeeded.`);
-      onRefresh();
-    } catch (cause) {
-      setError(`${label} failed: ${cause instanceof Error ? cause.message : "network error"}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleSelect = (entry: WorkspaceRegistryEntry) => {
-    void postRegistry("Select workspace", "/api/registry/select", { path: entry.path });
-  };
+  const visible = filterEntries(entries, query);
 
   return (
     <div className="obs-workspace-atlas" style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
@@ -73,9 +74,10 @@ export function WorkspaceAtlasView({ registry, activeWorkspace, onRefresh }: Pro
         surface="default"
         frame="scuffed"
         actions={
-          <Button size="xs" variant="outline" disabled={busy} onClick={() => void postRegistry("Scan OS", "/api/registry/scan")}>
-            Scan OS
-          </Button>
+          <ScanButton
+            busy={busy}
+            onClick={() => void postRegistry("Scan OS", "/api/registry/scan")}
+          />
         }
       >
         {error && <div className="obs-atlas-error" role="alert">{error}</div>}
@@ -91,25 +93,12 @@ export function WorkspaceAtlasView({ registry, activeWorkspace, onRefresh }: Pro
           <span className="obs-card-meta">{visible.length}/{entries.length} shown</span>
         </div>
 
-        {visible.length === 0 ? (
-          <EmptyState
-            title="No workspace entries"
-            description="Run Scan OS to discover local workspaces, or adjust the filter."
-            headingLevel={3}
-          />
-        ) : (
-          <div className="obs-atlas-grid">
-            {visible.map((entry) => (
-              <AtlasEntryCard
-                key={entry.path}
-                entry={entry}
-                active={entry.path === activeWorkspace}
-                busy={busy}
-                onSelect={handleSelect}
-              />
-            ))}
-          </div>
-        )}
+        <EntryGrid
+          entries={visible}
+          activeWorkspace={activeWorkspace}
+          busy={busy}
+          onSelect={handleSelect}
+        />
       </Panel>
     </div>
   );

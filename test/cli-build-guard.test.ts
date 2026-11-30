@@ -74,11 +74,13 @@ describe("plan-taskos root CLI build guard", () => {
       );
       writeFileSync(
         join(fixtureRoot, "tsconfig.json"),
-        '{"compilerOptions":{"target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext","outDir":"dist"},"include":["src/**/*.ts"]}'
+        '{"compilerOptions":{"target":"ES2022","module":"NodeNext",' +
+          '"moduleResolution":"NodeNext","outDir":"dist"},"include":["src/**/*.ts"]}'
       );
       writeFileSync(
         join(fixtureRoot, "tsconfig.check.json"),
-        '{"extends":"./tsconfig.json","compilerOptions":{"noEmit":true},"include":["src/**/*.ts"]}'
+        '{"extends":"./tsconfig.json","compilerOptions":{"noEmit":true},' +
+          '"include":["src/**/*.ts"]}'
       );
       symlinkSync(join(repoRoot, "node_modules"), fixtureNodeModules, "junction");
       mkdirSync(join(scriptsRoot, "build"), { recursive: true });
@@ -109,7 +111,8 @@ describe("plan-taskos root CLI build guard", () => {
 
       if (rootScript.status !== 0) {
         throw new Error(
-          `root script failed\nstdout:\n${rootScript.stdout}\nstderr:\n${rootScript.stderr}\nerror:\n${rootScript.error?.message}`
+          `root script failed\nstdout:\n${rootScript.stdout}\nstderr:\n` +
+            `${rootScript.stderr}\nerror:\n${rootScript.error?.message}`
         );
       }
       expect(rootScript.status).toBe(0);

@@ -126,6 +126,12 @@ function computeDepths(
   return depthCache;
 }
 
+function isPendingDependency(dep: string, nodeByCode: Map<string, DagNode>): boolean {
+  const depNode = nodeByCode.get(dep);
+  if (!depNode) return false;
+  return depNode.state !== "done" && depNode.state !== "skipped";
+}
+
 function computeCriticalPath(nodes: readonly DagNode[]): string[] {
   // Longest remaining pending dependency chain starting from any
   // ready/active node.
@@ -140,9 +146,7 @@ function computeCriticalPath(nodes: readonly DagNode[]): string[] {
     let best: string[] = [];
     if (node) {
       for (const dep of node.dependsOn) {
-        const depNode = nodeByCode.get(dep);
-        if (!depNode) continue;
-        if (depNode.state === "done" || depNode.state === "skipped") continue;
+        if (!isPendingDependency(dep, nodeByCode)) continue;
         const chain = longestChainFrom(dep, visiting);
         if (chain.length > best.length) {
           best = chain;

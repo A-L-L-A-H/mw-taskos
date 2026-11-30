@@ -1,6 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { GitHubTransport, GitHubIssue, GitHubIssueOp, ApplyReport } from "../src/adapters/github.adapter.js";
-import { splitManagedBlock, computeManagedContentHash, planGitHubOperations, applyGitHubOperations, canCloseIssue, parseGitHubIssueToIntakeDraft, MAX_APPLY_BATCH, MANAGED_BEGIN, MANAGED_END, DEFAULT_DELIVERY_CLOSE_POLICY } from "../src/adapters/github.adapter.js";
+import {
+  splitManagedBlock,
+  computeManagedContentHash,
+  planGitHubOperations,
+  applyGitHubOperations,
+  canCloseIssue,
+  parseGitHubIssueToIntakeDraft,
+  MAX_APPLY_BATCH,
+  MANAGED_BEGIN,
+  MANAGED_END,
+  DEFAULT_DELIVERY_CLOSE_POLICY,
+} from "../src/adapters/github.adapter.js";
 import type { LoadedPlanBundle, PlanTaskIR, GitHubFoldMode } from "../src/core/types.js";
 
 describe("adapters/github.adapter: GitHub operations, apply, close gate, intake", () => {
@@ -9,8 +20,24 @@ describe("adapters/github.adapter: GitHub operations, apply, close gate, intake"
     return {
       listIssues: vi.fn().mockResolvedValue([]),
       getIssue: vi.fn().mockResolvedValue({ issueNumber: null }),
-      createIssue: vi.fn().mockResolvedValue({ issueNumber: 1, title: "", body: "", labels: [], state: "open" as const }),
-      updateIssue: vi.fn().mockResolvedValue({ issueNumber: 1, title: "", body: "", labels: [], state: "open" as const }),
+      createIssue: vi
+        .fn()
+        .mockResolvedValue({
+          issueNumber: 1,
+          title: "",
+          body: "",
+          labels: [],
+          state: "open" as const,
+        }),
+      updateIssue: vi
+        .fn()
+        .mockResolvedValue({
+          issueNumber: 1,
+          title: "",
+          body: "",
+          labels: [],
+          state: "open" as const,
+        }),
       addComment: vi.fn().mockResolvedValue(undefined),
       ...overrides,
     } as GitHubTransport;
@@ -27,8 +54,8 @@ describe("adapters/github.adapter: GitHub operations, apply, close gate, intake"
     };
   }
 
-  function createMinimalBundle(overrides: Partial<LoadedPlanBundle> = {}): LoadedPlanBundle {
-    const defaultManifest = {
+  function createDefaultManifest() {
+    return {
       plan_id: "test-plan",
       title: "Test Plan",
       schema_version: "1.0.0" as const,
@@ -45,12 +72,19 @@ describe("adapters/github.adapter: GitHub operations, apply, close gate, intake"
         taskos_project: "test",
         orm_project_code: "TEST",
       },
-      repo: { org: "test", name: "repo", target_branch: "dev" },
+      repo: {
+        org: "test",
+        name: "repo",
+        target_branch: "dev",
+      },
       adr_file: "ADR.md",
       waves: [],
       documents: [],
     };
-    const defaultWaves = [
+  }
+
+  function createDefaultWaves() {
+    return [
       {
         schema_version: "1.0.0" as const,
         plan_id: "test-plan",
@@ -62,19 +96,30 @@ describe("adapters/github.adapter: GitHub operations, apply, close gate, intake"
             code: "T01",
             kind: "task" as const,
             title: "Task 1",
-            lifecycle: { status: "pending" as const, delivery_stage: "in_dev" as const, model_tier: "fast" as const, attempts: 0 },
+            lifecycle: {
+              status: "pending" as const,
+              delivery_stage: "in_dev" as const,
+              model_tier: "fast" as const,
+              attempts: 0,
+            },
             graph: { depends_on: [] },
             governance: { owner_files: ["src/foo.ts"], owner_globs: [] },
             knowledge: {},
-            verification: { acceptance_criteria: ["AC1"], commands: [{ cmd: "bun test" }] },
+            verification: {
+              acceptance_criteria: ["AC1"],
+              commands: [{ cmd: "bun test" }],
+            },
             projections: { taskos_code: "T01" },
           },
         ],
       },
     ];
+  }
+
+  function createMinimalBundle(overrides: Partial<LoadedPlanBundle> = {}): LoadedPlanBundle {
     return {
-      manifest: defaultManifest,
-      waves: defaultWaves,
+      manifest: createDefaultManifest(),
+      waves: createDefaultWaves(),
       documents: [],
       source_path: ".plan/test-plan",
       format: "plan-taskos/v1",
@@ -91,21 +136,30 @@ describe("adapters/github.adapter: GitHub operations, apply, close gate, intake"
     });
 
     it("extracts managed block and human text", () => {
-      const body = "Human before\n<!-- BEGIN MOONWITNESS MANAGED -->\nManaged content\n<!-- END MOONWITNESS MANAGED -->\nHuman after";
+      const body =
+        "Human before\n<!-- BEGIN MOONWITNESS MANAGED -->\nManaged content\n" +
+        "<!-- END MOONWITNESS MANAGED -->\nHuman after";
       const result = splitManagedBlock(body);
-      expect(result.managed).toBe("<!-- BEGIN MOONWITNESS MANAGED -->\nManaged content\n<!-- END MOONWITNESS MANAGED -->");
+      expect(result.managed).toBe(
+        "<!-- BEGIN MOONWITNESS MANAGED -->\nManaged content\n" +
+          "<!-- END MOONWITNESS MANAGED -->"
+      );
       expect(result.human).toBe("Human before\nHuman after");
     });
 
     it("handles managed block at start", () => {
-      const body = "<!-- BEGIN MOONWITNESS MANAGED -->\nManaged\n<!-- END MOONWITNESS MANAGED -->\nHuman";
+      const body =
+        "<!-- BEGIN MOONWITNESS MANAGED -->\nManaged\n" +
+        "<!-- END MOONWITNESS MANAGED -->\nHuman";
       const result = splitManagedBlock(body);
       expect(result.managed).toContain("MANAGED");
       expect(result.human).toBe("Human");
     });
 
     it("handles managed block at end", () => {
-      const body = "Human\n<!-- BEGIN MOONWITNESS MANAGED -->\nManaged\n<!-- END MOONWITNESS MANAGED -->";
+      const body =
+        "Human\n<!-- BEGIN MOONWITNESS MANAGED -->\nManaged\n" +
+        "<!-- END MOONWITNESS MANAGED -->";
       const result = splitManagedBlock(body);
       expect(result.managed).toContain("MANAGED");
       expect(result.human).toBe("Human");
@@ -119,14 +173,18 @@ describe("adapters/github.adapter: GitHub operations, apply, close gate, intake"
     });
 
     it("returns full body as human when end before begin", () => {
-      const body = "Human\n<!-- END MOONWITNESS MANAGED -->\n<!-- BEGIN MOONWITNESS MANAGED -->";
+      const body =
+        "Human\n<!-- END MOONWITNESS MANAGED -->\n" +
+        "<!-- BEGIN MOONWITNESS MANAGED -->";
       const result = splitManagedBlock(body);
       expect(result.managed).toBeNull();
       expect(result.human).toBe(body);
     });
 
     it("preserves whitespace in human text", () => {
-      const body = "  Human  \n<!-- BEGIN MOONWITNESS MANAGED -->\nM\n<!-- END MOONWITNESS MANAGED -->\n  Human2  ";
+      const body =
+        "  Human  \n<!-- BEGIN MOONWITNESS MANAGED -->\nM\n" +
+        "<!-- END MOONWITNESS MANAGED -->\n  Human2  ";
       const result = splitManagedBlock(body);
       expect(result.human).toBe("  Human  \n  Human2  ");
     });
@@ -179,7 +237,12 @@ describe("adapters/github.adapter: GitHub operations, apply, close gate, intake"
     it("returns noop when hash matches for plan fold", () => {
       const bundle = createMinimalBundle();
       const existing = createMockIssue({
-        body: "<!-- moonwitness-task: test/repo:test-plan -->\n<!-- BEGIN MOONWITNESS MANAGED -->\nPlan: test-plan\nTitle: Test Plan\n<!-- moonwitness-hash: abc123 -->\n<!-- END MOONWITNESS MANAGED -->",
+        body:
+          "<!-- moonwitness-task: test/repo:test-plan -->\n" +
+          "<!-- BEGIN MOONWITNESS MANAGED -->\n" +
+          "Plan: test-plan\nTitle: Test Plan\n" +
+          "<!-- moonwitness-hash: abc123 -->\n" +
+          "<!-- END MOONWITNESS MANAGED -->",
       });
       // We can't easily test hash match without computing the real hash
       // but we can verify structure
@@ -237,7 +300,11 @@ describe("adapters/github.adapter: GitHub operations, apply, close gate, intake"
       const existing = createMockIssue({
         issueNumber: 1,
         state: "closed",
-        body: "<!-- moonwitness-task: test/repo:test-plan -->\n<!-- BEGIN MOONWITNESS MANAGED -->\nOld content\n<!-- END MOONWITNESS MANAGED -->",
+        body:
+          "<!-- moonwitness-task: test/repo:test-plan -->\n" +
+          "<!-- BEGIN MOONWITNESS MANAGED -->\n" +
+          "Old content\n" +
+          "<!-- END MOONWITNESS MANAGED -->",
       });
       const ops = planGitHubOperations({
         bundle,
@@ -252,7 +319,13 @@ describe("adapters/github.adapter: GitHub operations, apply, close gate, intake"
       const bundle = createMinimalBundle();
       const existing = createMockIssue({
         issueNumber: 1,
-        body: "<!-- moonwitness-task: test/repo:test-plan -->\n<!-- BEGIN MOONWITNESS MANAGED -->\nPlan: test-plan\nTitle: Test Plan\n<!-- moonwitness-hash: abc123 -->\n<!-- END MOONWITNESS MANAGED -->\n\n## Catatan maintainer\n\nImportant note here",
+        body:
+          "<!-- moonwitness-task: test/repo:test-plan -->\n" +
+          "<!-- BEGIN MOONWITNESS MANAGED -->\n" +
+          "Plan: test-plan\nTitle: Test Plan\n" +
+          "<!-- moonwitness-hash: abc123 -->\n" +
+          "<!-- END MOONWITNESS MANAGED -->\n\n" +
+          "## Catatan maintainer\n\nImportant note here",
       });
       const ops = planGitHubOperations({
         bundle,
@@ -511,7 +584,11 @@ describe("adapters/github.adapter: GitHub operations, apply, close gate, intake"
       const issue = createMockIssue({
         issueNumber: 123,
         title: "Issue Title",
-        body: "<!-- moonwitness-task: test/repo:T01 -->\n<!-- BEGIN MOONWITNESS MANAGED -->\nTask: T01\nTitle: Task Title\n<!-- END MOONWITNESS MANAGED -->\nHuman notes",
+        body:
+          "<!-- moonwitness-task: test/repo:T01 -->\n" +
+          "<!-- BEGIN MOONWITNESS MANAGED -->\n" +
+          "Task: T01\nTitle: Task Title\n" +
+          "<!-- END MOONWITNESS MANAGED -->\nHuman notes",
       });
       const draft = parseGitHubIssueToIntakeDraft(issue, "test-plan", { org: "test", name: "repo" });
       expect(draft.code).toBe("T01");
@@ -535,9 +612,16 @@ describe("adapters/github.adapter: GitHub operations, apply, close gate, intake"
       const issue = createMockIssue({
         issueNumber: 1,
         title: "Issue Title",
-        body: "<!-- moonwitness-task: test/repo:T01 -->\n<!-- BEGIN MOONWITNESS MANAGED -->\nTask: T01\nTitle: From Managed\n<!-- END MOONWITNESS MANAGED -->",
+        body:
+          "<!-- moonwitness-task: test/repo:T01 -->\n" +
+          "<!-- BEGIN MOONWITNESS MANAGED -->\n" +
+          "Task: T01\nTitle: From Managed\n" +
+          "<!-- END MOONWITNESS MANAGED -->",
       });
-      const draft = parseGitHubIssueToIntakeDraft(issue, "test-plan", { org: "test", name: "repo" });
+      const draft = parseGitHubIssueToIntakeDraft(issue, "test-plan", {
+        org: "test",
+        name: "repo",
+      });
       expect(draft.title).toBe("From Managed");
     });
 
@@ -545,18 +629,30 @@ describe("adapters/github.adapter: GitHub operations, apply, close gate, intake"
       const issue = createMockIssue({
         issueNumber: 1,
         title: "Fallback Title",
-        body: "<!-- moonwitness-task: test/repo:T01 -->\n<!-- BEGIN MOONWITNESS MANAGED -->\nTask: T01\n<!-- END MOONWITNESS MANAGED -->",
+        body:
+          "<!-- moonwitness-task: test/repo:T01 -->\n" +
+          "<!-- BEGIN MOONWITNESS MANAGED -->\n" +
+          "Task: T01\n" +
+          "<!-- END MOONWITNESS MANAGED -->",
       });
-      const draft = parseGitHubIssueToIntakeDraft(issue, "test-plan", { org: "test", name: "repo" });
+      const draft = parseGitHubIssueToIntakeDraft(issue, "test-plan", {
+        org: "test",
+        name: "repo",
+      });
       expect(draft.title).toBe("Fallback Title");
     });
 
     it("preserves human text in body", () => {
       const issue = createMockIssue({
         issueNumber: 1,
-        body: "<!-- BEGIN MOONWITNESS MANAGED -->\nManaged\n<!-- END MOONWITNESS MANAGED -->\n\nHuman notes here\nMore notes",
+        body:
+          "<!-- BEGIN MOONWITNESS MANAGED -->\nManaged\n" +
+          "<!-- END MOONWITNESS MANAGED -->\n\nHuman notes here\nMore notes",
       });
-      const draft = parseGitHubIssueToIntakeDraft(issue, "test-plan", { org: "test", name: "repo" });
+      const draft = parseGitHubIssueToIntakeDraft(issue, "test-plan", {
+        org: "test",
+        name: "repo",
+      });
       expect(draft.body).toBe("Human notes here\nMore notes");
     });
   });

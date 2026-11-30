@@ -12,7 +12,6 @@
  *   2 — invalid args
  */
 import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
 
 function run(args) {
   try {
@@ -42,6 +41,48 @@ function parseArgs() {
   return result;
 }
 
+function fetchChecks(repo, sha) {
+  const jq = '.check_runs[] | {name: .name, conclusion: .conclusion, status: .status}';
+  return run(['api', `repos/${repo}/commits/${sha}/check-runs`, '--jq', jq]);
+}
+
+function parseCheckRuns(json) {
+  const byName = new Map();
+  for (const line of json.split('\n')) {
+    if (!line) continue;
+    const r = JSON.parse(line);
+    if (!byName.has(r.name) || r.status === 'completed') {
+      byName.set(r.name, r);
+    }
+  }
+  return byName;
+}
+
+function evaluateCheck(check, checkRun) {
+  if (!checkRun) {
+    console.log(`  ${check}: pending (not started)`);
+    return false;
+  }
+  if (checkRun.status !== 'completed') {
+    console.log(`  ${check}: ${checkRun.status}`);
+    return false;
+  }
+  if (checkRun.conclusion === 'success') {
+    console.log(`  ${check}: success`);
+    return true;
+  }
+  console.log(`  ${check}: ${checkRun.conclusion}`);
+  console.error(`Check ${check} failed with conclusion: ${checkRun.conclusion}`);
+  process.exit(1);
+}
+
+function allChecksPassed(byName, required) {
+  for (const check of required) {
+    if (!evaluateCheck(check, byName.get(check))) return false;
+  }
+  return true;
+}
+
 async function main() {
   const { sha, repo, checks, timeout, interval } = parseArgs();
   const start = Date.now();
@@ -50,57 +91,21 @@ async function main() {
   console.log(`Polling checks for ${sha} on ${repo} (timeout ${timeout}s, interval ${interval}s)`);
 
   while (Date.now() - start < timeout * 1000) {
-    const json = run(['api', `repos/${repo}/commits/${sha}/check-runs`, '--jq', '.check_runs[] | {name: .name, conclusion: .conclusion, status: .status}']);
+    const json = fetchChecks(repo, sha);
     if (!json) {
       console.log('  No check runs yet, waiting...');
-      await new Promise(r => setTimeout(r, interval * 1000));
+      await new Promise((resolve) => setTimeout(resolve, interval * 1000));
       continue;
     }
-
-    const runs = json.split('\n').filter(Boolean).map(l => JSON.parse(l));
-    const byName = new Map();
-    for (const r of runs) {
-      if (!byName.has(r.name) || r.status === 'completed') {
-        byName.set(r.name, r);
-      }
-    }
-
-    let allPassed = true;
-    let anyPending = false;
-    for (const check of required) {
-      const run = byName.get(check);
-      if (!run) {
-        console.log(`  ${check}: pending (not started)`);
-        allPassed = false;
-        anyPending = true;
-      } else if (run.status !== 'completed') {
-        console.log(`  ${check}: ${run.status}`);
-        allPassed = false;
-        anyPending = true;
-      } else if (run.conclusion === 'success') {
-        console.log(`  ${check}: success`);
-      } else {
-        console.log(`  ${check}: ${run.conclusion}`);
-        console.error(`Check ${check} failed with conclusion: ${run.conclusion}`);
-        process.exit(1);
-      }
-    }
-
-    if (allPassed) {
+    if (allChecksPassed(parseCheckRuns(json), required)) {
       console.log('All required checks passed.');
       process.exit(0);
     }
-
-    if (!anyPending) {
-      // All required checks have completed but some failed
-      process.exit(1);
-    }
-
-    await new Promise(r => setTimeout(r, interval * 1000));
+    await new Promise((resolve) => setTimeout(resolve, interval * 1000));
   }
 
   console.error(`Timeout after ${timeout}s waiting for checks`);
   process.exit(1);
 }
 
-main().catch(e => { console.error(e); process.exit(1); });
+main().catch((e) => { console.error(e); process.exit(1); });

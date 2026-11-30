@@ -1,0 +1,249 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "observatory-live-visual-v1",
+  "wave_id": "W2",
+  "title": "Wave 2: Flow Layer",
+  "tasks": [
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W2/W2-01",
+      "code": "W2-01",
+      "kind": "task",
+      "title": "Add SSE delta channel to observatory server",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "deep",
+        "risk_tier": "R2",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "src/server/observatory-delta.ts",
+          "src/server/observatory-server.ts",
+          "tests/obs-delta.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "W1-02"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bunx vitest run --config test/vitest.config.ts tests/obs-delta.test.ts",
+            "expected_exit_code": 0
+          },
+          {
+            "cmd": "node node_modules/typescript/bin/tsc --noEmit --module nodenext --moduleResolution nodenext --target es2022 --skipLibCheck --strict src/server/observatory-delta.ts",
+            "expected_exit_code": 0
+          },
+          {
+            "cmd": "node node_modules/typescript/bin/tsc --noEmit --module nodenext --moduleResolution nodenext --target es2022 --skipLibCheck --strict src/server/observatory-server.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "buildDelta returns a task.update event for a task status change",
+          "buildDelta returns null for equal snapshots",
+          "tests/obs-delta.test.ts exits 0",
+          "single-file tsc for observatory-delta.ts and observatory-server.ts exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W2-01",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W2-01.proof.json"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W2/W2-02",
+      "code": "W2-02",
+      "kind": "task",
+      "title": "Consume SSE delta frames in observatory app",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "standard",
+        "risk_tier": "R2",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/App.tsx",
+          "ui/src/lib/deltaReducer.ts",
+          "tests/obs-delta-reducer.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "W2-01",
+          "W1-02"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bunx vitest run --config test/vitest.config.ts tests/obs-delta-reducer.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "App.tsx registers an EventSource listener for task.update",
+          "applyDelta updates one task status and leaves other plans unchanged",
+          "tests/obs-delta-reducer.test.ts exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W2-02",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W2-02.proof.json"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W2/W2-03",
+      "code": "W2-03",
+      "kind": "task",
+      "title": "Add flow board with four status lanes",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "standard",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/components/FlowBoard.tsx",
+          "ui/src/styles/flow-board.css",
+          "tests/obs-flow.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "W1-01"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bunx vitest run --config test/vitest.config.ts tests/obs-flow.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "buildLanes returns lanes in order ready claimed verifying sealed",
+          "FlowBoard is exported as a named component",
+          "tests/obs-flow.test.ts exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W2-03",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W2-03.proof.json"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W2/W2-04",
+      "code": "W2-04",
+      "kind": "task",
+      "title": "Group observatory tabs and open on the flow board",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "deep",
+        "risk_tier": "R2",
+        "attempts": 1
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/components/ObservatoryShell.tsx",
+          "ui/src/App.tsx",
+          "tests/obs-nav.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "W0-01",
+          "W1-05",
+          "W2-03"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bunx vitest run --config test/vitest.config.ts tests/obs-nav.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "ObservatoryShell defines four tab groups",
+          "FlowBoard renders inside a flow tab panel",
+          "App.tsx initial tab state is flow",
+          "tests/obs-nav.test.ts exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W2-04",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W2-04.proof.json"
+      }
+    }
+  ]
+}

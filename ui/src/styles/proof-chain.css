@@ -86,3 +86,23 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* A proof row announces itself once, the first time it is rendered. */
+.obs-proof-chain tr[data-sealed='true'] {
+  border-left: 3px solid var(--mw-success);
+}
+
+.obs-proof-chain tr[data-fresh='true'] {
+  animation: obs-link-seal 480ms var(--obs-motion-ease, ease-out) 1;
+}
+
+@keyframes obs-link-seal {
+  0% {
+    transform: scale(0.985);
+    background: color-mix(in srgb, var(--mw-success) 22%, transparent);
+  }
+  100% {
+    transform: scale(1);
+    background: transparent;
+  }
+}

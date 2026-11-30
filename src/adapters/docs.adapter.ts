@@ -25,6 +25,10 @@ const REFERENCE_REGEN_PATTERNS: readonly RegExp[] = [
 
 const LINKS_CHECK_PATTERNS: readonly RegExp[] = [/^docs\//, /^README\.md$/];
 
+function matchesAnyPattern(file: string, patterns: readonly RegExp[]): boolean {
+  return patterns.some((re) => re.test(file));
+}
+
 /**
  * Detect INV-006 doc-impact triggers statically from task owner_files.
  */
@@ -34,17 +38,11 @@ export function analyzeDocsImpact(tasks: readonly PlanTaskIR[]): DocsImpactRepor
 
   for (const task of tasks) {
     const files = [...task.governance.owner_files, ...(task.governance.owner_globs ?? [])];
-    for (const file of files) {
-      if (REFERENCE_REGEN_PATTERNS.some((re) => re.test(file))) {
-        tasksNeedingReferenceRegen.push(task.code);
-        break;
-      }
+    if (files.some((file) => matchesAnyPattern(file, REFERENCE_REGEN_PATTERNS))) {
+      tasksNeedingReferenceRegen.push(task.code);
     }
-    for (const file of files) {
-      if (LINKS_CHECK_PATTERNS.some((re) => re.test(file))) {
-        tasksNeedingLinksCheck.push(task.code);
-        break;
-      }
+    if (files.some((file) => matchesAnyPattern(file, LINKS_CHECK_PATTERNS))) {
+      tasksNeedingLinksCheck.push(task.code);
     }
   }
 
@@ -124,7 +122,8 @@ export function renderSecondBrainIndex(
     lines.push("");
     for (const proof of proofs) {
       const hash8 = proof.envelopeSha256 ? proof.envelopeSha256.slice(0, 8) : "--------";
-      lines.push(`- \`${proof.code}\` — proof \`${hash8}\`${proof.evidenceRef ? ` (evidence: \`${proof.evidenceRef}\`)` : ""}`);
+      const evidence = proof.evidenceRef ? ` (evidence: \`${proof.evidenceRef}\`)` : "";
+      lines.push(`- \`${proof.code}\` — proof \`${hash8}\`${evidence}`);
     }
     lines.push("");
   }

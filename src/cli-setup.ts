@@ -64,17 +64,22 @@ function printSetupSummary(summary: Record<string, unknown>, json: boolean): voi
     service: { mechanism: string; unitPath: string | null; detail: string };
     observatory: { ok: boolean; url: string; alreadyRunning?: boolean };
   };
+  const aiState = s.ai.online ? "ONLINE" : "OFFLINE";
+  const serviceState = s.service.mechanism;
+  const observatoryState = s.observatory.ok
+    ? (s.observatory.alreadyRunning ? "already running" : "started")
+    : "stopped";
   const lines = [
     `plan-taskos setup (${s.dryRun ? "dry-run" : "completed"})`,
     `  workspaces : ${s.workspacesCount} discovered | active=${s.activeWorkspace}`,
-    `  local ai   : ${s.ai.online ? "ONLINE" : "OFFLINE"} (${s.ai.provider} @ ${s.ai.baseUrl}, model=${s.ai.model})`,
+    `  local ai   : ${aiState} (${s.ai.provider} @ ${s.ai.baseUrl}, model=${s.ai.model})`,
     `  skills     : ${s.skills.synced ? "synced" : "skipped"} (${s.skills.targets.join(", ") || "none"})`,
     `  steering   : ${(s.skills.steeringTargets ?? []).join(", ") || "none"}`,
     `  agents     : ${s.ecosystemCount ?? 0} installed/detected runtimes covered`,
     `  mcp config : ${s.mcpConfigPath}`,
-    `  autostart  : ${s.service.mechanism} (${s.service.detail})`,
+    `  autostart  : ${serviceState} (${s.service.detail})`,
     `  systemd    : ${s.service.unitPath ?? "skipped"}`,
-    `  observatory: ${s.observatory.url} (${s.observatory.ok ? (s.observatory.alreadyRunning ? "already running" : "started") : "stopped"})`,
+    `  observatory: ${s.observatory.url} (${observatoryState})`,
   ];
   process.stdout.write(`${lines.join("\n")}\n`);
 }
@@ -108,7 +113,16 @@ async function ensureDaemonRunning(options: {
   }
   const args = isCompiledBinary()
     ? ["serve", "--host", options.host, "--port", String(options.port), "--repo", options.repoRoot]
-    : [options.cliEntryPath, "serve", "--host", options.host, "--port", String(options.port), "--repo", options.repoRoot];
+    : [
+        options.cliEntryPath,
+        "serve",
+        "--host",
+        options.host,
+        "--port",
+        String(options.port),
+        "--repo",
+        options.repoRoot,
+      ];
   const child = spawn(process.execPath, args, { detached: true, stdio: "ignore", windowsHide: true });
   child.unref();
   const ready = await waitForHealth(url, 20);
@@ -127,7 +141,9 @@ export async function cmdSetup(
 
   if (args.flags.uninstall === true) {
     const svc = uninstallAutostartService({ dryRun });
-    const stopped = dryRun ? { stopped: false, pid: null, detail: "dry-run" } : stopObservatoryDaemon(defaultPidFilePath());
+    const stopped = dryRun
+      ? { stopped: false, pid: null, detail: "dry-run" }
+      : stopObservatoryDaemon(defaultPidFilePath());
     const payload = { ok: svc.ok, uninstalled: true, dryRun, service: svc, daemon: stopped };
     if (json) {
       process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
@@ -180,7 +196,15 @@ export async function cmdSetup(
   const writeSystemdPath = args.flags["write-systemd"] as string | undefined;
   const skipService = args.flags["no-service"] === true;
   const service = skipService
-    ? { ok: true, action: "skip", dryRun, mechanism: "skipped", unitPath: null, commands: [], detail: "--no-service set" }
+    ? {
+        ok: true,
+        action: "skip",
+        dryRun,
+        mechanism: "skipped",
+        unitPath: null,
+        commands: [],
+        detail: "--no-service set",
+      }
     : installAutostartService(spec, { dryRun, writeSystemdPath });
 
   const skipStart = args.flags["no-start"] === true || dryRun;
@@ -225,7 +249,10 @@ export async function cmdService(
     return;
   }
   if (action === "install") {
-    const res = installAutostartService(spec, { dryRun, writeSystemdPath: args.flags["write-systemd"] as string | undefined });
+    const res = installAutostartService(spec, {
+      dryRun,
+      writeSystemdPath: args.flags["write-systemd"] as string | undefined,
+    });
     process.stdout.write(`${json ? JSON.stringify(res, null, 2) : `${res.mechanism}: ${res.detail}`}\n`);
     if (!res.ok) process.exitCode = 1;
     return;
@@ -253,7 +280,9 @@ export async function cmdService(
     process.stdout.write(`${JSON.stringify(status, null, 2)}\n`);
     return;
   }
-  process.stdout.write(
-    `service=${status.registered ? status.mechanism : "unregistered"} | running=${status.running} | url=${status.url} | pid=${status.pid ?? "none"} | ${status.detail}\n`
-  );
+  const pid = status.pid ?? "none";
+  const registeredAs = status.registered ? status.mechanism : "unregistered";
+  const line = `service=${registeredAs} | running=${status.running} | url=${status.url}` +
+    ` | pid=${pid} | ${status.detail}`;
+  process.stdout.write(`${line}\n`);
 }

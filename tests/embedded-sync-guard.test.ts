@@ -21,7 +21,7 @@ describe("embedded-sync-guard: EMBEDDED_UI_ASSETS vs ui/dist and EMBEDDED_SCHEMA
   });
 
   it("EMBEDDED_UI_ASSETS keys match ui/dist files exactly", async () => {
-    const { EMBEDDED_UI_ASSETS } = await import("../src/server/embedded-ui.js");
+    const { EMBEDDED_UI_ASSETS } = await import("../src/server/generated/embedded-ui.js");
     const uiDist = join(REPO_ROOT, "ui", "dist");
     const distFiles: string[] = [];
 
@@ -100,7 +100,7 @@ describe("embedded-sync-guard: EMBEDDED_UI_ASSETS vs ui/dist and EMBEDDED_SCHEMA
   });
 
   it("embedded assets have correct mime types and valid base64", async () => {
-    const { EMBEDDED_UI_ASSETS } = await import("../src/server/embedded-ui.js");
+    const { EMBEDDED_UI_ASSETS } = await import("../src/server/generated/embedded-ui.js");
     const { EMBEDDED_SCHEMAS } = await import("../src/core/embedded-schemas.js");
 
     // UI assets
@@ -123,7 +123,7 @@ describe("embedded-sync-guard: EMBEDDED_UI_ASSETS vs ui/dist and EMBEDDED_SCHEMA
 
   it("build regenerates embedded-ui.ts and embedded-schemas.ts when ui/dist or schemas change", async () => {
     // This test verifies that running build updates the embedded files
-    const uiFile = join(REPO_ROOT, "src", "server", "embedded-ui.ts");
+    const uiFile = join(REPO_ROOT, "src", "server", "generated", "embedded-ui.ts");
     const schemasFile = join(REPO_ROOT, "src", "core", "embedded-schemas.ts");
 
     const uiStatBefore = require("node:fs").statSync(uiFile);

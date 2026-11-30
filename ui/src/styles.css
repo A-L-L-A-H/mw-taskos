@@ -535,3 +535,22 @@ body,
     transition: none;
   }
 }
+
+/* The next-action eyebrow, label and reason sit inline with no rule of their
+   own, so the eyebrow ran straight into the task text ("NEXT ACTIONInspect…"). */
+.obs-next-action-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.6rem;
+  min-width: 0;
+}
+
+/* Progress renders label and value as sibling spans; without a rule they
+   collapse into "Tasks Sealed91%". */
+.mw-ui-progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}

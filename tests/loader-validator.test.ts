@@ -153,7 +153,15 @@ describe("loader + validator (Wave 1)", () => {
     await writeLegacyPlan(
       dir,
       "legacy-plan",
-      `# Legacy Plan\n\n- **Plan ID:** \`legacy-plan\`\n\n- [ ] **T01** — legacy task\n**Owner File(s):** src/b.ts\n**Depends On:** None\n\n## Exact Spec\n\nLegacy.\n\n## Acceptance Criteria\n\n- ok\n\n## Verify\n\necho ok\n`
+      `# Legacy Plan\n\n- **Plan ID:** \`legacy-plan\`\n\n` +
+        `- [ ] **T01** — legacy task\n` +
+        `**Owner File(s):** src/b.ts\n` +
+        `**Depends On:** None\n\n` +
+        `## Exact Spec\n\n` +
+        `Legacy.\n\n` +
+        `## Acceptance Criteria\n\n` +
+        `- ok\n\n` +
+        `## Verify\n\necho ok\n`
     );
 
     const bundles = await discoverPlans(dir);
@@ -216,7 +224,21 @@ describe("loader + validator (Wave 1)", () => {
   it("rejects owner_file with .. traversal", async () => {
     const dir = await mkdtemp(join(tmpdir(), "plan-taskos-bad-path-"));
     await mkdir(join(dir, ".plan"), { recursive: true });
-    await writeLegacyPlan(dir, "badpath", `# Bad Path Plan\n\n- [ ] **T01** — bad path task\n**Owner File(s):** ../etc/passwd\n**Depends On:** None\n\n## Exact Spec\n\nDo nothing.\n\n## Acceptance Criteria\n\nNone.\n\n## Expected Output\n\nOK\n\n## Verify\n\necho ok\n\n## Commit\n\ngit commit --only x -m "x"\n`);
+    await writeLegacyPlan(
+      dir,
+      "badpath",
+      `# Bad Path Plan\n\n- [ ] **T01** — bad path task\n` +
+        `**Owner File(s):** ../etc/passwd\n` +
+        `**Depends On:** None\n\n` +
+        `## Exact Spec\n\n` +
+        `Do nothing.\n\n` +
+        `## Acceptance Criteria\n\n` +
+        `None.\n\n` +
+        `## Expected Output\n\n` +
+        `OK\n\n` +
+        `## Verify\n\necho ok\n\n` +
+        `## Commit\n\ngit commit --only x -m "x"\n`
+    );
     const bundle = await loadPlanBundle(dir, "badpath");
     expect(bundle).not.toBeNull();
     const result = await validatePlanBundle(bundle!);

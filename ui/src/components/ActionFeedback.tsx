@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Alert } from "@moonwitness/ui/components/alert";
+import { Alert, AlertDescription, AlertTitle } from "@moonwitness/ui/components/alert";
 import { Button } from "@moonwitness/ui/components/button";
 
 interface ActionFeedbackProps {
@@ -22,19 +22,14 @@ export function ActionFeedback({
   if (!isOpen) return null;
 
   return (
-    <Alert
-      variant={variant}
-      title="Action Feedback"
-      onDismiss={onClose}
-      action={
-        actionLabel && onAction ? (
-          <Button size="sm" variant="outline" onClick={onAction}>
-            {actionLabel}
-          </Button>
-        ) : null
-      }
-    >
-      {message}
+    <Alert variant={variant} onDismiss={onClose}>
+      <AlertTitle>Action Feedback</AlertTitle>
+      <AlertDescription>{message}</AlertDescription>
+      {actionLabel && onAction ? (
+        <Button size="sm" variant="outline" onClick={onAction}>
+          {actionLabel}
+        </Button>
+      ) : null}
     </Alert>
   );
 }
@@ -202,6 +197,21 @@ interface ErrorStateProps {
   onRetryAi?: () => void;
 }
 
+function canRetry(key: keyof GlobalErrorState): boolean {
+  return key === "snapshot" || key === "registry" || key === "ai";
+}
+
+function retryHandler(
+  key: keyof GlobalErrorState,
+  onRetrySnapshot?: () => void,
+  onRetryRegistry?: () => void,
+  onRetryAi?: () => void,
+): (() => void) | undefined {
+  if (key === "snapshot") return onRetrySnapshot;
+  if (key === "registry") return onRetryRegistry;
+  return onRetryAi;
+}
+
 export function ErrorState({
   errors,
   onDismiss,
@@ -215,30 +225,26 @@ export function ErrorState({
 
   return (
     <div className="obs-error-state" role="alert" aria-live="assertive">
-      {errorEntries.map(([key, error]) => (
-        <Alert
-          key={key}
-          variant="destructive"
-          title={`Error loading ${key}`}
-          onDismiss={() => onDismiss(key)}
-          action={
-            (key === "snapshot" && onRetrySnapshot) ||
-            (key === "registry" && onRetryRegistry) ||
-            (key === "ai" && onRetryAi)
-              ? (
-                  <Button size="sm" variant="outline" onClick={
-                    key === "snapshot" ? onRetrySnapshot! :
-                    key === "registry" ? onRetryRegistry! : onRetryAi!
-                  }>
-                    Retry
-                  </Button>
-                )
-              : null
-          }
-        >
-          <pre style={{ fontSize: "0.75rem", maxHeight: "120px", overflow: "auto" }}>{error.message}</pre>
-        </Alert>
-      ))}
+      {errorEntries.map(([key, error]) => {
+        const retry = retryHandler(key, onRetrySnapshot, onRetryRegistry, onRetryAi);
+        return (
+          <Alert
+            key={key}
+            variant="destructive"
+            onDismiss={() => onDismiss(key)}
+          >
+            <AlertTitle>{`Error loading ${key}`}</AlertTitle>
+            <AlertDescription>
+              <pre style={{ fontSize: "0.75rem", maxHeight: "120px", overflow: "auto" }}>{error.message}</pre>
+            </AlertDescription>
+            {canRetry(key) && retry && (
+              <Button size="sm" variant="outline" onClick={retry}>
+                Retry
+              </Button>
+            )}
+          </Alert>
+        );
+      })}
     </div>
   );
 }

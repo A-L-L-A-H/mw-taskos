@@ -208,7 +208,10 @@ export async function cmdWaveAdd(repoRoot: string, args: AuthoringCliArgs, json:
   const waveRel = `.plan/${planId}/waves/${waveId}.json`;
   const specRel = `.plan/${planId}/specs/${waveId}.md`;
   const dependsOn = splitList(args.flags["depends-on"]);
-  const nextWaves = [...manifest.waves, { id: waveId, title, wave_file: waveRel, spec_file: specRel, depends_on: dependsOn }];
+  const nextWaves = [
+    ...manifest.waves,
+    { id: waveId, title, wave_file: waveRel, spec_file: specRel, depends_on: dependsOn },
+  ];
   await mkdir(join(planDir, "waves"), { recursive: true });
   await mkdir(join(planDir, "specs"), { recursive: true });
   await writeFile(manifestPath, `${JSON.stringify({ ...manifest, waves: nextWaves }, null, 2)}\n`, "utf8");
@@ -219,7 +222,12 @@ export async function cmdWaveAdd(repoRoot: string, args: AuthoringCliArgs, json:
   process.stdout.write(`${json ? JSON.stringify(payload, null, 2) : `added wave ${waveId} to ${planId}`}\n`);
 }
 
-function buildTaskFromCliFlags(manifest: PlanManifest, planId: string, waveId: string, args: AuthoringCliArgs): PlanTaskIR {
+function buildTaskFromCliFlags(
+  manifest: PlanManifest,
+  planId: string,
+  waveId: string,
+  args: AuthoringCliArgs
+): PlanTaskIR {
   const code = args.flags.code as string;
   const title = args.flags.title as string;
   const ac = splitList(args.flags.ac, ";");
@@ -239,7 +247,12 @@ function buildTaskFromCliFlags(manifest: PlanManifest, planId: string, waveId: s
   });
 }
 
-export async function cmdTaskAdd(repoRoot: string, args: AuthoringCliArgs, json: boolean): Promise<void> {
+function requireTaskAddArgs(args: AuthoringCliArgs): {
+  planId: string;
+  waveId: string;
+  code: string;
+  title: string;
+} {
   const planId = args.positional[0] ?? (args.flags.plan as string | undefined);
   const waveId = args.flags.wave as string | undefined;
   const code = args.flags.code as string | undefined;
@@ -247,6 +260,11 @@ export async function cmdTaskAdd(repoRoot: string, args: AuthoringCliArgs, json:
   if (!planId || !waveId || !code || !title || !args.flags.owner || !args.flags.verify) {
     throw new Error("task add requires <plan-id> --wave <W> --code <C> --title <t> --owner <f> --verify <cmd>");
   }
+  return { planId, waveId, code, title };
+}
+
+export async function cmdTaskAdd(repoRoot: string, args: AuthoringCliArgs, json: boolean): Promise<void> {
+  const { planId, waveId, code, title } = requireTaskAddArgs(args);
   const planDir = join(repoRoot, ".plan", planId);
   const manifest = JSON.parse(await readFile(join(planDir, "manifest.json"), "utf8")) as PlanManifest;
   const wavePath = join(planDir, "waves", `${waveId}.json`);
@@ -271,17 +289,28 @@ export async function cmdTaskAdd(repoRoot: string, args: AuthoringCliArgs, json:
   process.stdout.write(`${json ? JSON.stringify(res, null, 2) : `${check.ok ? "ADDED" : "INVALID"} ${code}`}\n`);
 }
 
+type BlueprintRouting = Partial<Record<Exclude<ModelTier, "human">, string>>;
+
+function routingFromBlueprint(bp: BlueprintSpecInput): { model_routing?: BlueprintRouting } {
+  return bp.model_routing ? { model_routing: bp.model_routing } : {};
+}
+
 function buildManifestFromBlueprint(planId: string, bp: BlueprintSpecInput): PlanManifest {
-  const routing = bp.model_routing ? { model_routing: bp.model_routing } : {};
+  const routing = routingFromBlueprint(bp);
+  const org = bp.org ?? "local";
+  const name = bp.repo_name ?? "repo";
+  const targetBranch = bp.target_branch ?? "main";
+  const tier = bp.default_model_tier ?? "fast";
+  const repo = { org, name, target_branch: targetBranch };
   return {
     schema_version: "1.0.0",
     plan_id: planId,
     title: bp.title,
-    repo: { org: bp.org ?? "local", name: bp.repo_name ?? "repo", target_branch: bp.target_branch ?? "main" },
+    repo,
     adr_file: `.plan/${planId}/ADR-001-${planId}.md`,
     execution_policy: {
       max_attempts_per_task: 2,
-      default_model_tier: bp.default_model_tier ?? "fast",
+      default_model_tier: tier,
       escalation_chain: ["fast", "standard", "deep", "human"],
       require_clean_scope: true,
       auto_commit: false,
@@ -297,6 +326,24 @@ function buildManifestFromBlueprint(planId: string, bp: BlueprintSpecInput): Pla
     })),
     documents: [],
   };
+}
+
+async function writeBlueprintWaves(
+  planDir: string,
+  planId: string,
+  manifest: PlanManifest,
+  waves: readonly BlueprintWaveInput[]
+): Promise<number> {
+  let totalTasks = 0;
+  for (const w of waves) {
+    const tasks = w.tasks.map((t) => buildTaskRecord(manifest.repo.org, manifest.repo.name, planId, w.id, t));
+    totalTasks += tasks.length;
+    const waveDef: WaveDefinition = { schema_version: "1.0.0", plan_id: planId, wave_id: w.id, title: w.title, tasks };
+    await writeFile(join(planDir, "waves", `${w.id}.json`), `${JSON.stringify(waveDef, null, 2)}\n`, "utf8");
+    const specLines = [`# ${w.title}`, "", ...w.tasks.map((t, i) => renderTaskSpecSection(tasks[i]!, t.spec))];
+    await writeFile(join(planDir, "specs", `${w.id}.md`), `${specLines.join("\n")}\n`, "utf8");
+  }
+  return totalTasks;
 }
 
 export async function cmdCompileSpec(repoRoot: string, args: AuthoringCliArgs, json: boolean): Promise<void> {
@@ -316,15 +363,7 @@ export async function cmdCompileSpec(repoRoot: string, args: AuthoringCliArgs, j
     `# ADR-001 - ${blueprint.title}\n\n- **Plan ID:** \`${planId}\`\n\n## Summary\n\n${summary}\n`,
     "utf8"
   );
-  let totalTasks = 0;
-  for (const w of blueprint.waves) {
-    const tasks = w.tasks.map((t) => buildTaskRecord(manifest.repo.org, manifest.repo.name, planId, w.id, t));
-    totalTasks += tasks.length;
-    const waveDef: WaveDefinition = { schema_version: "1.0.0", plan_id: planId, wave_id: w.id, title: w.title, tasks };
-    await writeFile(join(planDir, "waves", `${w.id}.json`), `${JSON.stringify(waveDef, null, 2)}\n`, "utf8");
-    const specLines = [`# ${w.title}`, "", ...w.tasks.map((t, i) => renderTaskSpecSection(tasks[i]!, t.spec))];
-    await writeFile(join(planDir, "specs", `${w.id}.md`), `${specLines.join("\n")}\n`, "utf8");
-  }
+  const totalTasks = await writeBlueprintWaves(planDir, planId, manifest, blueprint.waves);
   const check = await runStrictBundleCheck(repoRoot, planId);
   if (!check.ok) process.exitCode = 1;
   const res = {
@@ -337,7 +376,6 @@ export async function cmdCompileSpec(repoRoot: string, args: AuthoringCliArgs, j
     cycles: check.cycles,
   };
   const label = check.ok ? "COMPILED" : "FAILED";
-  process.stdout.write(
-    `${json ? JSON.stringify(res, null, 2) : `${label} ${planId} (${totalTasks} tasks / ${blueprint.waves.length} waves)`}\n`
-  );
+  const text = `${label} ${planId} (${totalTasks} tasks / ${blueprint.waves.length} waves)`;
+  process.stdout.write(`${json ? JSON.stringify(res, null, 2) : text}\n`);
 }
