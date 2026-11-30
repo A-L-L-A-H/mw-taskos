@@ -23,9 +23,6 @@ import { exportSwarmWaveManifest } from "./adapters/swarm.adapter.js";
 import { parseGitHubIssueToIntakeDraft } from "./adapters/github.adapter.js";
 import { reconcilePlan } from "./reconciliation/index.js";
 import { sha256Hex } from "./core/redaction.js";
-import { validatePlanBundle } from "./core/validator.js";
-import { proveDisjointOwnership } from "./core/disjoint-prover.js";
-import { buildWorkGraphDag } from "./core/dag.js";
 import { runNonRemSleepConsolidation } from "./brain/episodic-memory.js";
 import { discoverPlans, loadPlanBundle } from "./core/loader.js";
 import type { LoadedPlanBundle, PlanTaskIR } from "./core/types.js";
@@ -97,22 +94,17 @@ function openBrowserIfRequested(url: string, shouldOpen: boolean): void {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Commands
-// ---------------------------------------------------------------------------
-
-export async function cmdServe(explicitRepo: string | undefined, args: ParsedArgs, json: boolean): Promise<void> {
-  const port = args.flags.port ? Number(args.flags.port) : 4550;
-  const host = (args.flags.host as string | undefined) ?? "127.0.0.1";
-  const url = `http://${host}:${port}`;
-
-  const ifNotRunning = args.flags["if-not-running"] === true;
-
+async function checkAlreadyRunning(url: string, args: ParsedArgs, json: boolean): Promise<boolean> {
   if (await probeHealthUrl(url)) {
     openBrowserIfRequested(url, args.flags.open === true);
     out(json ? { ok: true, alreadyRunning: true, url } : `plan-taskos observatory already running on ${url}`, json);
-    return;
+    return true;
   }
+  return false;
+}
+
+function handleIfNotRunning(url: string, args: ParsedArgs, json: boolean): boolean {
+  const ifNotRunning = args.flags["if-not-running"] === true;
   if (ifNotRunning && args.flags.daemon !== true) {
     out(
       json
@@ -120,51 +112,65 @@ export async function cmdServe(explicitRepo: string | undefined, args: ParsedArg
         : `plan-taskos observatory not running on ${url} (--if-not-running; nothing to do)`,
       json
     );
-    return;
+    return true;
   }
+  return false;
+}
 
-  const registry = loadOrScanRegistry();
-  const repoRoot = pickDefaultWorkspace(registry, explicitRepo);
-
-  if (args.flags.daemon === true) {
-    const childArgs = isCompiledBinary()
-      ? ["serve", "--port", String(port), "--host", host, "--repo", repoRoot]
-      : [__filename, "serve", "--port", String(port), "--host", host, "--repo", repoRoot];
-    const child = spawn(process.execPath, childArgs, {
-      detached: true,
-      stdio: "ignore",
-      windowsHide: true,
-    });
-    child.unref();
-    for (let i = 0; i < 20; i++) {
-      await new Promise((r) => setTimeout(r, 200));
-      if (await probeHealthUrl(url)) {
-        openBrowserIfRequested(url, args.flags.open === true);
-        out(
-          json
-            ? { ok: true, daemon: true, url, repoRoot }
-            : `plan-taskos observatory daemon started on ${url} (repo=${repoRoot})`,
-          json
-        );
-        return;
-      }
+async function startDaemonMode(
+  url: string,
+  args: ParsedArgs,
+  repoRoot: string,
+  json: boolean,
+): Promise<void> {
+  const port = args.flags.port ? Number(args.flags.port) : 4550;
+  const host = (args.flags.host as string | undefined) ?? "127.0.0.1";
+  const portArg = String(port);
+  const hostArg = String(host);
+  const childArgs = isCompiledBinary()
+    ? ["serve", "--port", portArg, "--host", hostArg, "--repo", repoRoot]
+    : [__filename, "serve", "--port", portArg, "--host", hostArg, "--repo", repoRoot];
+  const child = spawn(process.execPath, childArgs, {
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true,
+  });
+  child.unref();
+  for (let i = 0; i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 200));
+    if (await probeHealthUrl(url)) {
+      openBrowserIfRequested(url, args.flags.open === true);
+      out(
+        json
+          ? { ok: true, daemon: true, url, repoRoot }
+          : `plan-taskos observatory daemon started on ${url} (repo=${repoRoot})`,
+        json
+      );
+      return;
     }
-    out(
+  }
+  out(
     json
       ? { ok: true, daemon: true, url, repoRoot, starting: true }
       : `plan-taskos observatory daemon launching on ${url}`,
     json
   );
-    return;
-  }
+}
 
+async function startForegroundMode(
+  url: string,
+  args: ParsedArgs,
+  repoRoot: string,
+  json: boolean,
+): Promise<void> {
   const store = await openStoreFor(repoRoot);
   const uiDistDir = join(__dirname, "..", "ui", "dist");
+  const registry = loadOrScanRegistry();
   const handle = await startObservatoryServer({
     repoRoot,
     store,
-    port,
-    host,
+    port: Number(args.flags.port ?? 4550),
+    host: (args.flags.host as string | undefined) ?? "127.0.0.1",
     uiDistDir,
     registry,
     pidFilePath: defaultPidFilePath(),
@@ -184,6 +190,25 @@ export async function cmdServe(explicitRepo: string | undefined, args: ParsedArg
     process.once("SIGINT", shutdown);
     process.once("SIGTERM", shutdown);
   });
+}
+
+export async function cmdServe(explicitRepo: string | undefined, args: ParsedArgs, json: boolean): Promise<void> {
+  const port = args.flags.port ? Number(args.flags.port) : 4550;
+  const host = (args.flags.host as string | undefined) ?? "127.0.0.1";
+  const url = `http://${host}:${port}`;
+
+  if (await checkAlreadyRunning(url, args, json)) return;
+  if (handleIfNotRunning(url, args, json)) return;
+
+  const registry = loadOrScanRegistry();
+  const repoRoot = pickDefaultWorkspace(registry, explicitRepo);
+
+  if (args.flags.daemon === true) {
+    await startDaemonMode(url, args, repoRoot, json);
+    return;
+  }
+
+  await startForegroundMode(url, args, repoRoot, json);
 }
 
 export async function cmdMcp(repoRoot: string, args: ParsedArgs): Promise<void> {
@@ -319,64 +344,4 @@ export async function cmdExportSwarm(repoRoot: string, args: ParsedArgs, json: b
   } finally {
     store.close();
   }
-}
-
-export async function cmdDoctor(repoRoot: string, json: boolean): Promise<void> {
-  const checks: Array<{ name: string; ok: boolean; detail: string }> = [];
-
-  // 1. Plan bundles discoverable and lint-clean
-  const bundles = await discoverPlans(repoRoot);
-  for (const bundle of bundles) {
-    const validation = await validatePlanBundle(bundle);
-    const proof = proveDisjointOwnership(allTasks(bundle));
-    const dag = buildWorkGraphDag(allTasks(bundle));
-    checks.push({
-      name: `plan:${bundle.manifest.plan_id}`,
-      ok: validation.errors.length === 0 && proof.conflicts.length === 0 && dag.cycles.length === 0,
-      detail: `errors=${validation.errors.length} conflicts=${proof.conflicts.length} cycles=${dag.cycles.length}`,
-    });
-  }
-
-  // 2. Brain DB integrity and proof consistency
-  const dbPath = join(repoRoot, ".plan", ".brain", "taskos.sqlite");
-  try {
-    const store = await openStoreFor(repoRoot);
-    try {
-      const integrity = store.get("PRAGMA integrity_check;") as { integrity_check?: string } | undefined;
-      checks.push({
-        name: "brain:integrity",
-        ok: integrity?.integrity_check === "ok",
-        detail: integrity?.integrity_check ?? "unknown",
-      });
-      const proofs = store.all(
-        "SELECT envelope_sha256, merkle_root FROM proof_ledger;"
-      ) as Array<{ envelope_sha256: string; merkle_root: string }>;
-      checks.push({
-        name: "brain:proofs",
-        ok: proofs.every(
-          (p) => typeof p.envelope_sha256 === "string" && p.envelope_sha256.length === 64
-        ),
-        detail: `${proofs.length} proof(s), ${proofs.filter((p) => !p.merkle_root).length} without merkle_root`,
-      });
-      const staleLeases = store.all(
-        "SELECT COUNT(*) AS c FROM leases WHERE released = 0 AND expires_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now');"
-      ) as Array<{ c: number }>;
-      checks.push({
-        name: "brain:leases",
-        ok: (staleLeases[0]?.c ?? 0) === 0,
-        detail: `${staleLeases[0]?.c ?? 0} stale lease(s)`,
-      });
-    } finally {
-      store.close();
-    }
-  } catch (e) {
-    checks.push({ name: "brain:open", ok: false, detail: `${(e as Error).message} (${dbPath})` });
-  }
-
-  const ok = checks.every((c) => c.ok);
-  out(
-    json ? { ok, checks } : checks.map((c) => `${c.ok ? "PASS" : "FAIL"} ${c.name} — ${c.detail}`).join("\n"),
-    json
-  );
-  if (!ok) process.exitCode = 1;
 }

@@ -29,7 +29,7 @@ import { InMemoryBrainStore } from "./memory-store.js";
 import { NodeSqliteBrainStore } from "./sqlite-store.js";
 import { D1BrainStore } from "./d1-store.js";
 import { TursoBrainStore } from "./turso-store.js";
-import type { BrainStorageDriver, BrainMode, OpenBrainStoreOptions, OpenAsyncBrainStoreOptions, AsyncBrainStorageDriver } from "./storage-types.js";
+import type { BrainStorageDriver, BrainMode, OpenBrainStoreOptions, OpenAsyncBrainStoreOptions, AsyncBrainStorageDriver, AsyncTransactionHandle } from "./storage-types.js";
 
 export async function openBrainStore(options: OpenBrainStoreOptions = {}): Promise<BrainStorageDriver> {
   const dbPath = options.dbPath ?? ":memory:";
@@ -71,6 +71,48 @@ export async function openAsyncBrainStore(options: OpenAsyncBrainStoreOptions = 
   }
 
   throw new Error(`Unsupported async mode: ${mode}`);
+}
+
+/**
+ * Wrap a synchronous driver in the async interface.
+ *
+ * `openAsyncBrainStore` now only covers D1 and Turso, so this shim remains the
+ * supported way to exercise the async contract against the in-memory and
+ * SQLite drivers (and is used by the storage-adapter tests).
+ */
+export function toAsyncBrainStore(driver: BrainStorageDriver): AsyncBrainStorageDriver {
+  const txHandle: AsyncTransactionHandle = {
+    exec: async (sql: string) => driver.exec(sql),
+    run: async (sql: string, ...params: unknown[]) => driver.run(sql, ...params),
+    get: async <T = unknown>(sql: string, ...params: unknown[]) => driver.get<T>(sql, ...params),
+    all: async <T = unknown>(sql: string, ...params: unknown[]) => driver.all<T>(sql, ...params),
+  };
+
+  return {
+    mode: driver.mode,
+    dbPath: driver.dbPath,
+    exec: txHandle.exec,
+    run: txHandle.run,
+    get: txHandle.get,
+    all: txHandle.all,
+    transactionImmediate: async <T>(fn: (tx: AsyncTransactionHandle) => Promise<T>): Promise<T> => {
+      if (driver.mode === "memory") {
+        return await fn(txHandle);
+      }
+      driver.exec("BEGIN IMMEDIATE;");
+      try {
+        const result = await fn(txHandle);
+        driver.exec("COMMIT;");
+        return result;
+      } catch (error) {
+        driver.exec("ROLLBACK;");
+        throw error;
+      }
+    },
+    close: async () => {
+      driver.close();
+    },
+  };
 }
 
 // Re-export for backward compatibility

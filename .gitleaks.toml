@@ -14,3 +14,15 @@ paths = [
 regexes = [
   "API_KEY=sk-live-1234567890abcdef and JWT_SECRET=supersecret",
 ]
+
+[[allowlists]]
+description = "Synthetic RSA key fixture used by redaction tests"
+commits = [
+  "99fdec97",
+]
+paths = [
+  "^tests/redaction-evidence\\.test\\.ts$",
+]
+regexes = [
+  "MIIEpAIBAAKCAQEA",
+]
