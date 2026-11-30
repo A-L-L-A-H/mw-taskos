@@ -14,9 +14,27 @@ const uiRoot = fileURLToPath(new URL("..", import.meta.url));
  */
 export default defineConfig({
   root: uiRoot,
+  // A dedicated cache avoids deleting the main app's 140-file dep cache when
+  // this config changes; the sandbox blocks bulk deletes above 50 files.
+  cacheDir: "node_modules/.vite-preview",
   plugins: [react()],
   optimizeDeps: {
     entries: ["preview.html"],
+    // Discovery keeps finding the main app's graph and re-optimising it, which
+    // makes Vite bulk-delete >50 temp files and trips the sandbox delete guard.
+    // Pin the preview's small, known dep set instead.
+    noDiscovery: true,
+    include: [
+      "react",
+      "react-dom/client",
+      "react/jsx-runtime",
+      "@moonwitness/ui/components/badge",
+      "@moonwitness/ui/components/button",
+      "@moonwitness/ui/components/empty-state",
+      "@moonwitness/ui/components/kanban-board",
+      "@moonwitness/ui/components/log-console",
+      "@moonwitness/ui/components/status-pill",
+    ],
   },
   server: {
     port: 5199,
