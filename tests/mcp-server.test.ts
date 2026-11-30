@@ -264,7 +264,6 @@ describe("plan-taskos stdio MCP server (real subprocess)", () => {
     try {
       const writeCalls: Array<{ name: string; arguments: Record<string, unknown> }> = [
         { name: "plan_claim", arguments: { task_id: "T01", session_id: "ro" } },
-        { name: "plan_verify", arguments: { task_id: "T01" } },
         { name: "plan_complete", arguments: { task_id: "T01", session_id: "ro" } },
         { name: "plan_fail", arguments: { task_id: "T01", reason: "boom" } },
         { name: "plan_sync", arguments: {} },

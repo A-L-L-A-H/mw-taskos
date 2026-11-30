@@ -62,6 +62,7 @@ export function taskMarker(repoId: string, key: string): string {
 /**
  * Split an issue body into (managedBlock, humanText) preserving human text
  * verbatim. Non-managed content outside the fence is returned untouched.
+ * Collapses the newlines around the managed block to a single newline.
  */
 export function splitManagedBlock(body: string): { managed: string | null; human: string } {
   const begin = body.indexOf(MANAGED_BEGIN);
@@ -70,7 +71,18 @@ export function splitManagedBlock(body: string): { managed: string | null; human
     return { managed: null, human: body };
   }
   const managed = body.slice(begin, end + MANAGED_END.length);
-  const human = (body.slice(0, begin) + body.slice(end + MANAGED_END.length)).trim();
+  const before = body.slice(0, begin);
+  const after = body.slice(end + MANAGED_END.length);
+  // Collapse whitespace around managed block: strip trailing newlines from before
+  // and leading newlines from after, then join with single newline if both non-empty
+  const beforeTrimmed = before.replace(/\n+$/, "");
+  const afterTrimmed = after.replace(/^\n+/, "");
+  let human: string;
+  if (beforeTrimmed && afterTrimmed) {
+    human = `${beforeTrimmed}\n${afterTrimmed}`;
+  } else {
+    human = beforeTrimmed + afterTrimmed;
+  }
   return { managed, human };
 }
 
@@ -383,9 +395,13 @@ export function parseGitHubIssueToIntakeDraft(
   repoIdentity: { org: string; name: string }
 ): IntakeDraft {
   const { managed, human } = splitManagedBlock(issue.body);
-  const markerMatch = managed?.match(/<!-- moonwitness-task: [^:]+:([^ ]+) -->/);
+  // The marker is placed BEFORE the managed block in the issue body, so search full body
+  const markerMatch = issue.body.match(/<!-- moonwitness-task: .+:([\w/-]+) -->/);
   const code = markerMatch?.[1] ?? `GH-${issue.issueNumber}`;
-  const titleFromManaged = managed?.match(/^Task: (.+)$/m)?.[1];
+  // Strip any moonwitness-task marker from human body (it belongs to the managed header)
+  const bodyWithoutMarker = human.replace(/<!-- moonwitness-task: .+ -->\n?/g, "").trim();
+  // Extract Title: from managed block (Task: line alone is not a title)
+  const titleFromManaged = managed?.match(/^Title: (.+)$/m)?.[1];
 
   return {
     code,
@@ -393,6 +409,6 @@ export function parseGitHubIssueToIntakeDraft(
     title: titleFromManaged ?? issue.title,
     status: "backlog",
     githubIssueNumber: issue.issueNumber,
-    body: human,
+    body: bodyWithoutMarker,
   };
 }

@@ -13,6 +13,7 @@ export class InvalidRepoPathError extends Error {
  * - rejects empty paths, NUL bytes, and
  *   `..` traversal segments with an explicit error (fail-closed).
  * - Strips Windows drive letters (e.g., "C:/path" -> "path")
+ * - Strips UNC server component (e.g., "//server/share/path" -> "share/path")
  * - Strips leading slash from absolute paths (treats as relative from repo root)
  */
 export function normalizeRepoPath(raw: string): string {
@@ -20,6 +21,12 @@ export function normalizeRepoPath(raw: string): string {
     throw new InvalidRepoPathError("NUL byte in path");
   }
   let converted = raw.replaceAll("\\", "/");
+  // Strip UNC server component (e.g., "//server/share/path" -> "share/path")
+  if (converted.startsWith("//")) {
+    const rest = converted.slice(2);
+    const slash = rest.indexOf("/");
+    converted = slash === -1 ? "" : rest.slice(slash + 1);
+  }
   // Strip Windows drive letter (e.g., "C:/path" -> "/path")
   if (/^[A-Za-z]:\//.test(converted)) {
     converted = converted.slice(2);
@@ -38,7 +45,7 @@ export function normalizeRepoPath(raw: string): string {
   while (normalized.startsWith("./")) {
     normalized = normalized.slice(2);
   }
-  if (!normalized) {
+  if (!normalized.trim()) {
     throw new InvalidRepoPathError(`empty path: ${JSON.stringify(raw)}`);
   }
   const segments = normalized.split("/");
