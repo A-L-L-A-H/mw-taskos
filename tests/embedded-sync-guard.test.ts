@@ -9,9 +9,13 @@ describe("embedded-sync-guard: EMBEDDED_UI_ASSETS vs ui/dist and EMBEDDED_SCHEMA
   const REPO_ROOT = join(__dirname, "..");
 
   beforeEach(async () => {
-    // Ensure ui/dist exists by running build if needed
+    // Ensure ui/dist exists by running build if needed. CI checks out this repo
+    // alone, so `ui/node_modules` (which depends on the sibling mw-design repo)
+    // is unavailable there; the assertions below already tolerate a missing
+    // dist directory and validate the committed embedded assets in that case.
     const uiDist = join(REPO_ROOT, "ui", "dist");
-    if (!existsSync(uiDist)) {
+    const uiDeps = join(REPO_ROOT, "ui", "node_modules");
+    if (!existsSync(uiDist) && existsSync(uiDeps)) {
       execSync("bun run ui:build", { cwd: REPO_ROOT, stdio: "inherit" });
     }
   });
