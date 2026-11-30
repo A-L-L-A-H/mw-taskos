@@ -44,6 +44,15 @@ function chunkBase64(value) {
 }
 
 const files = collectFiles(distDir);
+
+// CI checks out this repo without `ui/dist` (and without `ui/node_modules`,
+// because the design system is a sibling local repo). Never overwrite good
+// committed embedded assets with an empty object in that situation.
+if (files.length === 0) {
+  console.warn("sync-ui: ui/dist is empty; keeping existing embedded-ui.ts");
+  process.exit(0);
+}
+
 const rows = files.map(([route, data]) => {
   const mime = JSON.stringify(data.mime);
   const chunks = chunkBase64(data.base64);
