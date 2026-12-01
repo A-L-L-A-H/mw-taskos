@@ -19,7 +19,7 @@ If that action is unavailable, contact the repository owner privately through th
 
 Include the affected commit or release, impact, prerequisites, reproducible steps, and a safe proof of concept. Remove real tokens, personal data, and production records. Do not test against systems or data you do not own. The maintainers will acknowledge reports as soon as practical, coordinate a fix and disclosure with the reporter, and publish a correction notice when appropriate. There is no guaranteed response time or bounty program.
 
-The repository owner must verify and enable GitHub private vulnerability reporting and configure an actively monitored private contact before claiming this channel is operational. See [the incident-response runbook](../mw-docs/operations/security-incident-response.md) for containment and release correction.
+Maintainers use GitHub Private Vulnerability Reporting to coordinate containment, fixes, and release advisories.
 
 ## Disclosure
 

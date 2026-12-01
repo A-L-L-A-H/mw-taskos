@@ -184,9 +184,36 @@ export function ObservatoryShell(props: {
 
   const plans = snapshot?.plans ?? [];
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(() => {
+    try {
+      return typeof localStorage !== "undefined" && !localStorage.getItem("mw-obs-onboarded");
+    } catch {
+      return false;
+    }
+  });
+  const [copiedInitCmd, setCopiedInitCmd] = useState(false);
   const [localInspectedTaskCode, setLocalInspectedTaskCode] = useState<string | null>(null);
   const inspectedTaskCode = propInspectedTaskCode !== undefined ? propInspectedTaskCode : localInspectedTaskCode;
   const setInspectedTaskCode = onInspectTaskCode ?? setLocalInspectedTaskCode;
+
+  const initSampleCmd = 'plan-taskos init misi-pertama --title "Gambar Pertama"';
+
+  const dismissWelcome = () => {
+    try {
+      localStorage.setItem("mw-obs-onboarded", "1");
+    } catch {
+      // Ignore storage restriction errors.
+    }
+    setShowWelcome(false);
+  };
+
+  const handleCopyInitCmd = () => {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(initSampleCmd).catch(() => {});
+    }
+    setCopiedInitCmd(true);
+    window.setTimeout(() => setCopiedInitCmd(false), 2000);
+  };
 
   const inspectedTask = useMemo(() => {
     if (!inspectedTaskCode) return null;
@@ -318,6 +345,50 @@ export function ObservatoryShell(props: {
         </div>
       </div>
 
+      {showWelcome && (
+        <section
+          aria-label="First-Run Crayon Welcome"
+          style={{
+            margin: "0.75rem 0 1rem",
+            padding: "1rem 1.25rem",
+            borderRadius: "10px",
+            border: "1px solid var(--riot-cyan, #22d3ee)",
+            background: "rgba(15, 23, 42, 0.88)",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.75rem",
+          }}
+        >
+          <div style={{ maxWidth: "46rem" }}>
+            <div style={{ fontWeight: 700, fontSize: "0.95rem", color: "#ffe600", marginBottom: "0.25rem" }}>
+              Halo Wali Kelas! Selamat datang di Buku Gambar 24 Crayon
+            </div>
+            <div style={{ fontSize: "0.85rem", opacity: 0.9, lineHeight: 1.45 }}>
+              Semua kotak crayon (24 coding agent &amp; IDE di PC kamu) sudah kita absen. Di sini setiap agen mewarnai
+              di dalam garis (strict write-ownership) biar gak ada drama coret-coret file tetangga. Coba buka{" "}
+              <strong>Riot Stage</strong> lalu pencet <strong>CLASH!!</strong> buat tes panggung!
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <Button
+              size="sm"
+              variant="magenta"
+              onClick={() => {
+                onTabChange("riot");
+                dismissWelcome();
+              }}
+            >
+              Buka Riot Stage
+            </Button>
+            <Button size="sm" variant="outline" onClick={dismissWelcome}>
+              Siap, Bu Guru! (Tutup)
+            </Button>
+          </div>
+        </section>
+      )}
+
       {!focusMode && tab !== "riot" && (
         <>
           <div className="obs-page-header-wrap">
@@ -374,6 +445,49 @@ export function ObservatoryShell(props: {
 
           <LiveTicker events={snapshot?.timeline ?? []} onSelectTaskCode={setInspectedTaskCode} />
         </>
+      )}
+
+      {snapshot && plans.length === 0 && tab !== "riot" && (
+        <section
+          aria-label="Empty Plan State"
+          style={{
+            marginBottom: "1rem",
+            padding: "1.1rem 1.25rem",
+            borderRadius: "10px",
+            border: "1px dashed rgba(255, 230, 0, 0.65)",
+            background: "rgba(15, 23, 42, 0.72)",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.75rem",
+          }}
+        >
+          <div style={{ maxWidth: "44rem" }}>
+            <div style={{ fontWeight: 700, fontSize: "0.95rem", marginBottom: "0.25rem" }}>
+              Halaman buku gambarmu masih putih bersih nih, Guru!
+            </div>
+            <div style={{ fontSize: "0.85rem", opacity: 0.88, marginBottom: "0.5rem" }}>
+              Kotak crayon 24 warna sudah siap di meja, masa anak-anak kelas disuruh bengong doang? Yuk bikin halaman
+              rencana pertama biar mereka mulai mewarnai di dalam garis:
+            </div>
+            <code
+              style={{
+                display: "inline-block",
+                padding: "0.3rem 0.55rem",
+                borderRadius: "6px",
+                background: "rgba(0, 0, 0, 0.45)",
+                color: "var(--riot-cyan, #22d3ee)",
+                fontSize: "0.8rem",
+              }}
+            >
+              {initSampleCmd}
+            </code>
+          </div>
+          <Button size="sm" variant="default" onClick={handleCopyInitCmd}>
+            {copiedInitCmd ? "Tersalin! Paste di terminal" : "Copy Command Init"}
+          </Button>
+        </section>
       )}
 
       {activePlan && tab !== "riot" && (
