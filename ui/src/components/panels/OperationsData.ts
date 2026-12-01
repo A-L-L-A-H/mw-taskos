@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { ObservatorySnapshot } from "../types";
+import type { ObservatorySnapshot } from "../../types";
 import {
   annotateLeases,
   distinctRuntimes,
@@ -8,7 +8,7 @@ import {
   filterHeartbeats,
   filterLeases,
   type LeaseFilters,
-} from "./operations-helpers";
+} from "../operations-helpers";
 
 export function useOperationsData(
   snapshot: ObservatorySnapshot | null,

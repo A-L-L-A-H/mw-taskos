@@ -3,6 +3,19 @@ import type { ReconciliationFinding, ReconciliationReport } from "../types";
 
 const ALL = "__all__";
 
+function matchesFilter(
+  finding: ReconciliationFinding,
+  statusFilter: string,
+  planeFilter: string,
+  needle: string,
+): boolean {
+  if (statusFilter !== ALL && finding.status !== statusFilter) return false;
+  if (planeFilter !== ALL && finding.plane !== planeFilter) return false;
+  const haystack = `${finding.task_code ?? ""} ${finding.task_urn ?? ""}`.toLowerCase();
+  if (needle !== "" && !haystack.includes(needle)) return false;
+  return true;
+}
+
 function readErrorMessage(text: string, status: number): string {
   const trimmed = text.trim();
   if (trimmed === "") return `Request failed with HTTP ${status}.`;
@@ -18,14 +31,46 @@ function readErrorMessage(text: string, status: number): string {
   return trimmed.slice(0, 240);
 }
 
-export function useReconciliation(planId: string | undefined) {
-  const [report, setReport] = useState<ReconciliationReport | null>(null);
-  const [state, setState] = useState<"loading" | "empty" | "ready" | "error">("empty");
-  const [error, setError] = useState<string | null>(null);
+function useFiltersAndVisible(findings: readonly ReconciliationFinding[]) {
   const [statusFilter, setStatusFilter] = useState<string>(ALL);
   const [planeFilter, setPlaneFilter] = useState<string>(ALL);
   const [taskQuery, setTaskQuery] = useState("");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+
+  const planes = useMemo(
+    () => [...new Set(findings.map((f) => f.plane))].sort((a, b) => a.localeCompare(b)),
+    [findings]
+  );
+  const visible = useMemo(() => {
+    const needle = taskQuery.trim().toLowerCase();
+    return findings.filter((finding) =>
+      matchesFilter(finding, statusFilter, planeFilter, needle),
+    );
+  }, [findings, statusFilter, planeFilter, taskQuery]);
+
+  const selected = visible.find(
+    (finding, index) => selectedKey === findingKey(finding, index)
+  ) ?? visible[0];
+
+  return {
+    statusFilter,
+    setStatusFilter,
+    planeFilter,
+    setPlaneFilter,
+    taskQuery,
+    setTaskQuery,
+    selectedKey,
+    setSelectedKey,
+    planes,
+    visible,
+    selected,
+  };
+}
+
+function useReport(planId: string | undefined) {
+  const [report, setReport] = useState<ReconciliationReport | null>(null);
+  const [state, setState] = useState<"loading" | "empty" | "ready" | "error">("empty");
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!planId) {
@@ -58,44 +103,19 @@ export function useReconciliation(planId: string | undefined) {
     return () => controller.abort();
   }, [planId]);
 
-  const findings = report?.findings ?? [];
-  const planes = useMemo(
-    () => [...new Set(findings.map((f) => f.plane))].sort((a, b) => a.localeCompare(b)),
-    [findings]
-  );
-  const visible = useMemo(() => {
-    const needle = taskQuery.trim().toLowerCase();
-    return findings.filter((finding) => {
-      if (statusFilter !== ALL && finding.status !== statusFilter) return false;
-      if (planeFilter !== ALL && finding.plane !== planeFilter) return false;
-      if (needle !== "" && !`${finding.task_code ?? ""} ${finding.task_urn ?? ""}`
-        .toLowerCase().includes(needle)) return false;
-      return true;
-    });
-  }, [findings, statusFilter, planeFilter, taskQuery]);
+  return { report, state, error, setReport };
+}
 
-  const filteredKeys = new Set(visible.map((f, index) => findingKey(f, index)));
-  const selected = visible.find(
-    (finding, index) => filteredKeys.has(findingKey(finding, index))
-      && selectedKey === findingKey(finding, index)
-  ) ?? visible[0];
-
+export function useReconciliation(planId: string | undefined) {
+  const reportApi = useReport(planId);
+  const findings = reportApi.report?.findings ?? [];
+  const filters = useFiltersAndVisible(findings);
   return {
-    report,
-    state,
-    error,
-    statusFilter,
-    setStatusFilter,
-    planeFilter,
-    setPlaneFilter,
-    taskQuery,
-    setTaskQuery,
-    selectedKey,
-    setSelectedKey,
+    report: reportApi.report,
+    state: reportApi.state,
+    error: reportApi.error,
     findings,
-    planes,
-    visible,
-    selected,
+    ...filters,
   };
 }
 

@@ -6,21 +6,21 @@ import type {
   ObservatorySnapshot,
   WorkspaceRegistryEntry,
 } from "../../types";
-import { CommandView } from "../CommandView";
-import { FlowBoard } from "../FlowBoard";
-import { TimelineView } from "../TimelineView";
-import { IntelligenceView } from "../IntelligenceView";
-import { ProofsAndConnectView } from "../ProofsAndConnectView";
-import { SwarmView } from "../SwarmView";
-import { RadarView } from "../RadarView";
-import { WorkGraphView } from "../WorkGraphView";
-import { OperationsView } from "../OperationsView";
-import { ReconciliationView } from "../ReconciliationView";
-import { ProofChainView } from "../ProofChainView";
-import { WorkspaceAtlasView } from "../WorkspaceAtlasView";
-import { MemoryExplorerView } from "../MemoryExplorerView";
-import { GovernanceView } from "../GovernanceView";
-import { FocusModeView } from "../FocusModeView";
+import { CommandView } from "../views/CommandView";
+import { FlowBoard } from "../views/FlowBoard";
+import { TimelineView } from "../views/TimelineView";
+import { IntelligenceView } from "../views/IntelligenceView";
+import { ProofsAndConnectView } from "../views/ProofsAndConnectView";
+import { SwarmView } from "../views/SwarmView";
+import { RadarView } from "../views/RadarView";
+import { WorkGraphView } from "../views/WorkGraphView";
+import { OperationsView } from "../views/OperationsView";
+import { ReconciliationView } from "../views/ReconciliationView";
+import { ProofChainView } from "../views/ProofChainView";
+import { WorkspaceAtlasView } from "../views/WorkspaceAtlasView";
+import { MemoryExplorerView } from "../views/MemoryExplorerView";
+import { GovernanceView } from "../views/GovernanceView";
+import { FocusModeView } from "../views/FocusModeView";
 import { ALL_VALUE } from "./constants";
 
 export interface ViewProps {
@@ -50,6 +50,206 @@ const EMPTY_SWARM = {
   stalledMembers: [],
 };
 
+function FlowPanel({ activePlan, changedTaskCodes }: Pick<ViewProps, "activePlan" | "changedTaskCodes">) {
+  return (
+    <TabsContent value="flow">
+      <FlowBoard plan={activePlan} changedTaskCodes={changedTaskCodes} />
+    </TabsContent>
+  );
+}
+
+function CommandPanel({
+  snapshot,
+  changedTaskCodes,
+  onReap,
+}: Pick<ViewProps, "snapshot" | "changedTaskCodes" | "onReap">) {
+  return (
+    <TabsContent value="command">
+      <CommandView
+        plan={undefined}
+        leases={snapshot?.leases ?? []}
+        heartbeats={snapshot?.heartbeats ?? []}
+        detectedAgents={snapshot?.detectedAgents ?? []}
+        changedTaskCodes={changedTaskCodes}
+        onReap={onReap}
+      />
+    </TabsContent>
+  );
+}
+
+function TimelinePanel({ snapshot }: Pick<ViewProps, "snapshot">) {
+  return (
+    <TabsContent value="timeline">
+      <TimelineView
+        events={snapshot?.timeline ?? []}
+        artifacts={snapshot?.artifacts ?? []}
+      />
+    </TabsContent>
+  );
+}
+
+function SwarmPanel({
+  snapshot,
+  activePlan,
+  onRefreshSnapshot,
+}: Pick<ViewProps, "snapshot" | "activePlan" | "onRefreshSnapshot">) {
+  return (
+    <TabsContent value="swarm">
+      <SwarmView
+        swarm={snapshot?.swarm ?? EMPTY_SWARM}
+        plan={activePlan}
+        onRefresh={onRefreshSnapshot}
+      />
+    </TabsContent>
+  );
+}
+
+function RadarPanel({
+  snapshot,
+}: Pick<ViewProps, "snapshot">) {
+  return (
+    <TabsContent value="radar">
+      <RadarView
+        services={snapshot?.services ?? []}
+        repos={snapshot?.repos ?? []}
+        ecosystem={snapshot?.agentEcosystem ?? []}
+        agentSessions={snapshot?.agentSessions ?? []}
+        serviceSamples={snapshot?.serviceSamples ?? []}
+      />
+    </TabsContent>
+  );
+}
+
+function IntelPanel({
+  aiStatus,
+  activePlan,
+  onRefreshSnapshot,
+}: Pick<ViewProps, "aiStatus" | "activePlan" | "onRefreshSnapshot">) {
+  return (
+    <TabsContent value="intel">
+      <IntelligenceView
+        aiStatus={aiStatus}
+        activePlanId={activePlan?.planId}
+        onRefreshStatus={onRefreshSnapshot}
+      />
+    </TabsContent>
+  );
+}
+
+function ConnectPanel({ snapshot }: Pick<ViewProps, "snapshot">) {
+  return (
+    <TabsContent value="connect">
+      <ProofsAndConnectView
+        proofs={snapshot?.proofs ?? []}
+        episodes={snapshot?.episodes ?? []}
+        repoRoot={snapshot?.repoRoot ?? ""}
+        serverUrl={window.location.origin}
+      />
+    </TabsContent>
+  );
+}
+
+function ReconciliationPanel({ activePlan }: Pick<ViewProps, "activePlan">) {
+  return (
+    <TabsContent value="reconciliation">
+      <ReconciliationView planId={activePlan?.planId} />
+    </TabsContent>
+  );
+}
+
+function WorkGraphPanel({
+  activePlan,
+  dagNodes,
+  cycles,
+  criticalPathIds,
+}: Pick<ViewProps, "activePlan" | "dagNodes" | "cycles" | "criticalPathIds">) {
+  return (
+    <TabsContent value="workgraph">
+      <WorkGraphView
+        plan={activePlan}
+        dag={dagNodes}
+        cycles={cycles}
+        criticalPathIds={criticalPathIds}
+      />
+    </TabsContent>
+  );
+}
+
+function OperationsPanel({ snapshot, onReap }: Pick<ViewProps, "snapshot" | "onReap">) {
+  return (
+    <TabsContent value="operations">
+      <OperationsView snapshot={snapshot} onReap={onReap} />
+    </TabsContent>
+  );
+}
+
+function ProofChainPanel({
+  snapshot,
+  selectedPlan,
+}: Pick<ViewProps, "snapshot" | "selectedPlan">) {
+  return (
+    <TabsContent value="proof-chain">
+      <ProofChainView
+        proofs={snapshot?.proofs ?? []}
+        plans={snapshot?.plans ?? []}
+        selectedPlan={selectedPlan === ALL_VALUE ? undefined : selectedPlan}
+      />
+    </TabsContent>
+  );
+}
+
+function WorkspaceAtlasPanel({
+  workspaces,
+  selectedWorkspace,
+  onRefreshRegistry,
+}: Pick<ViewProps, "workspaces" | "selectedWorkspace" | "onRefreshRegistry">) {
+  return (
+    <TabsContent value="workspace-atlas">
+      <WorkspaceAtlasView
+        registry={{
+          schemaVersion: "1.0.0",
+          updatedAt: new Date().toISOString(),
+          entries: workspaces,
+        }}
+        activeWorkspace={selectedWorkspace}
+        onRefresh={onRefreshRegistry}
+      />
+    </TabsContent>
+  );
+}
+
+function MemoryPanel({ snapshot }: Pick<ViewProps, "snapshot">) {
+  return (
+    <TabsContent value="memory">
+      <MemoryExplorerView episodes={snapshot?.episodeMetadata ?? []} />
+    </TabsContent>
+  );
+}
+
+function GovernancePanel({ activePlan }: Pick<ViewProps, "activePlan">) {
+  return (
+    <TabsContent value="governance">
+      <GovernanceView plan={activePlan} />
+    </TabsContent>
+  );
+}
+
+function FocusPanel({
+  snapshot,
+  focusMode,
+  onToggleFocusMode,
+}: Pick<ViewProps, "snapshot" | "focusMode" | "onToggleFocusMode">) {
+  return (
+    <TabsContent value="focus">
+      <FocusModeView
+        snapshot={snapshot}
+        focusMode={focusMode}
+        onToggleFocusMode={onToggleFocusMode}
+      />
+    </TabsContent>
+  );
+}
+
 export function TabPanels({ views }: { views: ViewProps }) {
   const {
     snapshot, workspaces, aiStatus, selectedWorkspace, selectedPlan, activePlan,
@@ -58,100 +258,30 @@ export function TabPanels({ views }: { views: ViewProps }) {
   } = views;
   return (
     <>
-      <TabsContent value="flow">
-        <FlowBoard plan={activePlan} changedTaskCodes={changedTaskCodes} />
-      </TabsContent>
-      <TabsContent value="command">
-        <CommandView
-          plan={activePlan}
-          leases={snapshot?.leases ?? []}
-          heartbeats={snapshot?.heartbeats ?? []}
-          detectedAgents={snapshot?.detectedAgents ?? []}
-          changedTaskCodes={changedTaskCodes}
-          onReap={onReap}
-        />
-      </TabsContent>
-      <TabsContent value="timeline">
-        <TimelineView
-          events={snapshot?.timeline ?? []}
-          artifacts={snapshot?.artifacts ?? []}
-        />
-      </TabsContent>
-      <TabsContent value="swarm">
-        <SwarmView
-          swarm={snapshot?.swarm ?? EMPTY_SWARM}
-          plan={activePlan}
-          onRefresh={onRefreshSnapshot}
-        />
-      </TabsContent>
-      <TabsContent value="radar">
-        <RadarView
-          services={snapshot?.services ?? []}
-          repos={snapshot?.repos ?? []}
-          ecosystem={snapshot?.agentEcosystem ?? []}
-          serviceSamples={snapshot?.serviceSamples ?? []}
-        />
-      </TabsContent>
-      <TabsContent value="intel">
-        <IntelligenceView
-          aiStatus={aiStatus}
-          activePlanId={activePlan?.planId}
-          onRefreshStatus={onRefreshSnapshot}
-        />
-      </TabsContent>
-      <TabsContent value="connect">
-        <ProofsAndConnectView
-          proofs={snapshot?.proofs ?? []}
-          episodes={snapshot?.episodes ?? []}
-          repoRoot={snapshot?.repoRoot ?? ""}
-          serverUrl={window.location.origin}
-        />
-      </TabsContent>
-      <TabsContent value="reconciliation">
-        <ReconciliationView planId={activePlan?.planId} />
-      </TabsContent>
-      <TabsContent value="workgraph">
-        <WorkGraphView
-          plan={activePlan}
-          dag={dagNodes}
-          cycles={cycles}
-          criticalPathIds={criticalPathIds}
-        />
-      </TabsContent>
-      <TabsContent value="operations">
-        <OperationsView snapshot={snapshot} onReap={onReap} />
-      </TabsContent>
-      <TabsContent value="proof-chain">
-        <ProofChainView
-          proofs={snapshot?.proofs ?? []}
-          plans={snapshot?.plans ?? []}
-          selectedPlan={selectedPlan === ALL_VALUE ? undefined : selectedPlan}
-        />
-      </TabsContent>
-      <TabsContent value="workspace-atlas">
-        <WorkspaceAtlasView
-          registry={{
-            schemaVersion: "1.0.0",
-            updatedAt: new Date().toISOString(),
-            entries: workspaces,
-          }}
-          activeWorkspace={selectedWorkspace}
-          onRefresh={onRefreshRegistry}
-        />
-      </TabsContent>
-      <TabsContent value="memory">
-        <MemoryExplorerView episodes={snapshot?.episodeMetadata ?? []} />
-      </TabsContent>
-      <TabsContent value="governance">
-        <GovernanceView plan={activePlan} />
-      </TabsContent>
-      <TabsContent value="focus">
-        <FocusModeView
-          snapshot={snapshot}
-          focusMode={focusMode}
-          onToggleFocusMode={onToggleFocusMode}
-        />
-      </TabsContent>
+      <FlowPanel activePlan={activePlan} changedTaskCodes={changedTaskCodes} />
+      <CommandPanel snapshot={snapshot} changedTaskCodes={changedTaskCodes} onReap={onReap} />
+      <TimelinePanel snapshot={snapshot} />
+      <SwarmPanel snapshot={snapshot} activePlan={activePlan} onRefreshSnapshot={onRefreshSnapshot} />
+      <RadarPanel snapshot={snapshot} />
+      <IntelPanel aiStatus={aiStatus} activePlan={activePlan} onRefreshSnapshot={onRefreshSnapshot} />
+      <ConnectPanel snapshot={snapshot} />
+      <ReconciliationPanel activePlan={activePlan} />
+      <WorkGraphPanel
+        activePlan={activePlan}
+        dagNodes={dagNodes}
+        cycles={cycles}
+        criticalPathIds={criticalPathIds}
+      />
+      <OperationsPanel snapshot={snapshot} onReap={onReap} />
+      <ProofChainPanel snapshot={snapshot} selectedPlan={selectedPlan} />
+      <WorkspaceAtlasPanel
+        workspaces={workspaces}
+        selectedWorkspace={selectedWorkspace}
+        onRefreshRegistry={onRefreshRegistry}
+      />
+      <MemoryPanel snapshot={snapshot} />
+      <GovernancePanel activePlan={activePlan} />
+      <FocusPanel snapshot={snapshot} focusMode={focusMode} onToggleFocusMode={onToggleFocusMode} />
     </>
   );
 }

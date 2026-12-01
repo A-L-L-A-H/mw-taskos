@@ -12,17 +12,29 @@ interface Props {
   readonly onlineServices: number;
 }
 
-function HealthStrip({ snapshot }: { snapshot: ObservatorySnapshot | null }) {
+function healthTiles(snapshot: ObservatorySnapshot | null) {
   const health = snapshot?.health;
+  const value = (n: number | undefined) => n ?? 0;
+  return [
+    { label: "ready", value: value(health?.readyTasks) },
+    { label: "blocked", value: value(health?.blockedTasks) },
+    { label: "leases", value: value(health?.activeLeases) },
+    { label: "stale", value: value(health?.staleLeases) },
+    { label: "dirty repos", value: value(health?.dirtyRepositories) },
+    { label: "offline services", value: value(health?.offlineServices) },
+    { label: "proofs", value: value(health?.proofCount) },
+  ];
+}
+
+function HealthStrip({ snapshot }: { snapshot: ObservatorySnapshot | null }) {
+  const tiles = healthTiles(snapshot);
   return (
     <section className="obs-health-strip" aria-label="Workspace health">
-      <span><strong>{health?.readyTasks ?? 0}</strong> ready</span>
-      <span><strong>{health?.blockedTasks ?? 0}</strong> blocked</span>
-      <span><strong>{health?.activeLeases ?? 0}</strong> leases</span>
-      <span><strong>{health?.staleLeases ?? 0}</strong> stale</span>
-      <span><strong>{health?.dirtyRepositories ?? 0}</strong> dirty repos</span>
-      <span><strong>{health?.offlineServices ?? 0}</strong> offline services</span>
-      <span><strong>{health?.proofCount ?? 0}</strong> proofs</span>
+      {tiles.map((tile) => (
+        <span key={tile.label}>
+          <strong>{tile.value}</strong> {tile.label}
+        </span>
+      ))}
     </section>
   );
 }

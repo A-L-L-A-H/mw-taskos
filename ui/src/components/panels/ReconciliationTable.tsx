@@ -7,8 +7,8 @@ import {
   TableHeader,
   TableRow,
 } from "@moonwitness/ui/components/table";
-import type { ReconciliationFinding } from "../types";
-import { findingKey } from "./reconciliation-helpers";
+import type { ReconciliationFinding } from "../../types";
+import { findingKey } from "../reconciliation-helpers";
 
 interface Props {
   readonly findings: readonly ReconciliationFinding[];

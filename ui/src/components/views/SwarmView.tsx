@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import { Panel } from "@moonwitness/ui/components/panel";
-import type { ObservatoryPlanSnapshot, SwarmSnapshot } from "../types";
-import { SwarmThreads } from "./SwarmThreads";
-import { SwarmBlackboardForm } from "./swarm-view/SwarmBlackboardForm";
-import { SwarmWorkerForm } from "./swarm-view/SwarmWorkerForm";
+import type { ObservatoryPlanSnapshot, SwarmSnapshot } from "../../types";
+import { SwarmThreads } from "../panels/SwarmThreads";
+import { SwarmBlackboardForm } from "../swarm-view/SwarmBlackboardForm";
+import { SwarmWorkerForm } from "../swarm-view/SwarmWorkerForm";
 import {
   BoardContent,
   buildLogEntries,
@@ -12,8 +12,8 @@ import {
   LogConsolePanel,
   readErrorMessage,
   type PostAction,
-} from "./swarm-view/helpers";
-import "./../styles/swarm.css";
+} from "../swarm-view/helpers";
+import "../../styles/swarm.css";
 
 interface Props {
   readonly swarm: SwarmSnapshot;
@@ -30,7 +30,7 @@ export function SwarmView({ swarm, plan, onRefresh }: Props) {
   const columns = useMemo(() => buildMemberColumns(swarm, stalled), [swarm, stalled]);
   const logEntries = useMemo(() => buildLogEntries(swarm), [swarm]);
 
-  const postAction: PostAction = async (label, url, payload) => {
+  const postAction: PostAction = async (label: string, url: string, payload?: Record<string, unknown>) => {
     setBusy(true);
     setActionResult(null);
     setActionError(null);

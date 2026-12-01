@@ -11,25 +11,25 @@ import type {
   WorkspaceRegistryEntry,
 } from "../types";
 import { ActionFeedback, ErrorState, FetchStatus, NextActionBar, useFocusMode, useGlobalState } from "./ActionFeedback";
-import { CommandView } from "./CommandView";
-import { FlowBoard } from "./FlowBoard";
-import { LiveTicker } from "./LiveTicker";
+import { CommandView } from "./views/CommandView";
+import { FlowBoard } from "./views/FlowBoard";
+import { LiveTicker } from "./views/LiveTicker";
 import { SkeletonRows } from "./ChangePulse";
 import { diffSnapshot, type SnapshotDiff } from "../lib/snapshotDiff";
 import "../styles/motion.css";
-import { TimelineView } from "./TimelineView";
-import { IntelligenceView } from "./IntelligenceView";
-import { ProofsAndConnectView } from "./ProofsAndConnectView";
-import { SwarmView } from "./SwarmView";
-import { RadarView } from "./RadarView";
-import { WorkGraphView } from "./WorkGraphView";
-import { OperationsView } from "./OperationsView";
-import { ReconciliationView } from "./ReconciliationView";
-import { ProofChainView } from "./ProofChainView";
-import { WorkspaceAtlasView } from "./WorkspaceAtlasView";
-import { MemoryExplorerView } from "./MemoryExplorerView";
-import { GovernanceView } from "./GovernanceView";
-import { FocusModeView } from "./FocusModeView";
+import { TimelineView } from "./views/TimelineView";
+import { IntelligenceView } from "./views/IntelligenceView";
+import { ProofsAndConnectView } from "./views/ProofsAndConnectView";
+import { SwarmView } from "./views/SwarmView";
+import { RadarView } from "./views/RadarView";
+import { WorkGraphView } from "./views/WorkGraphView";
+import { OperationsView } from "./views/OperationsView";
+import { ReconciliationView } from "./views/ReconciliationView";
+import { ProofChainView } from "./views/ProofChainView";
+import { WorkspaceAtlasView } from "./views/WorkspaceAtlasView";
+import { MemoryExplorerView } from "./views/MemoryExplorerView";
+import { GovernanceView } from "./views/GovernanceView";
+import { FocusModeView } from "./views/FocusModeView";
 import {
   aggregatePlans,
   buildHeaderFacets,
@@ -274,7 +274,10 @@ export function ObservatoryShell(props: {
               </span>
             </div>
           }
-          description={`Universal WorkGraph OS · ${plans.length} Plans · ${workspaces.length} Workspaces · ${activeSwarmMembers} Swarm Agents`}
+          description={
+            "Universal WorkGraph OS · " +
+            `${plans.length} Plans · ${workspaces.length} Workspaces · ${activeSwarmMembers} Swarm Agents`
+          }
           actions={<HeaderControls controls={controls} actions={actions} />}
         />
       </div>

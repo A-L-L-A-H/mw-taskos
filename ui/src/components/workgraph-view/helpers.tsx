@@ -18,12 +18,12 @@ export interface WorkGraphTableRow {
 
 export const WORKGRAPH_COLUMNS = [
   { key: "code", header: "CODE", width: "80px" },
-  { key: "title", header: "TITLE" },
+  { key: "title", header: "TITLE", width: "200px" },
   { key: "wave", header: "WAVE", width: "60px" },
   { key: "state", header: "STATE", width: "90px" },
   { key: "depth", header: "DEPTH", width: "60px" },
-  { key: "dependsOn", header: "DEPENDS ON" },
-  { key: "ownerFiles", header: "OWNER FILES" },
+  { key: "dependsOn", header: "DEPENDS ON", width: "200px" },
+  { key: "ownerFiles", header: "OWNER FILES", width: "200px" },
   { key: "onCriticalPath", header: "CRITICAL", width: "70px" },
   { key: "inCycle", header: "CYCLE", width: "60px" },
   { key: "risk", header: "RISK", width: "60px" },

@@ -1,6 +1,6 @@
 import { Badge } from "@moonwitness/ui/components/badge";
 import { Panel } from "@moonwitness/ui/components/panel";
-import type { ObservatoryArtifact, ObservatoryTimelineEvent } from "../types";
+import type { ObservatoryArtifact, ObservatoryTimelineEvent } from "../../types";
 
 interface Props {
   readonly events: readonly ObservatoryTimelineEvent[];

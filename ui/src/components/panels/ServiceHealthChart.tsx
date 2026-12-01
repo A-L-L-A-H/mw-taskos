@@ -2,8 +2,8 @@ import { LineChart } from "@moonwitness/ui/components/chart";
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import { Panel } from "@moonwitness/ui/components/panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@moonwitness/ui/components/table";
-import type { DiscoveredService, ServiceSample } from "../types";
-import "./../styles/radar.css";
+import type { DiscoveredService, ServiceSample } from "../../types";
+import "../../styles/radar.css";
 
 interface Props {
   readonly services: readonly DiscoveredService[];

@@ -1,9 +1,9 @@
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import { Panel } from "@moonwitness/ui/components/panel";
 import { PitfallRow } from "./PitfallRow";
-import type { EpisodeMetadata } from "../types";
+import type { EpisodeMetadata } from "../../types";
 import { MemoryFilters } from "./MemoryFilters";
-import type { MemoryExplorerData } from "./memory-explorer-helpers";
+import type { MemoryExplorerData } from "../memory-explorer-helpers";
 
 interface Props {
   readonly data: MemoryExplorerData;
@@ -35,7 +35,11 @@ export function MemoryEpisodesPanel({ data, episodes }: Props) {
       ) : (
         <div className="obs-pitfall-list">
           {data.visible.map((episode) => (
-            <PitfallRow key={episode.id} episode={episode} onInspect={data.setSelected} />
+            <PitfallRow
+              key={episode.id}
+              episode={episode}
+              onInspect={data.setSelected}
+            />
           ))}
         </div>
       )}

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import { Panel } from "@moonwitness/ui/components/panel";
-import type { ObservatorySnapshot } from "../types";
-import { MonitorTile } from "./MonitorTile";
-import { buildTiles, type FocusTile } from "./focusTiles";
-import "./../styles/focus-mode.css";
+import type { ObservatorySnapshot } from "../../types";
+import { MonitorTile } from "../panels/MonitorTile";
+import { buildTiles, type FocusTile } from "../focusTiles";
+import "../../styles/focus-mode.css";
 
 interface Props {
   readonly snapshot: ObservatorySnapshot | null;

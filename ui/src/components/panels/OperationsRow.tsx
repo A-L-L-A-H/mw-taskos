@@ -8,12 +8,12 @@ import {
   TableHeader,
   TableRow,
 } from "@moonwitness/ui/components/table";
-import type { ActiveLeaseRow, HeartbeatRow } from "../types";
+import type { ActiveLeaseRow, HeartbeatRow } from "../../types";
 import {
   formatLeaseTime,
   leaseTaskCode,
   type LeaseWithStatus,
-} from "./operations-helpers";
+} from "../operations-helpers";
 
 interface Props {
   readonly active: readonly LeaseWithStatus[];

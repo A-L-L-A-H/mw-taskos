@@ -45,7 +45,9 @@ export function buildThreadViews(swarm: SwarmSnapshot): readonly ThreadView[] {
   const memberByName = new Map(swarm.members.map((member) => [member.name, member] as const));
   return swarm.threads.map((thread) => {
     const names = parseMembers(thread.members_json);
-    const members = names.map((name) => memberByName.get(name)).filter((member): member is SwarmMemberRow => Boolean(member));
+    const members = names
+      .map((name) => memberByName.get(name))
+      .filter((member): member is SwarmMemberRow => Boolean(member));
     const memberNames = new Set(names);
     const memberTaskCodes = new Set(members.map((member) => member.task_code).filter(Boolean));
     const threadId = thread.thread_id.toLowerCase();

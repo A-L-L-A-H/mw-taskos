@@ -12,6 +12,12 @@ export const BUILTIN_RUNTIMES = [
   "opencode", "kiro", "xkcode", "qoder", "aider", "rocksoul",
 ] as const;
 
+export type PostAction = (
+  label: string,
+  url: string,
+  payload?: Record<string, unknown>,
+) => Promise<void>;
+
 import { freshnessOf, type Freshness } from "../../lib/freshness.js";
 export { freshnessOf };
 export type { Freshness };

@@ -2,7 +2,7 @@ import { Badge } from "@moonwitness/ui/components/badge";
 import { CopyButton } from "@moonwitness/ui/components/copy-button";
 import { Panel } from "@moonwitness/ui/components/panel";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
-import type { EpisodeRow, ProofRow } from "../types";
+import type { EpisodeRow, ProofRow } from "../../types";
 
 interface Props {
   readonly proofs: readonly ProofRow[];

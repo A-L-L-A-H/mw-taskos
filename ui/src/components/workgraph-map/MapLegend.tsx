@@ -46,14 +46,16 @@ function LegendItem({
   color,
   label,
   separator,
+  border,
 }: {
   color: string;
   label: string;
   separator?: boolean;
+  border?: string;
 }) {
   return (
     <span style={separator ? SEPARATOR_STYLE : undefined}>
-      <Swatch background={color} />
+      <Swatch background={color} border={border} />
       {label}
     </span>
   );

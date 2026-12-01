@@ -1,6 +1,6 @@
 import { SelectField } from "@moonwitness/ui/components/select-field";
-import type { ReconciliationStatus } from "../types";
-import { ALL } from "./reconciliation-helpers";
+import type { ReconciliationStatus } from "../../types";
+import { ALL } from "../reconciliation-helpers";
 
 interface Props {
   readonly statuses: readonly ReconciliationStatus[];

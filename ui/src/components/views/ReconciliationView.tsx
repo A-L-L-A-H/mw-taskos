@@ -1,11 +1,11 @@
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import { Panel } from "@moonwitness/ui/components/panel";
-import { useReconciliation } from "./reconciliation-helpers";
-import { ReconciliationFilters } from "./ReconciliationFilters";
-import { ReconciliationSummary } from "./ReconciliationSummary";
-import { ReconciliationTable } from "./ReconciliationTable";
-import { ReconciliationDiff } from "./ReconciliationDiff";
-import type { ReconciliationStatus } from "../types";
+import { useReconciliation } from "../reconciliation-helpers";
+import { ReconciliationFilters } from "../panels/ReconciliationFilters";
+import { ReconciliationSummary } from "../panels/ReconciliationSummary";
+import { ReconciliationTable } from "../panels/ReconciliationTable";
+import { ReconciliationDiff } from "../panels/ReconciliationDiff";
+import type { ReconciliationStatus } from "../../types";
 
 interface Props { readonly planId?: string; }
 
@@ -13,7 +13,7 @@ import {
   ReconciliationLoading,
   ReconciliationEmpty,
   ReconciliationError,
-} from "./ReconciliationStates";
+} from "../panels/ReconciliationStates";
 
 const statuses: readonly ReconciliationStatus[] = [
   "in_sync",

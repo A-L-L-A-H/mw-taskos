@@ -7,8 +7,8 @@ import {
   TableHeader,
   TableRow,
 } from "@moonwitness/ui/components/table";
-import type { SwarmMemberRow } from "../types";
-import { memberStateVariant } from "./swarm-helpers";
+import type { SwarmMemberRow } from "../../types";
+import { memberStateVariant } from "../swarm-helpers";
 
 interface Props {
   readonly members: readonly SwarmMemberRow[];

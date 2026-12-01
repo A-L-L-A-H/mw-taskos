@@ -3,10 +3,10 @@ import { Button } from "@moonwitness/ui/components/button";
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import { Input } from "@moonwitness/ui/components/input";
 import { Panel } from "@moonwitness/ui/components/panel";
-import type { WorkspaceRegistry, WorkspaceRegistryEntry } from "../types";
-import { AtlasEntryCard } from "./AtlasEntryCard";
-import { useRegistryActions } from "./useRegistryActions";
-import "./../styles/workspace-atlas.css";
+import type { WorkspaceRegistry, WorkspaceRegistryEntry } from "../../types";
+import { AtlasEntryCard } from "../AtlasEntryCard";
+import { useRegistryActions } from "../useRegistryActions";
+import "../../styles/workspace-atlas.css";
 
 interface Props {
   readonly registry: WorkspaceRegistry | null;

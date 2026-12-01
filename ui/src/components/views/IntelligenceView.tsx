@@ -5,7 +5,7 @@ import { Panel } from "@moonwitness/ui/components/panel";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
 import telemetryInk from "@moonwitness/assets/illustrations/telemetry-pack/ai-thinking-ink.png";
 import telemetryRough from "@moonwitness/assets/illustrations/telemetry-pack/ai-thinking-rough-pencil.png";
-import type { AiAnalysisResult, AiProviderStatus } from "../types";
+import type { AiAnalysisResult, AiProviderStatus } from "../../types";
 
 interface Props {
   readonly aiStatus: AiProviderStatus | null;

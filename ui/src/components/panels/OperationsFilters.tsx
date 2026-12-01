@@ -1,4 +1,4 @@
-import type { LeaseFilters } from "./operations-helpers";
+import type { LeaseFilters } from "../operations-helpers";
 
 export function LeaseFiltersBar({
   filters,

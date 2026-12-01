@@ -1,7 +1,7 @@
 import { Badge } from "@moonwitness/ui/components/badge";
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import { ErrorState } from "@moonwitness/ui/components/error-state";
-import type { PitfallEpisode, PitfallResponse } from "./memory-explorer-helpers";
+import type { PitfallEpisode, PitfallResponse } from "../memory-explorer-helpers";
 
 interface Props {
   readonly detail: PitfallResponse | null;

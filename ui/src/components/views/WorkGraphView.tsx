@@ -1,15 +1,15 @@
 import { useMemo, useState } from "react";
 import { Panel } from "@moonwitness/ui/components/panel";
-import type { DagNodeSnapshot, ObservatoryPlanSnapshot, ObservatoryTaskRow } from "../types";
-import { WorkGraphMap } from "./WorkGraphMap";
+import type { DagNodeSnapshot, ObservatoryPlanSnapshot, ObservatoryTaskRow } from "../../types";
+import { WorkGraphMap } from "../WorkGraphMap";
 import {
   buildTableRows,
   EmptyPlanPanel,
   ToggleViewButton,
   WORKGRAPH_COLUMNS,
-} from "./workgraph-view/helpers";
-import { WorkGraphNodeDrawer } from "./workgraph-view/WorkGraphNodeDrawer";
-import { WorkGraphTable } from "./workgraph-view/WorkGraphTable";
+} from "../workgraph-view/helpers";
+import { WorkGraphNodeDrawer } from "../workgraph-view/WorkGraphNodeDrawer";
+import { WorkGraphTable } from "../workgraph-view/WorkGraphTable";
 
 interface Props {
   readonly plan: ObservatoryPlanSnapshot | undefined;

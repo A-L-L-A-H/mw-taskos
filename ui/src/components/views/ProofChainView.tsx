@@ -1,11 +1,11 @@
 import { ErrorState } from "@moonwitness/ui/components/error-state";
 import { Panel } from "@moonwitness/ui/components/panel";
-import { useProofChain } from "./proof-chain-helpers";
-import { ProofChainFilters } from "./ProofChainFilters";
-import { ProofChainTable } from "./ProofChainNode";
-import { ProofChainDetails } from "./ProofChainDetail";
-import type { ObservatoryPlanSnapshot, ProofRow } from "../types";
-import "./../styles/proof-chain.css";
+import { useProofChain } from "../proof-chain-helpers";
+import { ProofChainFilters } from "../panels/ProofChainFilters";
+import { ProofChainTable } from "../panels/ProofChainNode";
+import { ProofChainDetails } from "../panels/ProofChainDetail";
+import type { ObservatoryPlanSnapshot, ProofRow } from "../../types";
+import "../../styles/proof-chain.css";
 
 interface Props {
   readonly proofs: readonly ProofRow[];

@@ -1,5 +1,5 @@
-import type { ObservatoryTimelineEvent } from "../types";
-import "../styles/live-ticker.css";
+import type { ObservatoryTimelineEvent } from "../../types";
+import "../../styles/live-ticker.css";
 
 export interface LiveTickerProps {
   readonly events: readonly ObservatoryTimelineEvent[];
@@ -13,11 +13,15 @@ function timeOf(at: string): string {
   return match ? match[1] : at.slice(0, 8);
 }
 
-export function LiveTicker({ events, max }: LiveTickerProps) {
-  const limit = max ?? DEFAULT_MAX;
-  const visible = [...events]
+function latestEvents(events: readonly ObservatoryTimelineEvent[], limit: number): readonly ObservatoryTimelineEvent[] {
+  return [...events]
     .sort((left, right) => right.at.localeCompare(left.at))
     .slice(0, limit);
+}
+
+export function LiveTicker({ events, max }: LiveTickerProps) {
+  const limit = max ?? DEFAULT_MAX;
+  const visible = latestEvents(events, limit);
 
   return (
     <ol className="obs-ticker" aria-live="polite" aria-label="Live activity">

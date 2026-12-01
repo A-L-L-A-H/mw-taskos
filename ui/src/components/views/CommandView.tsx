@@ -11,12 +11,12 @@ import type {
   HeartbeatRow,
   ObservatoryPlanSnapshot,
   ObservatoryTaskRow,
-} from "../types";
-import { AgentsLeases } from "./command-view/AgentsLeases";
-import { filterTasks } from "./command-view/helpers";
-import { TaskDrawer } from "./command-view/TaskDrawer";
-import { TaskList } from "./command-view/TaskList";
-import { WaveCards } from "./command-view/WaveCards";
+} from "../../types";
+import { AgentsLeases } from "../command-view/AgentsLeases";
+import { filterTasks } from "../command-view/helpers";
+import { TaskDrawer } from "../command-view/TaskDrawer";
+import { TaskList } from "../command-view/TaskList";
+import { WaveCards } from "../command-view/WaveCards";
 
 interface Props {
   readonly plan: ObservatoryPlanSnapshot | undefined;

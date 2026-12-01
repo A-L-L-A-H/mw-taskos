@@ -1,5 +1,5 @@
 import { Panel } from "@moonwitness/ui/components/panel";
-import type { ReconciliationReport, ReconciliationStatus } from "../types";
+import type { ReconciliationReport, ReconciliationStatus } from "../../types";
 
 interface Props {
   readonly report: ReconciliationReport;

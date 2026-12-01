@@ -3,8 +3,8 @@ import { OperationsAgentCards } from "./OperationsSummary";
 import { OperationsStatusBar } from "./OperationsStats";
 import { OperationsPanelBody } from "./OperationsPanel";
 import { ReapButton, ReleaseDialog } from "./OperationsDialogs";
-import type { ActiveLeaseRow } from "../types";
-import type { LeaseFilters } from "./operations-helpers";
+import type { ActiveLeaseRow } from "../../types";
+import type { LeaseFilters } from "../operations-helpers";
 import type { OperationsData } from "./OperationsData";
 
 interface Props {

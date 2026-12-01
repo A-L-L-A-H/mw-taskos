@@ -9,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@moonwitness/ui/components/table";
-import type { ProofDetail, ProofRowView } from "./proof-chain-helpers";
+import type { ProofDetail, ProofRowView } from "../proof-chain-helpers";
 
 interface Props {
   readonly rows: readonly (ProofRowView | ProofDetail)[];

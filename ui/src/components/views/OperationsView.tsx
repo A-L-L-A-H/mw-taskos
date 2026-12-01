@@ -1,8 +1,8 @@
 import { useState } from "react";
-import type { ActiveLeaseRow, ObservatorySnapshot } from "../types";
-import { EMPTY_LEASE_FILTERS, type LeaseFilters } from "./operations-helpers";
-import { useOperationsData } from "./OperationsData";
-import { OperationsShell } from "./OperationsShell";
+import type { ActiveLeaseRow, ObservatorySnapshot } from "../../types";
+import { EMPTY_LEASE_FILTERS, type LeaseFilters } from "../operations-helpers";
+import { useOperationsData } from "../panels/OperationsData";
+import { OperationsShell } from "../panels/OperationsShell";
 
 interface Props {
   readonly snapshot: ObservatorySnapshot | null;

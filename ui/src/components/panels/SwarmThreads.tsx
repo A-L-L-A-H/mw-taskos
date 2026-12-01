@@ -1,10 +1,10 @@
 import { useMemo } from "react";
 import { Accordion } from "@moonwitness/ui/components/accordion";
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
-import type { SwarmSnapshot } from "../types";
-import { buildThreadViews, toLogEntries } from "./swarm-helpers";
+import type { SwarmSnapshot } from "../../types";
+import { buildThreadViews, toLogEntries } from "../swarm-helpers";
 import { SwarmThreadRow } from "./SwarmThreadRow";
-import "./../styles/swarm.css";
+import "../../styles/swarm.css";
 
 interface Props {
   readonly swarm: SwarmSnapshot;

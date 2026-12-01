@@ -1,6 +1,6 @@
 import { Badge } from "@moonwitness/ui/components/badge";
 import { SelectField } from "@moonwitness/ui/components/select-field";
-import { ALL_PLANS, ALL_TASKS } from "./proof-chain-helpers";
+import { ALL_PLANS, ALL_TASKS } from "../proof-chain-helpers";
 
 interface Props {
   readonly planFilter: string;

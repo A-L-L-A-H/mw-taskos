@@ -7,7 +7,7 @@
  * changed, so only those surfaces may animate.
  */
 
-import type { ObservatorySnapshot, ObservatoryTaskRow } from "../types";
+import type { ObservatorySnapshot, ObservatoryTaskRow } from "../types.js";
 
 export interface SnapshotDiff {
   readonly changedTaskCodes: ReadonlySet<string>;

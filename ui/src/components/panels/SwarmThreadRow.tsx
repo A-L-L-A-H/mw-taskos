@@ -17,7 +17,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@moonwitness/ui/components/accordion";
-import type { SwarmMemberRow, SwarmMessageRow } from "../types";
+import type { SwarmMemberRow, SwarmMessageRow } from "../../types";
 import { ThreadMembersTable } from "./SwarmThreadMembers";
 
 interface Props {

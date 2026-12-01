@@ -250,14 +250,28 @@ export function ErrorState({
 }
 
 export function useGlobalState() {
-  const [toasts, setToasts] = useState<Array<{
-    id: string;
-    message: string;
-    variant: "default" | "info" | "success" | "warning" | "destructive";
-    duration?: number;
-  }>>([]);
+  const toastsApi = useToasts();
+  const errorsApi = useErrors();
+  return {
+    toasts: toastsApi.toasts,
+    showToast: toastsApi.showToast,
+    dismissToast: toastsApi.dismissToast,
+    errors: errorsApi.errors,
+    setError: errorsApi.setError,
+    dismissError: errorsApi.dismissError,
+    clearErrors: errorsApi.clearErrors,
+  };
+}
 
-  const [errors, setErrors] = useState<GlobalErrorState>({});
+interface ToastRecord {
+  readonly id: string;
+  readonly message: string;
+  readonly variant: "default" | "info" | "success" | "warning" | "destructive";
+  readonly duration?: number;
+}
+
+function useToasts() {
+  const [toasts, setToasts] = useState<ToastRecord[]>([]);
 
   const showToast = useCallback((
     message: string,
@@ -269,13 +283,19 @@ export function useGlobalState() {
     if (duration !== 0) {
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, duration ?? 5000);
+      }, duration || 5000);
     }
   }, []);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  return { toasts, showToast, dismissToast };
+}
+
+function useErrors() {
+  const [errors, setErrors] = useState<GlobalErrorState>({});
 
   const setError = useCallback(<K extends keyof GlobalErrorState>(key: K, error: Error | null) => {
     setErrors((prev) => ({ ...prev, [key]: error ?? undefined }));
@@ -289,15 +309,7 @@ export function useGlobalState() {
     setErrors({});
   }, []);
 
-  return {
-    toasts,
-    showToast,
-    dismissToast,
-    errors,
-    setError,
-    dismissError,
-    clearErrors,
-  };
+  return { errors, setError, dismissError, clearErrors };
 }
 
 export function useFocusMode() {

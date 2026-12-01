@@ -1,90 +1,22 @@
-import { Badge } from "@moonwitness/ui/components/badge";
 import { Panel } from "@moonwitness/ui/components/panel";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
-import telemetryInk from "@moonwitness/assets/illustrations/telemetry-pack/ai-idle-ink.png";
-import telemetryRough from "@moonwitness/assets/illustrations/telemetry-pack/ai-idle-rough-pencil.png";
+import "../../styles/agent-telemetry.css";
 import type {
   AgentEcosystemEntry,
+  AgentSessionTelemetry,
   DiscoveredService,
   ServiceSample,
   WorkspaceRepoState,
-} from "../types";
-import { ServiceHealthChart } from "./ServiceHealthChart";
+} from "../../types";
+import { AgentTelemetryBoard } from "../panels/AgentTelemetryBoard";
+import { ServiceHealthChart } from "../panels/ServiceHealthChart";
 
 interface Props {
   readonly services: readonly DiscoveredService[];
   readonly repos: readonly WorkspaceRepoState[];
   readonly ecosystem: readonly AgentEcosystemEntry[];
+  readonly agentSessions?: readonly AgentSessionTelemetry[];
   readonly serviceSamples: readonly ServiceSample[];
-}
-
-function TelemetryPanel() {
-  return (
-    <Panel
-      title="Telemetry signal"
-      description="Local PNG telemetry, bundled from the MoonWitness asset pack"
-      surface="default"
-      frame="line"
-    >
-      <div style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap" }}>
-        <img src={telemetryInk} width={256} height={256} alt="Ink illustration of an idle AI telemetry signal" />
-        <img
-          src={telemetryRough}
-          width={256}
-          height={256}
-          alt="Rough pencil illustration of an idle AI telemetry signal"
-        />
-        <div>
-          <strong>AI idle / local assets</strong>
-          <div className="obs-card-meta">Ink and rough-pencil variants, 256px</div>
-        </div>
-      </div>
-    </Panel>
-  );
-}
-
-function AgentCard({ agent }: { agent: AgentEcosystemEntry }) {
-  const variant = agent.running ? "live" : agent.installed ? "ready" : "absent";
-  const label = agent.running
-    ? `LIVE (${agent.processCount})`
-    : agent.installed ? "READY" : "ABSENT";
-  return (
-    <div className="obs-agent-card" data-installed={agent.installed} data-running={agent.running}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem" }}>
-        <strong>{agent.name}</strong>
-        <StatusPill variant={variant} size="sm" pulse={agent.running}>
-          {label}
-        </StatusPill>
-      </div>
-      <div style={{ display: "flex", gap: "0.3rem", flexWrap: "wrap" }}>
-        <Badge variant={agent.skillSynced ? "success" : "default"} size="sm">
-          skill:{agent.skillSynced ? "ok" : "-"}
-        </Badge>
-        <Badge variant={agent.steeringSynced ? "success" : "default"} size="sm">
-          steering:{agent.steeringSynced ? "ok" : "-"}
-        </Badge>
-        <Badge variant={agent.mcpConfigured ? "success" : "default"} size="sm">
-          mcp:{agent.mcpConfigured ? "ok" : "-"}
-        </Badge>
-      </div>
-    </div>
-  );
-}
-
-function AgentMatrix({ ecosystem }: Pick<Props, "ecosystem">) {
-  const installedCount = ecosystem.filter((agent) => agent.installed).length;
-  return (
-    <Panel
-      title={`Coding Agent Coverage Matrix (${installedCount}/${ecosystem.length} detected)`}
-      description="Auto-detected IDEs, CLIs & orchestrators wired into universal WorkGraph + Swarm"
-      surface="default"
-      frame="scuffed"
-    >
-      <div className="obs-grid-3">
-        {ecosystem.map((agent) => <AgentCard key={agent.id} agent={agent} />)}
-      </div>
-    </Panel>
-  );
 }
 
 function ServiceRow({ service }: { service: DiscoveredService }) {
@@ -157,11 +89,10 @@ function RepoPanel({ repos }: Pick<Props, "repos">) {
   );
 }
 
-export function RadarView({ services, repos, ecosystem, serviceSamples }: Props) {
+export function RadarView({ services, repos, ecosystem, agentSessions = [], serviceSamples }: Props) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-      <TelemetryPanel />
-      <AgentMatrix ecosystem={ecosystem} />
+      <AgentTelemetryBoard ecosystem={ecosystem} sessions={agentSessions} />
       <ServiceHealthChart services={services} samples={serviceSamples} />
       <div className="obs-grid-2">
         <ServicePanel services={services} />

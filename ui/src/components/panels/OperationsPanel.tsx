@@ -1,8 +1,8 @@
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import { KanbanBoard } from "@moonwitness/ui/components/kanban-board";
 import type { KanbanColumn } from "@moonwitness/ui/components/kanban-board";
-import type { ActiveLeaseRow, HeartbeatRow } from "../types";
-import type { LeaseFilters, LeaseWithStatus } from "./operations-helpers";
+import type { ActiveLeaseRow, HeartbeatRow } from "../../types";
+import type { LeaseFilters, LeaseWithStatus } from "../operations-helpers";
 import {
   buildLeaseColumns,
   findStaleLease,

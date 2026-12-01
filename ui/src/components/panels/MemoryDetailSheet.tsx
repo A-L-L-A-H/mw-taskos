@@ -1,6 +1,6 @@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@moonwitness/ui/components/sheet";
-import type { EpisodeMetadata } from "../types";
-import type { PitfallResponse } from "./memory-explorer-helpers";
+import type { EpisodeMetadata } from "../../types";
+import type { PitfallResponse } from "../memory-explorer-helpers";
 import { MemoryMatches } from "./MemoryExplorerTable";
 
 interface Props {

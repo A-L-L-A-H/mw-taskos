@@ -1,5 +1,5 @@
 import { CopyButton } from "@moonwitness/ui/components/copy-button";
-import type { ProofDetail, ProofsResponse } from "./proof-chain-helpers";
+import type { ProofDetail, ProofsResponse } from "../proof-chain-helpers";
 
 interface Props {
   readonly data: ProofsResponse;

@@ -1,6 +1,12 @@
 import { Badge } from "@moonwitness/ui/components/badge";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
-import type { ObservatoryTaskRow } from "../types";
+import type { ObservatoryTaskRow } from "../../types";
+
+type VerifyCommand = {
+  readonly cmd: string;
+  readonly expectedExitCode?: number;
+  readonly expectedOutput?: string;
+};
 
 function PathList({ title, values }: { title: string; values: readonly string[] }) {
   return (
@@ -35,42 +41,66 @@ export function GateRowFacts({ task }: { task: ObservatoryTaskRow }) {
   );
 }
 
+function VerifyCommandsSection({ commands }: { commands: readonly VerifyCommand[] }) {
+  if (commands.length === 0) {
+    return (
+      <section>
+        <h4>Verify commands</h4>
+        <p className="obs-card-meta">none</p>
+      </section>
+    );
+  }
+  return (
+    <section>
+      <h4>Verify commands</h4>
+      <ol>
+        {commands.map((command) => (
+          <li key={command.cmd}>
+            <code className="obs-mono">{command.cmd}</code>
+            <span className="obs-card-meta">
+              expected exit {dashIfUndefined(command.expectedExitCode)}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function InvariantsSection({ invariants }: { invariants: readonly { readonly id: string; readonly rule: string }[] }) {
+  if (invariants.length === 0) {
+    return (
+      <section>
+        <h4>Invariants</h4>
+        <p className="obs-card-meta">none</p>
+      </section>
+    );
+  }
+  return (
+    <section>
+      <h4>Invariants</h4>
+      <ul>
+        {invariants.map((invariant) => (
+          <li key={invariant.id}>
+            <span className="obs-mono">{invariant.id}</span> {invariant.rule}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function dashIfUndefined(value: number | undefined): string {
+  return value === undefined ? "—" : String(value);
+}
+
 export function GateRowLists({ task }: { task: ObservatoryTaskRow }) {
   return (
     <div className="obs-gate-lists">
       <PathList title="Owner files" values={task.ownerFiles} />
       <PathList title="Owner globs" values={task.ownerGlobs} />
-      <section>
-        <h4>Verify commands</h4>
-        {task.verifyCommands.length === 0 ? (
-          <p className="obs-card-meta">none</p>
-        ) : (
-          <ol>
-            {task.verifyCommands.map((command) => (
-              <li key={command.cmd}>
-                <code className="obs-mono">{command.cmd}</code>
-                <span className="obs-card-meta">
-                  expected exit {command.expectedExitCode ?? 0}
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-      <section>
-        <h4>Invariants</h4>
-        {task.invariants.length === 0 ? (
-          <p className="obs-card-meta">none</p>
-        ) : (
-          <ul>
-            {task.invariants.map((invariant) => (
-              <li key={invariant.id}>
-                <span className="obs-mono">{invariant.id}</span> {invariant.rule}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <VerifyCommandsSection commands={task.verifyCommands} />
+      <InvariantsSection invariants={task.invariants} />
       <PathList title="Do not" values={task.doNot} />
       <PathList title="Acceptance criteria" values={task.acceptanceCriteria} />
     </div>

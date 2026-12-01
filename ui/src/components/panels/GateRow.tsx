@@ -1,5 +1,5 @@
 import { Panel } from "@moonwitness/ui/components/panel";
-import type { ObservatoryTaskRow } from "../types";
+import type { ObservatoryTaskRow } from "../../types";
 import { GateRowFacts, GateRowLists } from "./GateRowParts";
 
 interface Props {

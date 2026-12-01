@@ -6,7 +6,7 @@
  * so React only re-renders the surfaces that actually changed.
  */
 
-import type { ObservatorySnapshot } from "../types";
+import type { ObservatorySnapshot } from "../types.js";
 
 export interface TaskUpdate {
   readonly code: string;

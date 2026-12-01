@@ -30,7 +30,7 @@ interface AppCore {
   selectedPlan: string;
   planId: string | undefined;
   nextAction: Parameters<typeof useDecisionActions>[0];
-  setAiStatus: (value: ObservedAppState["aiStatus"]) => void;
+  setAiStatus: Parameters<typeof retryAi>[0];
   setError: (key: "snapshot" | "registry" | "ai", error: Error | null) => void;
   loadRegistryAndAi: () => Promise<void>;
 }

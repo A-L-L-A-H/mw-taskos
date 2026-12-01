@@ -33,13 +33,9 @@ function readErrorMessage(text: string, status: number): string {
   return trimmed.slice(0, 240);
 }
 
-export function useMemoryExplorer(episodes: readonly EpisodeMetadata[]) {
+function useFiltersAndVisible(episodes: readonly EpisodeMetadata[]) {
   const [kindFilter, setKindFilter] = useState("__all__");
   const [pathQuery, setPathQuery] = useState("");
-  const [selected, setSelected] = useState<EpisodeMetadata | null>(null);
-  const [detail, setDetail] = useState<PitfallResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const kinds = useMemo(
     () => [...new Set(episodes.map((ep) => ep.kind))].sort(),
@@ -61,6 +57,26 @@ export function useMemoryExplorer(episodes: readonly EpisodeMetadata[]) {
     });
   }, [episodes, kindFilter, pathQuery]);
 
+  return { kindFilter, setKindFilter, pathQuery, setPathQuery, kinds, paths, visible };
+}
+
+function buildPitfallParams(selected: EpisodeMetadata | null): URLSearchParams | null {
+  const params = new URLSearchParams();
+  if (selected?.path) params.set("paths", selected.path);
+  else if (selected?.taskUrn) params.set("task_urn", selected.taskUrn);
+  return [...params.keys()].length > 0 ? params : null;
+}
+
+function handlePitfallError(cause: unknown, setError: (msg: string) => void): void {
+  if (cause instanceof DOMException && cause.name === "AbortError") return;
+  setError(cause instanceof Error ? cause.message : "Unable to load pitfall detail.");
+}
+
+function useSelectedDetail(selected: EpisodeMetadata | null) {
+  const [detail, setDetail] = useState<PitfallResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   useEffect(() => {
     if (!selected) {
       setDetail(null);
@@ -73,11 +89,8 @@ export function useMemoryExplorer(episodes: readonly EpisodeMetadata[]) {
     setError(null);
     setDetail(null);
 
-    const params = new URLSearchParams();
-    if (selected.path) params.set("paths", selected.path);
-    else if (selected.taskUrn) params.set("task_urn", selected.taskUrn);
-
-    if ([...params.keys()].length === 0) {
+    const params = buildPitfallParams(selected);
+    if (!params) {
       setLoading(false);
       return;
     }
@@ -89,28 +102,24 @@ export function useMemoryExplorer(episodes: readonly EpisodeMetadata[]) {
         return JSON.parse(text) as PitfallResponse;
       })
       .then((value) => setDetail(value))
-      .catch((cause: unknown) => {
-        if (cause instanceof DOMException && cause.name === "AbortError") return;
-        setError(cause instanceof Error ? cause.message : "Unable to load pitfall detail.");
-      })
+      .catch((cause: unknown) => handlePitfallError(cause, setError))
       .finally(() => setLoading(false));
 
     return () => controller.abort();
   }, [selected]);
 
+  return { detail, loading, error };
+}
+
+export function useMemoryExplorer(episodes: readonly EpisodeMetadata[]) {
+  const [selected, setSelected] = useState<EpisodeMetadata | null>(null);
+  const filters = useFiltersAndVisible(episodes);
+  const detail = useSelectedDetail(selected);
   return {
-    kindFilter,
-    setKindFilter,
-    pathQuery,
-    setPathQuery,
+    ...filters,
     selected,
     setSelected,
-    detail,
-    loading,
-    error,
-    kinds,
-    paths,
-    visible,
+    ...detail,
   };
 }
 

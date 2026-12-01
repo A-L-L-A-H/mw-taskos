@@ -1,6 +1,6 @@
-import type { ObservatoryPlanSnapshot, ObservatoryTaskRow } from "../types";
-import "../styles/flow-board.css";
-import { buildLanes, laneOf, type FlowLane, type FlowLaneId } from "../lib/flowLanes.js";
+import type { ObservatoryPlanSnapshot, ObservatoryTaskRow } from "../../types";
+import "../../styles/flow-board.css";
+import { buildLanes, laneOf, type FlowLane, type FlowLaneId } from "../../lib/flowLanes";
 export { buildLanes, laneOf };
 export type { FlowLane, FlowLaneId };
 export interface FlowBoardProps {
@@ -9,49 +9,97 @@ export interface FlowBoardProps {
   readonly onSelectTask?: (task: ObservatoryTaskRow) => void;
 }
 
+function FlowCard({ task, changed, blocked, onSelect }: {
+  readonly task: ObservatoryTaskRow;
+  readonly changed: boolean;
+  readonly blocked: boolean;
+  readonly onSelect?: (task: ObservatoryTaskRow) => void;
+}) {
+  return (
+    <button
+      type="button"
+      key={task.urn}
+      className="obs-flow-card"
+      data-changed={changed ? "true" : "false"}
+      data-blocked={blocked ? "true" : "false"}
+      onClick={() => onSelect?.(task)}
+    >
+      <span className="obs-flow-card-head">
+        <span className="obs-flow-card-code">{task.code}</span>
+        <span className="obs-flow-card-wave">{task.waveId}</span>
+      </span>
+      <span className="obs-flow-card-title">{task.title}</span>
+      <span className="obs-flow-card-meta">
+        {task.status}
+        {task.attempts > 0 ? ` · try ${task.attempts}` : ""}
+      </span>
+    </button>
+  );
+}
+
+function LaneBody({ lane, changedTaskCodes, onSelectTask }: {
+  readonly lane: FlowLane;
+  readonly changedTaskCodes?: ReadonlySet<string>;
+  readonly onSelectTask?: (task: ObservatoryTaskRow) => void;
+}) {
+  if (lane.tasks.length === 0) {
+    return <p className="obs-flow-empty">Empty</p>;
+  }
+  return (
+    lane.tasks.map((task) => {
+      const blocked = task.status === "blocked";
+      const changed = changedTaskCodes?.has(task.code) ?? false;
+      return (
+        <FlowCard
+          key={task.urn}
+          task={task}
+          changed={changed}
+          blocked={blocked}
+          onSelect={onSelectTask}
+        />
+      );
+    })
+  );
+}
+
+function Lane({ lane, changedTaskCodes, onSelectTask }: {
+  readonly lane: FlowLane;
+  readonly changedTaskCodes?: ReadonlySet<string>;
+  readonly onSelectTask?: (task: ObservatoryTaskRow) => void;
+}) {
+  const id = lane.id;
+  const title = lane.title;
+  const count = lane.tasks.length;
+  return (
+    <section className="obs-flow-lane" key={id} data-lane={id} role="listitem">
+      <header className="obs-flow-lane-head">
+        <span className="obs-flow-lane-title">{title}</span>
+        <span className="obs-flow-lane-count">{count}</span>
+      </header>
+      <div className="obs-flow-lane-body">
+        <LaneBody
+          lane={lane}
+          changedTaskCodes={changedTaskCodes}
+          onSelectTask={onSelectTask}
+        />
+      </div>
+    </section>
+  );
+}
+
 export function FlowBoard({ plan, changedTaskCodes, onSelectTask }: FlowBoardProps) {
   const lanes = buildLanes(plan?.tasks ?? []);
-
+  const laneElements = lanes.map((lane) => (
+    <Lane
+      key={lane.id}
+      lane={lane}
+      changedTaskCodes={changedTaskCodes}
+      onSelectTask={onSelectTask}
+    />
+  ));
   return (
     <div className="obs-flow-board" role="list" aria-label="Task flow board">
-      {lanes.map((lane) => (
-        <section className="obs-flow-lane" key={lane.id} data-lane={lane.id} role="listitem">
-          <header className="obs-flow-lane-head">
-            <span className="obs-flow-lane-title">{lane.title}</span>
-            <span className="obs-flow-lane-count">{lane.tasks.length}</span>
-          </header>
-          <div className="obs-flow-lane-body">
-            {lane.tasks.length === 0 ? (
-              <p className="obs-flow-empty">Empty</p>
-            ) : (
-              lane.tasks.map((task) => {
-                const blocked = task.status === "blocked";
-                return (
-                  <button
-                    type="button"
-                    key={task.urn}
-                    className="obs-flow-card"
-                    data-lane={lane.id}
-                    data-changed={changedTaskCodes?.has(task.code) ? "true" : "false"}
-                    data-blocked={blocked ? "true" : "false"}
-                    onClick={() => onSelectTask?.(task)}
-                  >
-                    <span className="obs-flow-card-head">
-                      <span className="obs-flow-card-code">{task.code}</span>
-                      <span className="obs-flow-card-wave">{task.waveId}</span>
-                    </span>
-                    <span className="obs-flow-card-title">{task.title}</span>
-                    <span className="obs-flow-card-meta">
-                      {task.status}
-                      {task.attempts > 0 ? ` · try ${task.attempts}` : ""}
-                    </span>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </section>
-      ))}
+      {laneElements}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { Badge } from "@moonwitness/ui/components/badge";
 import { Button } from "@moonwitness/ui/components/button";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
-import type { EpisodeMetadata } from "../types";
+import type { EpisodeMetadata } from "../../types";
 
 interface Props {
   readonly episode: EpisodeMetadata;

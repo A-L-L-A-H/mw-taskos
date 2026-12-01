@@ -3,9 +3,9 @@ import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import { Input } from "@moonwitness/ui/components/input";
 import { Panel } from "@moonwitness/ui/components/panel";
 import { SelectField } from "@moonwitness/ui/components/select-field";
-import type { ObservatoryPlanSnapshot, ObservatoryTaskRow } from "../types";
-import { GateRow } from "./GateRow";
-import "./../styles/governance.css";
+import type { ObservatoryPlanSnapshot, ObservatoryTaskRow } from "../../types";
+import { GateRow } from "../panels/GateRow";
+import "../../styles/governance.css";
 
 interface Props {
   readonly plan: ObservatoryPlanSnapshot | undefined;
@@ -66,6 +66,33 @@ function TaskResults({ visible }: { visible: readonly ObservatoryTaskRow[] }) {
   );
 }
 
+function GovernanceFilters({ query, group, onQueryChange, onGroupChange }: {
+  readonly query: string;
+  readonly group: "all" | GateGroup;
+  readonly onQueryChange: (value: string) => void;
+  readonly onGroupChange: (value: "all" | GateGroup) => void;
+}) {
+  return (
+    <div className="obs-governance-filters">
+      <Input
+        placeholder="Filter by task code, title, or status..."
+        value={query}
+        onChange={(e) => onQueryChange(e.target.value)}
+        style={{ width: "min(100%, 22rem)" }}
+      />
+      <label className="obs-mono" htmlFor="governance-gate">Gate</label>
+      <SelectField
+        id="governance-gate"
+        value={group}
+        onChange={(e) => onGroupChange(e.target.value as "all" | GateGroup)}
+      >
+        <option value="all">All gates</option>
+        {GATE_GROUPS.map((item) => <option key={item} value={item}>{item}</option>)}
+      </SelectField>
+    </div>
+  );
+}
+
 export function GovernanceView({ plan }: Props) {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState<"all" | GateGroup>("all");
@@ -84,24 +111,12 @@ export function GovernanceView({ plan }: Props) {
         surface="default"
         frame="scuffed"
       >
-        <div className="obs-governance-filters">
-          <Input
-            placeholder="Filter by task code, title, or status..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            style={{ width: "min(100%, 22rem)" }}
-          />
-          <label className="obs-mono" htmlFor="governance-gate">Gate</label>
-          <SelectField
-            id="governance-gate"
-            value={group}
-            onChange={(e) => setGroup(e.target.value as "all" | GateGroup)}
-          >
-            <option value="all">All gates</option>
-            {GATE_GROUPS.map((item) => <option key={item} value={item}>{item}</option>)}
-          </SelectField>
-        </div>
-
+        <GovernanceFilters
+          query={query}
+          group={group}
+          onQueryChange={setQuery}
+          onGroupChange={setGroup}
+        />
         {visible.length === 0 ? (
           <EmptyState
             title="No tasks match the governance filters"
@@ -109,9 +124,7 @@ export function GovernanceView({ plan }: Props) {
             headingLevel={3}
           />
         ) : (
-          <div className="obs-governance-list">
-            {visible.map((task) => <GateRow key={task.urn} task={task} />)}
-          </div>
+          <TaskResults visible={visible} />
         )}
       </Panel>
     </div>

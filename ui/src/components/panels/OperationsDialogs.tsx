@@ -1,7 +1,7 @@
 import { Button } from "@moonwitness/ui/components/button";
 import { ConfirmDialog } from "@moonwitness/ui/components/confirm-dialog";
-import type { ActiveLeaseRow } from "../types";
-import { leaseTaskCode } from "./operations-helpers";
+import type { ActiveLeaseRow } from "../../types";
+import { leaseTaskCode } from "../operations-helpers";
 
 export function ReapButton({
   staleCount,

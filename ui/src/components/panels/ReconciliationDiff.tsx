@@ -1,7 +1,7 @@
 import { Badge } from "@moonwitness/ui/components/badge";
 import { Panel } from "@moonwitness/ui/components/panel";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
-import type { ReconciliationFinding } from "../types";
+import type { ReconciliationFinding } from "../../types";
 
 interface Props {
   readonly finding: ReconciliationFinding;
@@ -31,17 +31,30 @@ function HashComparison({ finding }: Props) {
   );
 }
 
+function MetaRow({ label, value }: { label: string; value: string }) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd className="obs-mono">{value}</dd>
+    </>
+  );
+}
+
+function triageLabelText(needsTriage: boolean): string {
+  return needsTriage ? "yes" : "no";
+}
+
 function FindingMeta({ finding }: Props) {
   return (
     <dl className="obs-recon-meta">
-      <dt>Plane</dt><dd className="obs-mono">{finding.plane}</dd>
-      <dt>Plan</dt><dd className="obs-mono">{finding.plan_id}</dd>
-      <dt>Task code</dt><dd className="obs-mono">{finding.task_code ?? "—"}</dd>
-      <dt>Task URN</dt><dd className="obs-mono">{finding.task_urn ?? "—"}</dd>
-      <dt>Source</dt><dd className="obs-mono">{finding.source ?? "—"}</dd>
-      <dt>Authority</dt><dd className="obs-mono">{finding.authority}</dd>
-      <dt>Safe action</dt><dd className="obs-mono">{finding.safe_action}</dd>
-      <dt>Needs triage</dt><dd>{finding.needs_triage ? "yes" : "no"}</dd>
+      <MetaRow label="Plane" value={finding.plane} />
+      <MetaRow label="Plan" value={finding.plan_id} />
+      <MetaRow label="Task code" value={finding.task_code ?? "—"} />
+      <MetaRow label="Task URN" value={finding.task_urn ?? "—"} />
+      <MetaRow label="Source" value={finding.source ?? "—"} />
+      <MetaRow label="Authority" value={finding.authority} />
+      <MetaRow label="Safe action" value={finding.safe_action} />
+      <MetaRow label="Needs triage" value={triageLabelText(finding.needs_triage)} />
     </dl>
   );
 }

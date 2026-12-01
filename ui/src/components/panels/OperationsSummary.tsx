@@ -1,7 +1,7 @@
 import { Badge } from "@moonwitness/ui/components/badge";
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import { StatusPill, type StatusPillVariant } from "@moonwitness/ui/components/status-pill";
-import type { AgentEcosystemEntry, DetectedProcessAgent } from "../types";
+import type { AgentEcosystemEntry, DetectedProcessAgent } from "../../types";
 
 interface Props {
   readonly agents: readonly DetectedProcessAgent[];

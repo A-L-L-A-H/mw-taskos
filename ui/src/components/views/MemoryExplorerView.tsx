@@ -1,8 +1,8 @@
-import type { EpisodeMetadata } from "../types";
-import { useMemoryExplorer } from "./memory-explorer-helpers";
-import { MemoryEpisodesPanel } from "./MemoryEpisodesPanel";
-import { MemoryDetailSheet } from "./MemoryDetailSheet";
-import "./../styles/memory-explorer.css";
+import type { EpisodeMetadata } from "../../types";
+import { useMemoryExplorer } from "../memory-explorer-helpers";
+import { MemoryEpisodesPanel } from "../panels/MemoryEpisodesPanel";
+import { MemoryDetailSheet } from "../panels/MemoryDetailSheet";
+import "../../styles/memory-explorer.css";
 
 interface Props {
   readonly episodes: readonly EpisodeMetadata[];
