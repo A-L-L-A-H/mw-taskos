@@ -137,6 +137,7 @@ export const MCP_TOOLS: readonly McpToolSchema[] = [
       properties: { task_id: { type: "string" }, plan_id: { type: "string" } },
       required: ["task_id"],
     },
+    requiresWrite: true,
   },
   {
     name: "plan_complete",
@@ -344,6 +345,7 @@ export const TOOL_HANDLERS: Readonly<Record<string, ToolHandler>> = {
       verifyResults: [],
       scopeCheck: { ok: false, ownedChanged: [], outOfScopeFiles: [] },
       attemptNumber: task.lifecycle.attempts + 1,
+      reason: typeof args.reason === "string" ? args.reason : undefined,
     });
     return { ok: true, task_id: task.code };
   },

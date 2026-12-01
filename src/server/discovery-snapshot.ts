@@ -8,7 +8,11 @@ import { discoverPlans } from "../core/loader.js";
 import { buildWorkGraphDag, selectDisjointFrontier } from "../core/dag.js";
 import { listActiveLeases } from "../runner/lease-manager.js";
 import { listRecentHeartbeats } from "../cli-ops.js";
-import { detectAgentEcosystem, detectRunningAgents } from "../swarm/agent-ecosystem.js";
+import {
+  collectAgentTelemetry,
+  detectAgentEcosystem,
+  detectRunningAgents,
+} from "../swarm/agent-ecosystem.js";
 import { getSwarmSnapshot } from "../swarm/swarm-engine.js";
 import { probeLocalServices, scanWorkspaceRepos } from "./discovery-services.js";
 import { buildTimeline, collectArtifacts, deriveNextAction } from "./discovery-insights.js";
@@ -180,7 +184,16 @@ export async function collectObservatorySnapshot(
     "SELECT kind, summary_redacted, failure_pattern, recorded_at " +
       "FROM episodic_memory ORDER BY recorded_at DESC LIMIT 20;"
   ) as ObservatorySnapshot["episodes"][number][];
-  const agentEcosystem = detectAgentEcosystem(detectedAgents);
+  const rawEcosystem = detectAgentEcosystem(detectedAgents);
+  const telemetry = await collectAgentTelemetry({
+    ecosystem: rawEcosystem,
+    heartbeats,
+    leases,
+    repoRoot,
+    knownRepoNames: repos.map((r) => r.name),
+  });
+  const agentEcosystem = telemetry.ecosystem;
+  const agentSessions = telemetry.sessions;
   const swarm = getSwarmSnapshot(store);
 
   const staleLeaseCount = leases.filter((lease) => Date.parse(lease.expiresAt) <= Date.now()).length;
@@ -227,6 +240,7 @@ export async function collectObservatorySnapshot(
     services,
     detectedAgents,
     agentEcosystem,
+    agentSessions,
     swarm,
     repos,
     dag,

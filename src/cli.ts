@@ -107,6 +107,27 @@ export interface ParsedArgs {
   readonly flags: Readonly<Record<string, string | boolean>>;
 }
 
+const BOOLEAN_FLAGS = new Set([
+  "claim",
+  "json",
+  "commit",
+  "daemon",
+  "open",
+  "if-not-running",
+  "check",
+  "apply",
+  "strict",
+  "once",
+  "spawn",
+  "allow-write",
+  "dry-run",
+  "all-messages",
+  "no-service",
+  "uninstall",
+  "force",
+  "status",
+]);
+
 function parseArgs(argv: readonly string[]): ParsedArgs {
   const positional: string[] = [];
   const flags: Record<string, string | boolean> = {};
@@ -115,10 +136,16 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     if (arg.startsWith("--")) {
+      const eqIdx = arg.indexOf("=");
+      if (eqIdx !== -1) {
+        const key = arg.slice(2, eqIdx);
+        const rawVal = arg.slice(eqIdx + 1);
+        flags[key] = rawVal === "true" ? true : rawVal === "false" ? false : rawVal;
+        continue;
+      }
       const key = arg.slice(2);
       const next = argv[i + 1];
-      // `--claim` is a boolean switch (e.g. `next --claim <plan-id>`), never a value flag
-      if (key === "claim") {
+      if (BOOLEAN_FLAGS.has(key)) {
         flags[key] = true;
       } else if (next !== undefined && !next.startsWith("--")) {
         flags[key] = next;

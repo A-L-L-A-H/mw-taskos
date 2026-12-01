@@ -42,7 +42,7 @@ import {
   updateWaveJson,
 } from "./state.js";
 export { blockTask, updateWaveJson } from "./state.js";
-import { collectParentProofHashes } from "./collect-parent-proofs.js";
+import { collectParentProofStatus } from "./collect-parent-proofs.js";
 import { atomicCommit } from "./commit.js";
 
 export async function completeMicroTask(
@@ -80,19 +80,20 @@ export async function completeMicroTask(
   const attemptNumber = currentAttempts + 1;
 
   // 2. Check dependencies are done/skipped and collect parent proof hashes
-  const parentProofHashes = await collectParentProofHashes(
+  const parentCheck = await collectParentProofStatus(
     store,
     targetTask,
     bundle,
     planId
   );
-  if (parentProofHashes.length < targetTask.graph.depends_on.length) {
+  if (!parentCheck.satisfied) {
     return {
       ok: false,
       taskCode: taskId,
-      error: "DEPENDENCY_NOT_DONE: predecessor tasks not completed",
+      error: `DEPENDENCY_NOT_DONE: predecessor tasks not completed (${parentCheck.missingDeps.join(", ")})`,
     };
   }
+  const parentProofHashes = [...parentCheck.hashes];
 
   // 3. Claim lease (or verify we hold it)
   const leaseResult = await handleLeaseClaim(store, targetTask, {
@@ -104,7 +105,7 @@ export async function completeMicroTask(
     return { ok: false, taskCode: taskId, error: leaseResult.error ?? "LEASE_FAILED" };
   }
 
-  // 4. Resolve claim-time baseline dirty files if requireCleanScope
+  // 4. Resolve claim-time baseline dirty files if requireCleanScope (fail-closed when absent)
   const requireCleanScope =
     options.requireCleanScope ?? executionPolicy.require_clean_scope ?? true;
   let baselineDirtyFiles: string[] = [];
@@ -112,10 +113,7 @@ export async function completeMicroTask(
     baselineDirtyFiles = await resolveBaselineFiles(
       options.baselineDirtyFiles,
       leaseResult.lease?.baseline_dirty_json,
-      await captureBaselineDirtyFiles(repoRoot, {
-        gitRunner: options.gitRunner,
-        targetPaths: [...targetTask.governance.owner_files, ...(targetTask.governance.owner_globs ?? [])],
-      })
+      []
     );
   }
 
@@ -306,6 +304,7 @@ export async function recordMicroTaskFailure(
     verifyResults: failureInfo.verifyResults,
     scopeCheck: failureInfo.scopeCheck,
     attemptNumber: failureInfo.attemptNumber,
+    reason: failureInfo.reason,
   });
 }
 

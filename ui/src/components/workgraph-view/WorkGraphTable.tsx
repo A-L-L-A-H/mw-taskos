@@ -34,23 +34,33 @@ export function WorkGraphTable({ rows, selectedCode, taskByCode, onSelect }: Pro
           </TableRow>
         </TableHead>
         <TableBody>
-          {rows.map((row) => (
-            <TableRow
-              key={row.code}
-              onClick={() => {
-                const task = taskByCode.get(row.code);
-                if (task) onSelect(task);
-              }}
-              style={{ cursor: "pointer" }}
-              aria-selected={selectedCode === row.code}
-            >
-              {WORKGRAPH_COLUMNS.map((col) => (
-                <TableCell key={col.key}>
-                  <TableCellValue row={row} column={col.key} />
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
+          {rows.map((row) => {
+            const selectRow = () => {
+              const task = taskByCode.get(row.code);
+              if (task) onSelect(task);
+            };
+            return (
+              <TableRow
+                key={row.code}
+                tabIndex={0}
+                onClick={selectRow}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    selectRow();
+                  }
+                }}
+                style={{ cursor: "pointer" }}
+                aria-selected={selectedCode === row.code}
+              >
+                {WORKGRAPH_COLUMNS.map((col) => (
+                  <TableCell key={col.key}>
+                    <TableCellValue row={row} column={col.key} />
+                  </TableCell>
+                ))}
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
     </div>

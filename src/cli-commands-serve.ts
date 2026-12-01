@@ -127,9 +127,10 @@ async function startDaemonMode(
   const host = (args.flags.host as string | undefined) ?? "127.0.0.1";
   const portArg = String(port);
   const hostArg = String(host);
+  const cliEntry = join(__dirname, "cli.js");
   const childArgs = isCompiledBinary()
     ? ["serve", "--port", portArg, "--host", hostArg, "--repo", repoRoot]
-    : [__filename, "serve", "--port", portArg, "--host", hostArg, "--repo", repoRoot];
+    : [cliEntry, "serve", "--port", portArg, "--host", hostArg, "--repo", repoRoot];
   const child = spawn(process.execPath, childArgs, {
     detached: true,
     stdio: "ignore",

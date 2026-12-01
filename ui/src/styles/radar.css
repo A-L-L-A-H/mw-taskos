@@ -11,7 +11,7 @@
 }
 
 .obs-service-health-fallback summary:focus-visible {
-  outline: 2px solid var(--mw-ui-focus, #eab308);
+  outline: 2px solid var(--mw-focus);
   outline-offset: 2px;
 }
 

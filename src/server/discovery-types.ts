@@ -5,7 +5,11 @@
 import type { BrainStorageDriver } from "../brain/storage.js";
 import type { ActiveLease } from "../runner/lease-manager.js";
 import type { HeartbeatRecord } from "../cli-ops.js";
-import type { AgentEcosystemEntry, DetectedProcessAgent } from "../swarm/agent-ecosystem.js";
+import type {
+  AgentEcosystemEntry,
+  AgentSessionTelemetry,
+  DetectedProcessAgent,
+} from "../swarm/agent-ecosystem.js";
 import type { SwarmSnapshot } from "../swarm/swarm-engine.js";
 
 export interface DiscoveredService {
@@ -17,7 +21,7 @@ export interface DiscoveredService {
   readonly latencyMs: number;
 }
 
-export type { DetectedProcessAgent };
+export type { AgentSessionTelemetry, DetectedProcessAgent };
 
 export interface WorkspaceRepoState {
   readonly name: string;
@@ -178,6 +182,7 @@ export interface ObservatorySnapshot {
   readonly services: readonly DiscoveredService[];
   readonly detectedAgents: readonly DetectedProcessAgent[];
   readonly agentEcosystem: readonly AgentEcosystemEntry[];
+  readonly agentSessions?: readonly AgentSessionTelemetry[];
   readonly swarm: SwarmSnapshot;
   readonly repos: readonly WorkspaceRepoState[];
   readonly dag: readonly DagSnapshot[];

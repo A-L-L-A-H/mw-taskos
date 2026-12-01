@@ -28,7 +28,7 @@ export async function recordEpisode(
   repoRoot: string,
   input: EpisodeInput
 ): Promise<RecordEpisodeResult> {
-  const redacted = redactSensitiveText(input.summary, input.owner_files ?? []);
+  const redacted = redactSensitiveText(input.summary);
   const summaryRedacted = redacted.text;
   const provenanceSha = sha256Hex(
     JSON.stringify({

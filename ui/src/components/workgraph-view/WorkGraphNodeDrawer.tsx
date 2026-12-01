@@ -1,4 +1,5 @@
 import { Badge } from "@moonwitness/ui/components/badge";
+import { Button } from "@moonwitness/ui/components/button";
 import type { ObservatoryTaskRow } from "../../types";
 import { BADGE_STYLE, taskStatusVariant } from "./helpers";
 
@@ -76,9 +77,9 @@ export function WorkGraphNodeDrawer({ node, onClose }: Props) {
         <strong id="workgraph-detail-title" className="obs-code-tag">
           {node.code} · {node.waveId} ({node.risk})
         </strong>
-        <button type="button" className={COMMAND_BUTTON_CLASS} onClick={onClose}>
+        <Button size="sm" variant="outline" onClick={onClose}>
           Close
-        </button>
+        </Button>
       </div>
       <div className="obs-card-meta" style={{ marginBottom: "0.35rem" }}>{node.urn}</div>
       <TaskPills node={node} />

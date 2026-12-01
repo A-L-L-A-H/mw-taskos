@@ -33,6 +33,7 @@ Thumbs.db
 .claude/
 .playwright-mcp/
 .scratch-archive/
+.workbuddy-ai/
 
 # Binaries (built locally, not committed)
 .bin/

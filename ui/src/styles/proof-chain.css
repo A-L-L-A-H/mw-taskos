@@ -11,7 +11,7 @@
 }
 
 .obs-proof-hash {
-  font-family: var(--mw-ui-font-mono, ui-monospace, monospace);
+  font-family: var(--mw-font-mono, ui-monospace, monospace);
   font-size: 0.78rem;
   overflow-wrap: anywhere;
   word-break: break-all;
@@ -32,7 +32,7 @@
 }
 
 .obs-proof-details summary:focus-visible {
-  outline: 2px solid var(--mw-ui-focus, #eab308);
+  outline: 2px solid var(--mw-focus);
   outline-offset: 2px;
 }
 
@@ -46,7 +46,7 @@
 
 .obs-proof-detail-grid dt {
   font-weight: 600;
-  color: var(--mw-ui-text-muted, #6b7280);
+  color: var(--mw-ink-soft);
 }
 
 .obs-proof-detail-grid dd {

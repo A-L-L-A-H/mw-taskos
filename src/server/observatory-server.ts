@@ -12,6 +12,9 @@ import { collectObservatorySnapshot } from "./discovery.js";
 import { buildDelta } from "./observatory-delta.js";
 import type { ObservatorySnapshot } from "./discovery-types.js";
 import {
+  HttpRequestError,
+  isLoopbackHostHeader,
+  isSameOriginRequest,
   sendJson,
   serveStaticUi,
   type MutableServerState,
@@ -79,7 +82,10 @@ const ROUTES: ReadonlyMap<string, RouteHandler> = new Map<string, RouteHandler>(
   ["POST /api/registry/scan", async (_req, res, _url, ctx) =>
     handleScanRegistry(res, ctx.state, ctx.registryPath, ctx.broadcast)],
   ["POST /api/registry/select", async (req, res, _url, ctx) =>
-    handleSelectRegistry(req, res, ctx.state, ctx.registryPath, ctx.broadcast)],
+    handleSelectRegistry(req, res, ctx.state, ctx.registryPath, async () => {
+      ctx.resetDelta?.();
+      await ctx.broadcast();
+    })],
   ["GET /api/ai/status", async (_req, res) => handleAiStatus(res)],
   ["POST /api/ai/analyze", async (req, res, _url, ctx) => handleAiAnalyze(req, res, ctx.state)],
   ["POST /api/heartbeat", async (req, res, _url, ctx) => handleHeartbeat(req, res, ctx.state, ctx.broadcast)],
@@ -106,34 +112,61 @@ function buildState(options: ObservatoryServerOptions): MutableServerState {
   };
 }
 
-function buildBroadcast(state: MutableServerState, sseClients: Set<ServerResponse>): () => Promise<void> {
+function safeWriteSse(sseClients: Set<ServerResponse>, frame: string): void {
+  for (const client of [...sseClients]) {
+    if (client.writableEnded || client.destroyed) {
+      sseClients.delete(client);
+      continue;
+    }
+    try {
+      client.write(frame);
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}
+
+function buildBroadcast(
+  state: MutableServerState,
+  sseClients: Set<ServerResponse>
+): { broadcast: () => Promise<void>; resetDelta: () => void } {
   let lastSnapshot: ObservatorySnapshot | null = null;
   let tick = 0;
+  let inFlight = false;
   const SNAPSHOT_EVERY_TICKS = 15;
 
-  return async (): Promise<void> => {
-    if (sseClients.size === 0) return;
-    const snap = await collectObservatorySnapshot(state.store, state.repoRoot);
-    tick += 1;
+  const broadcast = async (): Promise<void> => {
+    if (sseClients.size === 0 || inFlight) return;
+    inFlight = true;
+    try {
+      const snap = await collectObservatorySnapshot(state.store, state.repoRoot);
+      tick += 1;
 
-    const delta = buildDelta(lastSnapshot, snap);
-    if (delta) {
-      const deltaFrame = `event: task.update\ndata: ${JSON.stringify(delta)}\n\n`;
-      for (const client of sseClients) {
-        if (!client.writableEnded) client.write(deltaFrame);
+      const delta = buildDelta(lastSnapshot, snap);
+      if (delta) {
+        safeWriteSse(sseClients, `event: task.update\ndata: ${JSON.stringify(delta)}\n\n`);
       }
-    }
 
-    if (lastSnapshot === null || tick % SNAPSHOT_EVERY_TICKS === 0) {
-      const snapshotFrame = `event: snapshot\ndata: ${JSON.stringify(snap)}\n\n`;
-      for (const client of sseClients) {
-        if (!client.writableEnded) client.write(snapshotFrame);
+      if (lastSnapshot === null || tick % SNAPSHOT_EVERY_TICKS === 0) {
+        safeWriteSse(sseClients, `event: snapshot\ndata: ${JSON.stringify(snap)}\n\n`);
       }
-    }
 
-    lastSnapshot = snap;
+      lastSnapshot = snap;
+    } finally {
+      inFlight = false;
+    }
+  };
+
+  return {
+    broadcast,
+    resetDelta: () => {
+      lastSnapshot = null;
+      tick = 0;
+    },
   };
 }
+
+const SAFE_PLAN_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 
 async function handleReindexRequest(
   method: string,
@@ -144,9 +177,20 @@ async function handleReindexRequest(
   if (method !== "POST" || !path.startsWith(REINDEX_PREFIX) || !path.endsWith(REINDEX_SUFFIX)) {
     return false;
   }
-  const planId = path.slice(REINDEX_PREFIX.length, -REINDEX_SUFFIX.length);
+  const rawPlanId = path.slice(REINDEX_PREFIX.length, -REINDEX_SUFFIX.length);
+  let planId = rawPlanId;
+  try {
+    planId = decodeURIComponent(rawPlanId);
+  } catch {
+    sendJson(res, 400, { ok: false, error: "INVALID_PLAN_ID" });
+    return true;
+  }
   if (!planId) {
     sendJson(res, 400, { ok: false, error: "PLAN_ID_REQUIRED" });
+    return true;
+  }
+  if (!SAFE_PLAN_ID_RE.test(planId)) {
+    sendJson(res, 400, { ok: false, error: "INVALID_PLAN_ID" });
     return true;
   }
   await handlePlanReindex(planId, res, ctx.state, ctx.broadcast);
@@ -154,9 +198,27 @@ async function handleReindexRequest(
 }
 
 async function dispatchRequest(req: IncomingMessage, res: ServerResponse, ctx: RouteContext): Promise<void> {
+  if (!isLoopbackHostHeader(req.headers.host)) {
+    sendJson(res, 403, { error: "FORBIDDEN_HOST" });
+    return;
+  }
+
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
   const path = url.pathname;
   const method = (req.method ?? "GET").toUpperCase();
+
+  if (method === "POST") {
+    if (!isSameOriginRequest(req)) {
+      sendJson(res, 403, { error: "CROSS_ORIGIN_FORBIDDEN" });
+      return;
+    }
+    const contentType = String(req.headers["content-type"] ?? "").toLowerCase();
+    const contentLength = Number(req.headers["content-length"] ?? "0");
+    if (contentLength > 0 && contentType && !contentType.includes("application/json")) {
+      sendJson(res, 415, { error: "UNSUPPORTED_MEDIA_TYPE" });
+      return;
+    }
+  }
 
   const handler = ROUTES.get(`${method} ${path}`);
   if (handler) return handler(req, res, url, ctx);
@@ -208,12 +270,13 @@ export async function startObservatoryServer(
   const uiDistDir = options.uiDistDir ?? join(process.cwd(), "ui", "dist");
   const sseClients = new Set<ServerResponse>();
   const state = buildState(options);
-  const broadcast = buildBroadcast(state, sseClients);
-  const ctx: RouteContext = { state, sseClients, broadcast, registryPath: options.registryPath, uiDistDir };
+  const { broadcast, resetDelta } = buildBroadcast(state, sseClients);
+  const ctx: RouteContext = { state, sseClients, broadcast, resetDelta, registryPath: options.registryPath, uiDistDir };
 
   const server = createServer((req, res) => {
     void dispatchRequest(req, res, ctx).catch((err: Error) => {
-      if (!res.headersSent) sendJson(res, 500, { error: err.message });
+      const status = err instanceof HttpRequestError ? err.status : 500;
+      if (!res.headersSent) sendJson(res, status, { error: err.message });
     });
   });
 
@@ -224,7 +287,9 @@ export async function startObservatoryServer(
   if (options.pidFilePath) writePidFile(options.pidFilePath, port, host, state.repoRoot);
 
   const pollTimer = setInterval(() => {
-    void broadcast();
+    void broadcast().catch(() => {
+      // Prevent transient collection failures from crashing the Observatory server.
+    });
   }, 2000);
 
   return {

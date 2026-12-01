@@ -1,4 +1,5 @@
 import { Badge } from "@moonwitness/ui/components/badge";
+import { Button } from "@moonwitness/ui/components/button";
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import {
   LogConsole,
@@ -39,9 +40,9 @@ function ThreadDetailSheet(props: Props) {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <button type="button" className="mw-ui-button mw-ui-button--outline mw-ui-button--xs">
+        <Button size="sm" variant="outline">
           Open thread detail
-        </button>
+        </Button>
       </SheetTrigger>
       <SheetContent side="right">
         <SheetHeader>

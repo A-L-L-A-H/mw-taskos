@@ -1,11 +1,14 @@
+import { useState } from "react";
 import { TabsContent } from "@moonwitness/ui/components/tabs";
 import type {
   AiProviderStatus,
   DagNodeSnapshot,
   ObservatoryPlanSnapshot,
   ObservatorySnapshot,
+  ObservatoryTaskRow,
   WorkspaceRegistryEntry,
 } from "../../types";
+import { TaskDrawer } from "../command-view/TaskDrawer";
 import { CommandView } from "../views/CommandView";
 import { FlowBoard } from "../views/FlowBoard";
 import { TimelineView } from "../views/TimelineView";
@@ -51,22 +54,29 @@ const EMPTY_SWARM = {
 };
 
 function FlowPanel({ activePlan, changedTaskCodes }: Pick<ViewProps, "activePlan" | "changedTaskCodes">) {
+  const [selectedTask, setSelectedTask] = useState<ObservatoryTaskRow | null>(null);
   return (
     <TabsContent value="flow">
-      <FlowBoard plan={activePlan} changedTaskCodes={changedTaskCodes} />
+      <FlowBoard
+        plan={activePlan}
+        changedTaskCodes={changedTaskCodes}
+        onSelectTask={(task) => setSelectedTask((prev) => (prev?.urn === task.urn ? null : task))}
+      />
+      {selectedTask && <TaskDrawer task={selectedTask} onClose={() => setSelectedTask(null)} />}
     </TabsContent>
   );
 }
 
 function CommandPanel({
   snapshot,
+  activePlan,
   changedTaskCodes,
   onReap,
-}: Pick<ViewProps, "snapshot" | "changedTaskCodes" | "onReap">) {
+}: Pick<ViewProps, "snapshot" | "activePlan" | "changedTaskCodes" | "onReap">) {
   return (
     <TabsContent value="command">
       <CommandView
-        plan={undefined}
+        plan={activePlan}
         leases={snapshot?.leases ?? []}
         heartbeats={snapshot?.heartbeats ?? []}
         detectedAgents={snapshot?.detectedAgents ?? []}
@@ -125,11 +135,12 @@ function IntelPanel({
   activePlan,
   onRefreshSnapshot,
 }: Pick<ViewProps, "aiStatus" | "activePlan" | "onRefreshSnapshot">) {
+  const safePlanId = activePlan?.planId === ALL_VALUE ? undefined : activePlan?.planId;
   return (
     <TabsContent value="intel">
       <IntelligenceView
         aiStatus={aiStatus}
-        activePlanId={activePlan?.planId}
+        activePlanId={safePlanId}
         onRefreshStatus={onRefreshSnapshot}
       />
     </TabsContent>
@@ -150,9 +161,10 @@ function ConnectPanel({ snapshot }: Pick<ViewProps, "snapshot">) {
 }
 
 function ReconciliationPanel({ activePlan }: Pick<ViewProps, "activePlan">) {
+  const safePlanId = activePlan?.planId === ALL_VALUE ? undefined : activePlan?.planId;
   return (
     <TabsContent value="reconciliation">
-      <ReconciliationView planId={activePlan?.planId} />
+      <ReconciliationView planId={safePlanId} />
     </TabsContent>
   );
 }
@@ -259,7 +271,12 @@ export function TabPanels({ views }: { views: ViewProps }) {
   return (
     <>
       <FlowPanel activePlan={activePlan} changedTaskCodes={changedTaskCodes} />
-      <CommandPanel snapshot={snapshot} changedTaskCodes={changedTaskCodes} onReap={onReap} />
+      <CommandPanel
+        snapshot={snapshot}
+        activePlan={activePlan}
+        changedTaskCodes={changedTaskCodes}
+        onReap={onReap}
+      />
       <TimelinePanel snapshot={snapshot} />
       <SwarmPanel snapshot={snapshot} activePlan={activePlan} onRefreshSnapshot={onRefreshSnapshot} />
       <RadarPanel snapshot={snapshot} />

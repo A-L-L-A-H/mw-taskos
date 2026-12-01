@@ -8,6 +8,24 @@ export interface DetectedProcessAgent {
   readonly processCount: number;
 }
 
+export interface AgentSessionTelemetry {
+  readonly id: string;
+  readonly agentId: string;
+  readonly agentName: string;
+  readonly category: "ide" | "cli" | "orchestrator";
+  readonly sessionId: string;
+  readonly status: "working" | "active" | "idle" | "waiting" | "offline";
+  readonly model?: string;
+  readonly projectName?: string;
+  readonly projectPath?: string;
+  readonly pid?: number;
+  readonly processCount?: number;
+  readonly taskCode?: string;
+  readonly source: "process" | "session-file" | "heartbeat" | "lease";
+  readonly startedAt?: string;
+  readonly lastSeenAt: string;
+}
+
 export interface AgentEcosystemEntry {
   readonly id: string;
   readonly name: string;
@@ -19,6 +37,10 @@ export interface AgentEcosystemEntry {
   readonly steeringSynced: boolean;
   readonly mcpConfigured: boolean;
   readonly homePaths: readonly string[];
+  readonly activeSessions?: readonly AgentSessionTelemetry[];
+  readonly activeModel?: string;
+  readonly activeProjects?: readonly string[];
+  readonly lastActivityAt?: string;
 }
 
 export interface AgentAdapterSpec {

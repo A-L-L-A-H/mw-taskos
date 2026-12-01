@@ -89,6 +89,7 @@ export async function openAsyncBrainStore(options: OpenAsyncBrainStoreOptions = 
  * SQLite drivers (and is used by the storage-adapter tests).
  */
 export function toAsyncBrainStore(driver: BrainStorageDriver): AsyncBrainStorageDriver {
+  const txQueueRef: { current: Promise<unknown> } = { current: Promise.resolve() };
   const txHandle: AsyncTransactionHandle = {
     exec: async (sql: string) => driver.exec(sql),
     run: async (sql: string, ...params: unknown[]) => driver.run(sql, ...params),
@@ -103,19 +104,24 @@ export function toAsyncBrainStore(driver: BrainStorageDriver): AsyncBrainStorage
     run: txHandle.run,
     get: txHandle.get,
     all: txHandle.all,
-    transactionImmediate: async <T>(fn: (tx: AsyncTransactionHandle) => Promise<T>): Promise<T> => {
-      if (driver.mode === "memory") {
-        return await fn(txHandle);
-      }
-      driver.exec("BEGIN IMMEDIATE;");
-      try {
-        const result = await fn(txHandle);
-        driver.exec("COMMIT;");
-        return result;
-      } catch (error) {
-        driver.exec("ROLLBACK;");
-        throw error;
-      }
+    transactionImmediate: <T>(fn: (tx: AsyncTransactionHandle) => Promise<T>): Promise<T> => {
+      const run = async (): Promise<T> => {
+        if (driver.mode === "memory") {
+          return await fn(txHandle);
+        }
+        driver.exec("BEGIN IMMEDIATE;");
+        try {
+          const result = await fn(txHandle);
+          driver.exec("COMMIT;");
+          return result;
+        } catch (error) {
+          driver.exec("ROLLBACK;");
+          throw error;
+        }
+      };
+      const next = txQueueRef.current.then(run, run);
+      txQueueRef.current = next.catch(() => {});
+      return next;
     },
     close: async () => {
       driver.close();

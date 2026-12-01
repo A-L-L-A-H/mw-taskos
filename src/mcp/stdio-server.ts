@@ -6,6 +6,7 @@
  * Clean shutdown on stdin EOF.
  */
 
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { openBrainStore, type BrainStorageDriver } from "../brain/storage.js";
 import { initializeBrainSchema } from "../brain/schema.js";
@@ -48,16 +49,25 @@ function log(message: string): void {
   process.stderr.write(`[plan-taskos-mcp] ${message}\n`);
 }
 
-function respondToToolCall(req: JsonRpcRequest, ctx: Parameters<typeof callTool>[2]): void {
+function respondToToolCall(
+  req: JsonRpcRequest,
+  ctx: Parameters<typeof callTool>[2],
+  trackInFlight: (p: Promise<unknown>) => void
+): void {
   const name = String(req.params?.name ?? "");
   const args = (req.params?.arguments as Record<string, unknown> | undefined) ?? {};
-  void callTool(name, args, ctx).then((outcome) => {
-    if (outcome.ok) {
-      respond(req.id ?? null, { content: [{ type: "text", text: JSON.stringify(outcome.result, null, 2) }] });
-    } else {
-      respond(req.id ?? null, undefined, { code: -32000, message: outcome.error });
-    }
-  });
+  const p = callTool(name, args, ctx)
+    .then((outcome) => {
+      if (outcome.ok) {
+        respond(req.id ?? null, { content: [{ type: "text", text: JSON.stringify(outcome.result, null, 2) }] });
+      } else {
+        respond(req.id ?? null, undefined, { code: -32000, message: outcome.error });
+      }
+    })
+    .catch((err: Error) => {
+      respond(req.id ?? null, undefined, { code: -32000, message: err.message });
+    });
+  trackInFlight(p);
 }
 
 function respondToListTools(id: JsonRpcRequest["id"]): void {
@@ -70,7 +80,11 @@ function respondToListTools(id: JsonRpcRequest["id"]): void {
   });
 }
 
-type MethodHandler = (req: JsonRpcRequest, ctx: Parameters<typeof callTool>[2]) => { shutdown: boolean };
+type MethodHandler = (
+  req: JsonRpcRequest,
+  ctx: Parameters<typeof callTool>[2],
+  trackInFlight: (p: Promise<unknown>) => void
+) => { shutdown: boolean };
 
 const METHOD_HANDLERS: ReadonlyMap<string, MethodHandler> = new Map<string, MethodHandler>([
   [
@@ -83,6 +97,10 @@ const METHOD_HANDLERS: ReadonlyMap<string, MethodHandler> = new Map<string, Meth
       });
       return { shutdown: false };
     },
+  ],
+  [
+    "notifications/initialized",
+    () => ({ shutdown: false }),
   ],
   [
     "ping",
@@ -100,8 +118,8 @@ const METHOD_HANDLERS: ReadonlyMap<string, MethodHandler> = new Map<string, Meth
   ],
   [
     "tools/call",
-    (req, ctx) => {
-      respondToToolCall(req, ctx);
+    (req, ctx, trackInFlight) => {
+      respondToToolCall(req, ctx, trackInFlight);
       return { shutdown: false };
     },
   ],
@@ -115,67 +133,85 @@ const METHOD_HANDLERS: ReadonlyMap<string, MethodHandler> = new Map<string, Meth
   [
     "exit",
     (req) => {
-      respond(req.id ?? null, {});
+      if (req.id !== undefined) respond(req.id, {});
       return { shutdown: true };
     },
   ],
 ]);
 
-function handleRequest(req: JsonRpcRequest, ctx: Parameters<typeof callTool>[2]): { shutdown: boolean } {
+function handleRequest(
+  req: JsonRpcRequest,
+  ctx: Parameters<typeof callTool>[2],
+  trackInFlight: (p: Promise<unknown>) => void
+): { shutdown: boolean } {
+  const isNotification = !("id" in req) || req.id === undefined;
   const handler = METHOD_HANDLERS.get(req.method);
-  if (handler) return handler(req, ctx);
-  respond(req.id ?? null, undefined, { code: -32601, message: `Method not found: ${req.method}` });
+  if (handler) return handler(req, ctx, trackInFlight);
+  // JSON-RPC 2.0 §4.1: Servers MUST NOT reply to notifications.
+  if (!isNotification) {
+    respond(req.id ?? null, undefined, { code: -32601, message: `Method not found: ${req.method}` });
+  }
   return { shutdown: false };
 }
 
-function processLine(line: string, ctx: Parameters<typeof callTool>[2], shutdown: () => Promise<void>): void {
+function processLine(
+  line: string,
+  ctx: Parameters<typeof callTool>[2],
+  trackInFlight: (p: Promise<unknown>) => void,
+  shutdown: () => Promise<void>
+): void {
   const trimmed = line.trim();
   if (!trimmed) return;
-  let req: JsonRpcRequest;
+  let parsed: unknown;
   try {
-    req = JSON.parse(trimmed) as JsonRpcRequest;
+    parsed = JSON.parse(trimmed);
   } catch {
     respond(null, undefined, { code: -32700, message: "Parse error" });
     return;
   }
-  if (handleRequest(req, ctx).shutdown) {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || typeof (parsed as JsonRpcRequest).method !== "string") {
+    respond(null, undefined, { code: -32600, message: "Invalid Request" });
+    return;
+  }
+  if (handleRequest(parsed as JsonRpcRequest, ctx, trackInFlight).shutdown) {
     void shutdown();
   }
-}
-
-function waitForShutdown(isDone: () => boolean): Promise<void> {
-  return new Promise<void>((resolve) => {
-    const check = (): void => {
-      if (isDone()) resolve();
-      else setTimeout(check, 50);
-    };
-    check();
-  });
 }
 
 function createShutdownHandler(
   rl: ReturnType<typeof createInterface>,
   store: BrainStorageDriver,
-  markDone: () => void
-): () => void {
+  inFlight: Set<Promise<unknown>>,
+  onDone: () => void
+): () => Promise<void> {
   let shuttingDown = false;
-  return () => {
+  return async () => {
     if (shuttingDown) return;
     shuttingDown = true;
-    markDone();
     rl.close();
+    if (inFlight.size > 0) {
+      await Promise.allSettled([...inFlight]);
+    }
     log("stdin EOF, shutting down");
     store.close();
+    onDone();
   };
 }
 
 function attachServerListeners(
   rl: ReturnType<typeof createInterface>,
   ctx: Parameters<typeof callTool>[2],
-  shutdown: () => void
+  inFlight: Set<Promise<unknown>>,
+  shutdown: () => Promise<void>
 ): void {
-  rl.on("line", (line) => processLine(line, ctx, async () => shutdown()));
-  rl.on("close", shutdown);
+  const trackInFlight = (p: Promise<unknown>): void => {
+    inFlight.add(p);
+    void p.finally(() => inFlight.delete(p));
+  };
+  rl.on("line", (line) => processLine(line, ctx, trackInFlight, shutdown));
+  rl.on("close", () => {
+    void shutdown();
+  });
 }
 
 /**
@@ -184,22 +220,15 @@ function attachServerListeners(
 export async function runStdioServer(options: StdioServerOptions = {}): Promise<void> {
   const repoRoot = options.repoRoot ?? process.cwd();
   const allowWrite = options.allowWrite ?? false;
-  const dbPath = options.dbPath ?? ".plan/.brain/taskos.sqlite";
+  const dbPath = options.dbPath ?? join(repoRoot, ".plan", ".brain", "taskos.sqlite");
   const store = options.store ?? (await openBrainStore({ dbPath }));
   initializeBrainSchema(store);
   log(`started (repoRoot=${repoRoot}, allowWrite=${allowWrite}, store=${store.mode})`);
 
   const rl = createInterface({ input: process.stdin, terminal: false });
-  let done = false;
-  const shutdown = createShutdownHandler(rl, store, () => {
-    done = true;
+  const inFlight = new Set<Promise<unknown>>();
+  await new Promise<void>((resolveDone) => {
+    const shutdown = createShutdownHandler(rl, store, inFlight, resolveDone);
+    attachServerListeners(rl, { store, repoRoot, allowWrite }, inFlight, shutdown);
   });
-
-  attachServerListeners(rl, { store, repoRoot, allowWrite }, shutdown);
-  await waitForShutdown(() => done && storeIsClosed(store));
-}
-
-function storeIsClosed(_store: BrainStorageDriver): boolean {
-  // InMemory/Sqlite close() are synchronous; the flag is our source of truth.
-  return true;
 }

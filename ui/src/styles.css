@@ -1,6 +1,7 @@
 @import '@moonwitness/ui/styles/tokens.css';
 @import '@moonwitness/ui/components.css';
 @import '@moonwitness/assets/fonts.css';
+@import './styles/shell.css';
 
 *,
 *::before,
@@ -24,7 +25,63 @@ body,
 .obs-shell {
   max-width: 1520px;
   margin: 0 auto;
-  padding: calc(var(--mw-space-4) + 0.5rem) var(--mw-space-4) calc(var(--mw-space-8) + 1rem);
+  padding: var(--mw-space-3) var(--mw-space-4) var(--mw-space-6);
+}
+
+/* Fix missing @moonwitness/ui positioning for jagged borders & runaway inline pixel-FX canvases */
+.mw-ui-pixelfx-layer,
+.mw-ui-button-fx-ambient,
+.mw-ui-button-fx-hover,
+.mw-ui-button-fx-loading,
+.mw-ui-button-fx,
+.mw-ui-button-fx-ambient-canvas,
+.mw-ui-button-fx-loading-canvas,
+.mw-ui-pixelfx-canvas {
+  display: none !important;
+}
+
+.mw-ui-button {
+  position: relative;
+}
+
+.mw-ui-button-jagged-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.mw-ui-button > .mw-ui-button-label {
+  position: relative;
+  z-index: 1;
+}
+
+html[data-theme="light"] .obs-page-header-wrap {
+  --mw-yellow: #92400e;
+}
+
+html[data-theme="light"] .obs-page-header-wrap .mw-ui-page-header-title > span:last-child {
+  color: #92400e !important;
+}
+
+.mw-ui-panel {
+  position: relative;
+}
+
+.mw-ui-panel > .mw-ui-jagged-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.mw-ui-panel > :not(.mw-ui-jagged-svg):not(.mw-ui-pixelfx-layer) {
+  position: relative;
+  z-index: 1;
 }
 
 .obs-page-header-wrap {
@@ -37,8 +94,8 @@ body,
   box-shadow: 
     var(--mw-shadow-comic, 4px 4px 0 var(--mw-ink)),
     inset 0 0 0 1px color-mix(in srgb, var(--mw-border) 15%, transparent);
-  padding: var(--mw-space-4) var(--mw-space-6);
-  margin-bottom: var(--mw-space-6);
+  padding: var(--mw-space-3) var(--mw-space-4);
+  margin-bottom: var(--mw-space-3);
   clip-path: var(--mw-grunge-clip-notched);
 }
 
@@ -452,9 +509,9 @@ body,
 }
 
 .obs-action-kind {
-  border: 1px solid var(--mw-primary);
+  border: 1px solid var(--mw-yellow-readable, var(--mw-warning-readable, #a16207));
   padding: 0.2rem 0.45rem;
-  color: var(--mw-primary);
+  color: var(--mw-yellow-readable, var(--mw-warning-readable, #a16207));
 }
 
 .obs-health-strip {
@@ -475,7 +532,7 @@ body,
 }
 
 .obs-health-strip strong {
-  color: var(--mw-primary);
+  color: var(--mw-yellow-readable, var(--mw-warning-readable, #a16207));
   font-size: 1rem;
 }
 
@@ -553,4 +610,14 @@ body,
   justify-content: space-between;
   align-items: baseline;
   gap: 0.75rem;
+}
+
+.mw-ui-progress-fill {
+  height: 100%;
+  background: var(--mw-signal-blue, #38bdf8);
+  transition: width var(--mw-motion-fast, 120ms) ease;
+}
+
+.mw-ui-progress[data-variant="success"] .mw-ui-progress-fill {
+  background: var(--mw-success-readable, var(--mw-success, #22c55e));
 }

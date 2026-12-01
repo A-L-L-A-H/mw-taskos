@@ -1,3 +1,4 @@
+import { Input } from "@moonwitness/ui/components/input";
 import { SelectField } from "@moonwitness/ui/components/select-field";
 
 interface Props {
@@ -29,9 +30,8 @@ export function MemoryFilters({
         {kinds.map((kind) => <option key={kind} value={kind}>{kind}</option>)}
       </SelectField>
       <label className="obs-mono" htmlFor="memory-path">Path / task / pattern</label>
-      <input
+      <Input
         id="memory-path"
-        className="obs-input"
         value={pathQuery}
         onChange={(event) => onQueryChange(event.target.value)}
         placeholder="filter by path, task, or failure pattern"

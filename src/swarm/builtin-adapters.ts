@@ -27,7 +27,7 @@ export const BUILTIN_AGENT_ADAPTERS: readonly AgentAdapterSpec[] = [
     name: "Gemini / Antigravity",
     category: "ide",
     processNeedles: ["antigravity", "gemini"],
-    detectRelPaths: [".gemini"],
+    detectRelPaths: [".gemini", ".antigravity", ".antigravity-ide"],
     skillRelPath: ".gemini/config/skills/plan-taskos",
     universalStandard: true,
   },
@@ -87,8 +87,44 @@ export const BUILTIN_AGENT_ADAPTERS: readonly AgentAdapterSpec[] = [
     name: "Qoder",
     category: "ide",
     processNeedles: ["qoder"],
-    detectRelPaths: [".qoder"],
+    detectRelPaths: [".qoder", ".qodersec", "qoder-mcp"],
     skillRelPath: ".qoder/skills/plan-taskos",
+  },
+  {
+    id: "workbuddy",
+    name: "WorkBuddy AI",
+    category: "ide",
+    processNeedles: ["workbuddy"],
+    detectRelPaths: [".workbuddy", ".workbuddy-ai", "WorkBuddy AI"],
+    skillRelPath: ".workbuddy/skills/plan-taskos",
+  },
+  {
+    id: "magpie",
+    name: "Magpie AI",
+    category: "orchestrator",
+    processNeedles: ["magpie"],
+    detectRelPaths: [".magpie-freepi", ".magpie-gptfree"],
+  },
+  {
+    id: "t3code",
+    name: "T3 Code",
+    category: "ide",
+    processNeedles: ["t3code", "t3-code"],
+    detectRelPaths: [".t3"],
+  },
+  {
+    id: "trae",
+    name: "Trae",
+    category: "ide",
+    processNeedles: ["trae"],
+    detectRelPaths: [".trae"],
+  },
+  {
+    id: "kimi",
+    name: "Kimi Code",
+    category: "ide",
+    processNeedles: ["kimi-code", "kimi"],
+    detectRelPaths: [".kimi"],
   },
   {
     id: "windsurf",
@@ -107,10 +143,17 @@ export const BUILTIN_AGENT_ADAPTERS: readonly AgentAdapterSpec[] = [
   },
   {
     id: "codebuddy",
-    name: "CodeBuddy / WorkBuddy",
+    name: "CodeBuddy",
     category: "ide",
-    processNeedles: ["codebuddy", "workbuddy"],
-    detectRelPaths: [".codebuddy", ".workbuddy"],
+    processNeedles: ["codebuddy"],
+    detectRelPaths: [".codebuddy"],
+  },
+  {
+    id: "vscode",
+    name: "VS Code",
+    category: "ide",
+    processNeedles: ["code.exe"],
+    detectRelPaths: [".vscode"],
   },
   {
     id: "copilot",
@@ -165,9 +208,18 @@ export function extraAppDataHints(id: string): string[] {
     ];
   }
   if (id === "xkcode") return appDataMatches("xKCode");
-  if (id === "gemini") return appDataMatches("antigravity");
+  if (id === "gemini") return [...appDataMatches("antigravity"), ...appDataMatches("Antigravity IDE")];
+  if (id === "claude") return [...appDataMatches("Claude"), ...appDataMatches("claude-cli-nodejs")];
+  if (id === "codex") return [...appDataMatches("Codex"), ...appDataMatches("Codex Web GPT")];
   if (id === "opencode") return appDataMatches("ai.opencode.desktop");
-  if (id === "qoder") return appDataMatches("Qoder");
+  if (id === "qoder") return [...appDataMatches("Qoder"), ...appDataMatches("com.qoder.app.stable")];
+  if (id === "workbuddy") return appDataMatches("workbuddy-ai");
+  if (id === "codebuddy") return [...appDataMatches("CodeBuddy"), ...appDataMatches("CodeBuddyExtension")];
+  if (id === "magpie") return [...appDataMatches("magpie"), ...appDataMatches("magpie.exe"), ...appDataMatches("magpie-chatgptweb2api")];
+  if (id === "t3code") return [...appDataMatches("t3code-v2"), ...appDataMatches("t3code-updater")];
+  if (id === "trae") return appDataMatches("Trae");
+  if (id === "kimi") return appDataMatches("kimi-code-app");
+  if (id === "vscode") return appDataMatches("Code");
   if (id === "zed") return appDataMatches("Zed");
   return [];
 }

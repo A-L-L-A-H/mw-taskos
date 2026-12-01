@@ -106,9 +106,10 @@ export async function recordFailureEpisode(
     verifyResults: VerifyResult[];
     scopeCheck: ScopeCheckResult;
     attemptNumber: number;
+    reason?: string;
   }
 ): Promise<void> {
-  const { taskCode, planId, verifyResults, scopeCheck, attemptNumber } = params;
+  const { taskCode, planId, verifyResults, scopeCheck, attemptNumber, reason } = params;
 
   const failedCommands = verifyResults
     .filter((r) => r.exitCode !== 0)
@@ -120,7 +121,7 @@ export async function recordFailureEpisode(
       failedCommands.join(", ") ||
       (scopeViolations.length > 0
         ? `scope violation: ${scopeViolations.join(", ")}`
-        : "unknown"
+        : reason?.trim() || "unknown"
       )
     }`,
     kind: "failure",

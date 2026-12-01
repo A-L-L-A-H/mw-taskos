@@ -15,7 +15,7 @@
 }
 
 .obs-recon-row:focus-visible {
-  outline: 2px solid var(--mw-ui-focus, #eab308);
+  outline: 2px solid var(--mw-focus);
   outline-offset: -2px;
 }
 
@@ -42,7 +42,7 @@
 .obs-recon-hashes section {
   min-width: 0;
   padding: 0.65rem;
-  border: 1px solid var(--mw-ui-border, #d1d5db);
+  border: 1px solid var(--mw-border-subtle);
 }
 
 .obs-recon-hashes h4 {
@@ -54,7 +54,7 @@
 
 .obs-recon-hashes code {
   display: block;
-  font-family: var(--mw-ui-font-mono, ui-monospace, monospace);
+  font-family: var(--mw-font-mono, ui-monospace, monospace);
   font-size: 0.78rem;
   overflow-wrap: anywhere;
   word-break: break-all;
@@ -70,7 +70,7 @@
 
 .obs-recon-meta dt {
   font-weight: 600;
-  color: var(--mw-ui-text-muted, #6b7280);
+  color: var(--mw-ink-soft);
 }
 
 .obs-recon-meta dd {

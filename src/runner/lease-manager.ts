@@ -5,6 +5,7 @@
  * Reaps expired leases, mirrors active leases to `.plan/<plan-id>/.leases.local.json`.
  */
 
+import { randomUUID } from "node:crypto";
 import type { BrainStorageDriver } from "../brain/storage.js";
 import { basename, dirname, join } from "node:path";
 import { writeFile, mkdir } from "node:fs/promises";
@@ -97,7 +98,7 @@ export async function claimTaskLease(
         // Same session - renew instead
         const updSql =
           "UPDATE leases SET expires_at = ?, renewed_at = ?, model_tier = ?, " +
-          "baseline_dirty_json = ? WHERE task_urn = ? AND session_id = ?;";
+          "baseline_dirty_json = ? WHERE task_urn = ? AND session_id = ? AND released = 0;";
         tx.run(
           updSql,
           expiresIso,
@@ -123,11 +124,13 @@ export async function claimTaskLease(
     }
 
     // Insert new lease
+    const leaseId = randomUUID();
     const insSql =
-      "INSERT INTO leases (task_urn, agent_runtime, session_id, model_tier, " +
-      "acquired_at, expires_at, renewed_at, released, baseline_dirty_json) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?);";
+      "INSERT INTO leases (lease_id, task_urn, agent_runtime, session_id, model_tier, " +
+      "acquired_at, expires_at, renewed_at, released, baseline_dirty_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?);";
     tx.run(
       insSql,
+      leaseId,
       input.taskUrn,
       input.agentRuntime,
       input.sessionId,
@@ -331,8 +334,9 @@ async function mirrorLeasesLocal(store: BrainStorageDriver, planId: string, repo
     const nowIso = new Date().toISOString();
     const rows = store.all(
       `SELECT task_urn, agent_runtime, session_id, model_tier, acquired_at, expires_at, renewed_at
-       FROM leases WHERE expires_at > ? AND released = 0;`,
-      nowIso
+       FROM leases WHERE expires_at > ? AND released = 0 AND task_urn LIKE ?;`,
+      nowIso,
+      `%:${planId}:%`
     ) as LeaseRecord[];
 
     const leasesLocal = rows.map((r) => ({

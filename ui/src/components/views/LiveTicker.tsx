@@ -19,6 +19,13 @@ function latestEvents(events: readonly ObservatoryTimelineEvent[], limit: number
     .slice(0, limit);
 }
 
+function formatTickerLabel(label: string): string {
+  const trimmed = label.trim();
+  if (!trimmed.includes("/") && !trimmed.includes("\\")) return trimmed;
+  const parts = trimmed.split(/[\\/]/).filter(Boolean);
+  return parts.length > 2 ? `…/${parts.slice(-2).join("/")}` : trimmed;
+}
+
 export function LiveTicker({ events, max }: LiveTickerProps) {
   const limit = max ?? DEFAULT_MAX;
   const visible = latestEvents(events, limit);
@@ -36,7 +43,9 @@ export function LiveTicker({ events, max }: LiveTickerProps) {
             <time className="obs-ticker-time" dateTime={event.at}>
               {timeOf(event.at)}
             </time>
-            <span className="obs-ticker-text">{event.label}</span>
+            <span className="obs-ticker-text" title={event.label}>
+              {formatTickerLabel(event.label)}
+            </span>
             {event.taskCode ? <span className="obs-ticker-code">{event.taskCode}</span> : null}
           </li>
         ))

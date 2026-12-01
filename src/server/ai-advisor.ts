@@ -228,7 +228,7 @@ export async function analyzeWorkspaceWithAi(
             content: [
               promptForMode(mode, request.prompt),
               "\n\nSNAPSHOT:\n" + buildCompactContext(snapshot, request.planId),
-            ],
+            ].join(""),
           },
         ],
       }),

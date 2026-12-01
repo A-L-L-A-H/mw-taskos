@@ -26,13 +26,31 @@ export async function reindexBrainFromRepo(
   });
 
   // 2. Load episodes from JSONL
-  const { episodeRows, edges: episodeEdges, episodeCount } = await buildEpisodesFromJsonl(repoRoot);
+  const { episodeRows: allEpisodes, edges: allEpisodeEdges, episodeCount: rawEpisodeCount } =
+    await buildEpisodesFromJsonl(repoRoot);
+  const episodeRows = options.planId
+    ? allEpisodes.filter((ep) => ep.plan_id === options.planId)
+    : allEpisodes;
+  const scopedEpisodeUrns = new Set(episodeRows.map((ep) => ep.episode_id));
+  const episodeEdges = options.planId
+    ? allEpisodeEdges.filter((e) => scopedEpisodeUrns.has(e.src_urn) || scopedEpisodeUrns.has(e.dst_urn))
+    : allEpisodeEdges;
   edges.push(...episodeEdges);
 
   // 3. Load proofs from evidence files
-  const { proofRows, edges: proofEdges, proofCount } = await buildProofsFromEvidence(repoRoot);
+  const { proofRows: allProofs, edges: allProofEdges, proofCount: rawProofCount } =
+    await buildProofsFromEvidence(repoRoot);
+  const proofRows = options.planId
+    ? allProofs.filter((pr) => pr.plan_id === options.planId)
+    : allProofs;
+  const scopedTaskUrns = new Set(nodes.map((n) => n.urn));
+  const proofEdges = options.planId
+    ? allProofEdges.filter((e) => scopedTaskUrns.has(e.src_urn) || scopedTaskUrns.has(e.dst_urn))
+    : allProofEdges;
   edges.push(...proofEdges);
 
+  const episodeCount = options.planId ? episodeRows.length : rawEpisodeCount;
+  const proofCount = options.planId ? proofRows.length : rawProofCount;
   const nodeCount = nodes.length + invariantIds.length;
   const edgeCount = edges.length;
 
@@ -46,6 +64,7 @@ export async function reindexBrainFromRepo(
     bundleCount,
     nodeCount,
     edgeCount,
+    planIdFilter: options.planId,
   });
 
   const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;

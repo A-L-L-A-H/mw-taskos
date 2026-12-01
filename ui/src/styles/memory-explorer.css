@@ -23,7 +23,7 @@
   align-items: flex-start;
   min-width: 0;
   padding: 0.7rem;
-  border: 1px solid var(--mw-ui-border, #d1d5db);
+  border: 1px solid var(--mw-border-subtle);
 }
 
 .obs-pitfall-row-head {
@@ -50,7 +50,7 @@
 
 .obs-memory-detail dt {
   font-weight: 600;
-  color: var(--mw-ui-text-muted, #6b7280);
+  color: var(--mw-ink-soft);
 }
 
 .obs-memory-detail dd {
@@ -67,7 +67,7 @@
 
 .obs-memory-match {
   padding: 0.6rem;
-  border: 1px solid var(--mw-ui-border, #d1d5db);
+  border: 1px solid var(--mw-border-subtle);
 }
 
 .obs-memory-match > div:first-child {

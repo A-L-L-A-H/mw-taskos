@@ -12,4 +12,12 @@ export {
   detectRunningAgents,
   detectAgentEcosystem,
 } from "./detector.js";
+export {
+  parseModelFromCommandLine,
+  parseProjectFromCommandLine,
+  readAgentModelHint,
+  correlateHeartbeatAndLeaseSessions,
+  inspectRunningAgentProcesses,
+  collectAgentTelemetry,
+} from "./agent-telemetry.js";
 export { syncEcosystemSkillsAndSteering } from "./sync-manager.js";

@@ -6,7 +6,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$repoRoot = Split-Path -Parent $PSScriptRoot
+$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $binSource = Join-Path $repoRoot ".bin\plan-taskos.exe"
 $installDir = Join-Path $env:USERPROFILE ".local\bin"
 $installTarget = Join-Path $installDir "plan-taskos.exe"

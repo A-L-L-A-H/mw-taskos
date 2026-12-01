@@ -1,4 +1,6 @@
 import { Badge } from "@moonwitness/ui/components/badge";
+import { Button } from "@moonwitness/ui/components/button";
+import { normalizeRiskBadgeVariant, normalizeTaskBadgeVariant } from "../../lib/statusSemantics";
 import type { DagNodeSnapshot, ObservatoryPlanSnapshot, ObservatoryTaskRow } from "../../types";
 
 const COMMAND_BUTTON_CLASS = "mw-ui-button mw-ui-button--outline";
@@ -53,25 +55,15 @@ export function buildTableRows(
 }
 
 export function stateBadgeVariant(state: string) {
-  if (state === "done") return "success";
-  if (state === "active") return "cyan";
-  if (state === "ready") return "primary";
-  if (state === "blocked") return "destructive";
-  return "warning";
+  return normalizeTaskBadgeVariant(state);
 }
 
 export function riskBadgeVariant(risk: string) {
-  if (risk === "R3") return "destructive";
-  if (risk === "R2") return "warning";
-  return "default";
+  return normalizeRiskBadgeVariant(risk);
 }
 
 export function taskStatusVariant(status: string) {
-  if (status === "done") return "success";
-  if (status === "in_progress") return "cyan";
-  if (status === "ready") return "primary";
-  if (status === "blocked") return "destructive";
-  return "default";
+  return normalizeTaskBadgeVariant(status);
 }
 
 export const BADGE_STYLE = {
@@ -110,13 +102,13 @@ export function EmptyPlanPanel() {
 
 export function ToggleViewButton({ showTable, onClick }: { showTable: boolean; onClick: () => void }) {
   return (
-    <button
-      type="button"
+    <Button
+      size="sm"
+      variant="outline"
       onClick={onClick}
-      className={`${COMMAND_BUTTON_CLASS} mw-ui-button--sm`}
       aria-pressed={showTable}
     >
       {showTable ? "Graph View" : "Table View"}
-    </button>
+    </Button>
   );
 }

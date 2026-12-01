@@ -3,8 +3,6 @@ import { Button } from "@moonwitness/ui/components/button";
 import { Input } from "@moonwitness/ui/components/input";
 import { Panel } from "@moonwitness/ui/components/panel";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
-import telemetryInk from "@moonwitness/assets/illustrations/telemetry-pack/ai-thinking-ink.png";
-import telemetryRough from "@moonwitness/assets/illustrations/telemetry-pack/ai-thinking-rough-pencil.png";
 import type { AiAnalysisResult, AiProviderStatus } from "../../types";
 
 interface Props {
@@ -15,31 +13,6 @@ interface Props {
 
 type AnalysisMode = "diagnose" | "dispatch" | "health" | "ask";
 type AnalysisRunner = (mode: AnalysisMode, prompt?: string) => Promise<void>;
-
-function TelemetryPanel() {
-  return (
-    <Panel
-      title="Telemetry state"
-      description="Bundled local PNGs keep Intelligence view inside the strict self-only CSP"
-      surface="default"
-      frame="line"
-    >
-      <div style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap" }}>
-        <img src={telemetryInk} width={256} height={256} alt="Ink illustration of an AI thinking telemetry state" />
-        <img
-          src={telemetryRough}
-          width={256}
-          height={256}
-          alt="Rough pencil illustration of an AI thinking telemetry state"
-        />
-        <div>
-          <strong>AI thinking / local assets</strong>
-          <div className="obs-card-meta">Ink and rough-pencil variants, 256px</div>
-        </div>
-      </div>
-    </Panel>
-  );
-}
 
 function StatusActions({ aiStatus, onRefreshStatus }: Pick<Props, "aiStatus" | "onRefreshStatus">) {
   const isMagpie = aiStatus?.baseUrl?.includes("3425");
@@ -132,7 +105,30 @@ export function IntelligenceView({ aiStatus, activePlanId, onRefreshStatus }: Pr
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ mode, prompt, planId: activePlanId }),
       });
+      if (!response.ok) {
+        const text = await response.text().catch(() => response.statusText);
+        setResult({
+          ok: false,
+          provider: aiStatus?.provider ?? "unknown",
+          mode,
+          model: aiStatus?.model ?? "unknown",
+          latencyMs: 0,
+          answer: "",
+          error: `HTTP ${response.status}: ${text || response.statusText}`,
+        });
+        return;
+      }
       setResult((await response.json()) as AiAnalysisResult);
+    } catch (err) {
+      setResult({
+        ok: false,
+        provider: aiStatus?.provider ?? "unknown",
+        mode,
+        model: aiStatus?.model ?? "unknown",
+        latencyMs: 0,
+        answer: "",
+        error: err instanceof Error ? err.message : String(err),
+      });
     } finally {
       setLoading(false);
     }
@@ -144,7 +140,6 @@ export function IntelligenceView({ aiStatus, activePlanId, onRefreshStatus }: Pr
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-      <TelemetryPanel />
       <Panel
         title="Local WorkGraph Intelligence Advisor"
         description={description}

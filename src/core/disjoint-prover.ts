@@ -121,8 +121,10 @@ function findPairConflicts(
   taskB: PlanTaskIR,
   conflicts: OwnershipConflict[]
 ): void {
-  for (const patternA of taskA.governance.owner_files) {
-    for (const patternB of taskB.governance.owner_files) {
+  const patternsA = [...taskA.governance.owner_files, ...(taskA.governance.owner_globs ?? [])];
+  const patternsB = [...taskB.governance.owner_files, ...(taskB.governance.owner_globs ?? [])];
+  for (const patternA of patternsA) {
+    for (const patternB of patternsB) {
       if (!globsMayOverlap(patternA, patternB)) continue;
       conflicts.push({
         taskA: taskA.code,

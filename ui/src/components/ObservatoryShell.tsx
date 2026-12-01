@@ -1,4 +1,5 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { Button } from "@moonwitness/ui/components/button";
 import { PageHeader } from "@moonwitness/ui/components/page-header";
 import { Progress } from "@moonwitness/ui/components/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@moonwitness/ui/components/tabs";
@@ -203,6 +204,12 @@ export function ObservatoryShell(props: {
     return diffSnapshot(previousSnapshotRef.current, snapshot);
   }, [snapshot]);
 
+  useEffect(() => {
+    if (snapshot) {
+      previousSnapshotRef.current = snapshot;
+    }
+  }, [snapshot]);
+
   const activeHeaderFacets = useMemo(
     () => buildHeaderFacets(workspaces, selectedWorkspace, selectedPlan),
     [workspaces, selectedWorkspace, selectedPlan],
@@ -231,7 +238,10 @@ export function ObservatoryShell(props: {
   };
 
   return (
-    <div className="obs-shell">
+    <div className="obs-shell" data-focus-mode={focusMode ? "on" : "off"}>
+      <a href="#obs-main-content" className="obs-skip-link" style={{ position: "absolute", left: "-9999px" }}>
+        Skip to main content
+      </a>
       <ToastStack toasts={toasts} onDismiss={onDismissToast} />
 
       <ErrorState
@@ -249,44 +259,48 @@ export function ObservatoryShell(props: {
       />
 
       <div className="obs-focus-toggle" style={{ marginBottom: "0.5rem" }}>
-        <button
-          type="button"
-          className="mw-ui-button mw-ui-button--sm"
+        <Button
+          size="sm"
+          variant={focusMode ? "default" : "outline"}
           onClick={onToggleFocusMode}
           aria-pressed={focusMode}
         >
           {focusMode ? "Focus Mode: ON" : "Focus Mode: OFF"}
-        </button>
+        </Button>
       </div>
 
-      <div className="obs-page-header-wrap">
-        <PageHeader
-          title="TASKOS"
-          accentTitle="OBSERVATORY"
-          accent="yellow"
-          treatment="display"
-          breadcrumbs={
-            <div className="obs-brand-crumb">
-              <img src={lockupUrl} alt="MoonWitness" className="obs-lockup" />
-              <span className="obs-subtitle">
-                {snapshot?.repoRoot ?? "discovering OS..."} ·{" "}
-                {snapshot?.generatedAt ? snapshot.generatedAt.slice(11, 19) + "Z" : ""}
-              </span>
-            </div>
-          }
-          description={
-            "Universal WorkGraph OS · " +
-            `${plans.length} Plans · ${workspaces.length} Workspaces · ${activeSwarmMembers} Swarm Agents`
-          }
-          actions={<HeaderControls controls={controls} actions={actions} />}
-        />
-      </div>
+      {!focusMode && (
+        <>
+          <div className="obs-page-header-wrap">
+            <PageHeader
+              title="TASKOS"
+              accentTitle="OBSERVATORY"
+              accent="yellow"
+              treatment="display"
+              breadcrumbs={
+                <div className="obs-brand-crumb">
+                  <img src={lockupUrl} alt="MoonWitness" className="obs-lockup" />
+                  <span className="obs-subtitle">
+                    {snapshot?.repoRoot ?? "discovering OS..."} ·{" "}
+                    {snapshot?.generatedAt ? snapshot.generatedAt.slice(11, 19) + "Z" : ""}
+                  </span>
+                </div>
+              }
+              description={
+                "Universal WorkGraph OS · " +
+                `${plans.length} Plans · ${workspaces.length} Workspaces · ${activeSwarmMembers} Swarm Agents`
+              }
+              actions={<HeaderControls controls={controls} actions={actions} />}
+            />
+          </div>
 
-      <HeaderFacets
-        facets={activeHeaderFacets}
-        onWorkspaceChange={onWorkspaceChange}
-        onPlanChange={onPlanChange}
-      />
+          <HeaderFacets
+            facets={activeHeaderFacets}
+            onWorkspaceChange={onWorkspaceChange}
+            onPlanChange={onPlanChange}
+          />
+        </>
+      )}
 
       <NextActionBar
         nextAction={nextAction}
@@ -296,16 +310,20 @@ export function ObservatoryShell(props: {
         onRecover={onRecover}
       />
 
-      <HealthAndMetrics
-        snapshot={snapshot}
-        workspaces={workspaces}
-        activePlan={activePlan}
-        selectedPlan={selectedPlan}
-        activeSwarmMembers={activeSwarmMembers}
-        onlineServices={onlineServices}
-      />
+      {!focusMode && (
+        <>
+          <HealthAndMetrics
+            snapshot={snapshot}
+            workspaces={workspaces}
+            activePlan={activePlan}
+            selectedPlan={selectedPlan}
+            activeSwarmMembers={activeSwarmMembers}
+            onlineServices={onlineServices}
+          />
 
-      <LiveTicker events={snapshot?.timeline ?? []} />
+          <LiveTicker events={snapshot?.timeline ?? []} />
+        </>
+      )}
 
       {activePlan && (
         <div style={{ marginBottom: "1rem" }}>
@@ -320,28 +338,30 @@ export function ObservatoryShell(props: {
         </div>
       )}
 
-      <Tabs value={tab} onValueChange={(val) => onTabChange(val as TabId)} className="obs-tabs-container">
-        <TabNav activeSwarmMembers={activeSwarmMembers} />
-        <TabPanels
-          views={{
-            snapshot,
-            workspaces,
-            aiStatus,
-            selectedWorkspace,
-            selectedPlan,
-            activePlan,
-            dagNodes,
-            cycles,
-            criticalPathIds,
-            changedTaskCodes: diff?.changedTaskCodes,
-            focusMode,
-            onReap,
-            onRefreshSnapshot,
-            onRefreshRegistry,
-            onToggleFocusMode,
-          }}
-        />
-      </Tabs>
+      <main id="obs-main-content">
+        <Tabs value={tab} onValueChange={(val) => onTabChange(val as TabId)} className="obs-tabs-container">
+          <TabNav activeSwarmMembers={activeSwarmMembers} />
+          <TabPanels
+            views={{
+              snapshot,
+              workspaces,
+              aiStatus,
+              selectedWorkspace,
+              selectedPlan,
+              activePlan,
+              dagNodes,
+              cycles,
+              criticalPathIds,
+              changedTaskCodes: diff?.changedTaskCodes,
+              focusMode,
+              onReap,
+              onRefreshSnapshot,
+              onRefreshRegistry,
+              onToggleFocusMode,
+            }}
+          />
+        </Tabs>
+      </main>
     </div>
   );
 }

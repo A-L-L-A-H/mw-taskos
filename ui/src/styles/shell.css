@@ -1,7 +1,5 @@
 /* ObservatoryShell specific styles */
-/* This file imports the main styles and adds shell-specific overrides */
-
-@import "./styles.css";
+/* Imported by styles.css */
 
 /* Shell-specific adjustments */
 .obs-shell {
@@ -147,7 +145,8 @@
   box-shadow: 3px 3px 0 var(--mw-success);
 }
 
-.obs-toast-error {
+.obs-toast-error,
+.obs-toast-destructive {
   border-color: var(--mw-destructive);
   box-shadow: 3px 3px 0 var(--mw-destructive);
 }

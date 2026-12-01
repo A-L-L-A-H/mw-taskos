@@ -38,8 +38,10 @@ function useWheelZoom(svgRef: React.RefObject<SVGSVGElement | null>) {
     element.addEventListener("wheel", handleWheel, { passive: false });
     return () => element.removeEventListener("wheel", handleWheel);
   }, [svgRef]);
+  const zoomIn = useCallback(() => setZoom((c) => Math.min(2.5, Math.round(c * 1.15 * 100) / 100)), []);
+  const zoomOut = useCallback(() => setZoom((c) => Math.max(0.5, Math.round(c * 0.85 * 100) / 100)), []);
   const resetZoom = useCallback(() => setZoom(1), []);
-  return { zoom, resetZoom };
+  return { zoom, zoomIn, zoomOut, resetZoom };
 }
 
 function mapLabel(planId: string, nodeCount: number, edgeCount: number, cycleCount: string | number): string {
@@ -66,7 +68,7 @@ export function WorkGraphMap({
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<{ x: number; y: number; originX: number; originY: number } | null>(null);
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
-  const { zoom, resetZoom } = useWheelZoom(svgRef);
+  const { zoom, zoomIn, zoomOut, resetZoom } = useWheelZoom(svgRef);
 
   const resetViewport = () => {
     setOrigin({ x: 0, y: 0 });
@@ -125,7 +127,7 @@ export function WorkGraphMap({
           cursor: dragRef.current ? "grabbing" : "grab",
           touchAction: "none",
         }}
-        role="img"
+        role="group"
         aria-label={mapLabel(planId, dagNodes.length, edges.length, cycles.length)}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -170,6 +172,12 @@ export function WorkGraphMap({
         )}
       </svg>
       <span className="obs-graph-zoom" aria-hidden="true">{Math.round(zoom * 100)}%</span>
+      <button type="button" className="obs-graph-reset" style={{ right: "178px" }} onClick={zoomOut} aria-label="Zoom out">
+        -
+      </button>
+      <button type="button" className="obs-graph-reset" style={{ right: "148px" }} onClick={zoomIn} aria-label="Zoom in">
+        +
+      </button>
       <button type="button" className="obs-graph-reset" onClick={resetViewport}>
         Reset view
       </button>

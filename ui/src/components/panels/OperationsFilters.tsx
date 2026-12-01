@@ -1,3 +1,4 @@
+import { Input } from "@moonwitness/ui/components/input";
 import type { LeaseFilters } from "../operations-helpers";
 
 export function LeaseFiltersBar({
@@ -39,9 +40,8 @@ export function LeaseFiltersBar({
         {tiers.map((tier) => <option key={tier} value={tier}>{tier}</option>)}
       </select>
       <label className="obs-mono" htmlFor="ops-task">Task</label>
-      <input
+      <Input
         id="ops-task"
-        className="obs-input"
         value={filters.task}
         onChange={(event) => updateFilter("task", event.target.value)}
         placeholder="task code or URN"

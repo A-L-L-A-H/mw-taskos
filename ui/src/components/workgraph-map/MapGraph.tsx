@@ -50,8 +50,8 @@ function EdgeLine({ edge, critical }: { edge: Edge; critical: boolean }) {
           x={midX}
           y={midY - 8}
           textAnchor="middle"
-          fontSize="0.6rem"
-          fill="var(--mw-warning)"
+          fontSize="0.65rem"
+          fill="var(--mw-warning-readable, var(--mw-warning))"
           fontFamily="var(--mw-font-mono)"
           fontWeight="bold"
         >
@@ -142,7 +142,7 @@ export function MapNode({
         textAnchor="middle"
         fontSize="0.65rem"
         fontWeight={isSelected ? "bold" : "normal"}
-        fill={isSelected ? "var(--mw-surface-foreground)" : "var(--mw-ink)"}
+        fill={isSelected ? "var(--mw-primary-foreground)" : "var(--mw-ink)"}
         fontFamily="var(--mw-font-mono)"
         style={{ pointerEvents: "none", userSelect: "none" }}
       >

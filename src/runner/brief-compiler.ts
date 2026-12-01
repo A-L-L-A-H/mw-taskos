@@ -55,7 +55,7 @@ export function compileCognitiveMicroBrief(
   store: BrainStorageDriver,
   bundle: LoadedPlanBundle,
   taskId: string,
-  options: { maxChars?: number } = {}
+  options: { maxChars?: number; repoRoot?: string } = {}
 ): CognitiveMicroBrief {
   const target = findTargetTask(bundle, taskId);
   const executionPolicy = bundle.manifest.execution_policy;
@@ -76,7 +76,7 @@ export function compileCognitiveMicroBrief(
   };
   const spec = {
     title: target.task.title,
-    exactSpecExcerpt: extractTaskSpec(bundle, target.task.code, target.wave.wave_id),
+    exactSpecExcerpt: extractTaskSpec(bundle, target.task.code, target.wave.wave_id, options.repoRoot),
     doNotExcerpt: target.task.governance.do_not?.join("\n") ?? "",
     acceptanceCriteria: target.task.verification.acceptance_criteria,
     verifyCommands: target.task.verification.commands.map((command) => command.cmd),
@@ -139,11 +139,16 @@ function readEnvelopeSha256(store: BrainStorageDriver, taskCode: string): string
   return proof?.envelope_sha256 ?? "";
 }
 
-function extractTaskSpec(bundle: LoadedPlanBundle, taskCode: string, waveId: string): string {
+function extractTaskSpec(
+  bundle: LoadedPlanBundle,
+  taskCode: string,
+  waveId: string,
+  repoRoot?: string
+): string {
   const wave = bundle.manifest.waves.find((candidate) => candidate.id === waveId);
   const specCandidate = wave?.spec_file;
   if (!specCandidate) return "";
-  const specPath = resolveSpecPath(bundle.source_path, specCandidate);
+  const specPath = resolveSpecPath(bundle.source_path, specCandidate, repoRoot);
   if (!specPath || !existsSync(specPath)) return "";
   const content = readFileSync(specPath, "utf8");
   const heading = new RegExp(`^#{1,6}\\s+.*\\b${escapeRegExp(taskCode)}\\b.*$`, "m");
@@ -155,11 +160,16 @@ function extractTaskSpec(bundle: LoadedPlanBundle, taskCode: string, waveId: str
   return content.slice(start, end).trim();
 }
 
-function resolveSpecPath(sourcePath: string, specFile: string): string | null {
-  const absolute = resolve(specFile);
-  if (existsSync(absolute)) return absolute;
-  const relative = join(dirname(sourcePath), specFile);
-  return existsSync(relative) ? relative : null;
+function resolveSpecPath(sourcePath: string, specFile: string, repoRoot?: string): string | null {
+  const candidates: string[] = [];
+  if (repoRoot) {
+    candidates.push(resolve(repoRoot, specFile), resolve(repoRoot, sourcePath, specFile));
+  }
+  candidates.push(resolve(specFile), join(sourcePath, specFile), join(dirname(sourcePath), specFile));
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
 }
 
 function escapeRegExp(value: string): string {

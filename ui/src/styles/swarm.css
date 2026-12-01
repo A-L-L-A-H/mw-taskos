@@ -2,19 +2,19 @@
 .obs-swarm-action-result {
   margin-bottom: 0.75rem;
   padding: 0.55rem 0.7rem;
-  border: 1px solid var(--mw-ui-border, #d1d5db);
+  border: 1px solid var(--mw-border-subtle);
   border-left-width: 4px;
   font-size: 0.85rem;
 }
 
 .obs-swarm-action-error {
-  border-left-color: var(--mw-ui-danger, #b91c1c);
-  color: var(--mw-ui-danger, #b91c1c);
+  border-left-color: var(--mw-destructive);
+  color: var(--mw-destructive);
 }
 
 .obs-swarm-action-result {
-  border-left-color: var(--mw-ui-success, #15803d);
-  color: var(--mw-ui-success, #15803d);
+  border-left-color: var(--mw-success-readable, var(--mw-success));
+  color: var(--mw-success-readable, var(--mw-success));
 }
 
 .obs-swarm-threads {
@@ -41,7 +41,7 @@
 }
 
 .obs-swarm-thread-detail dt {
-  color: var(--mw-ui-text-muted, #6b7280);
+  color: var(--mw-ink-soft);
   font-weight: 600;
 }
 
@@ -83,7 +83,7 @@
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
-  background: var(--mw-ui-success, #15803d);
+  background: var(--mw-success-readable, var(--mw-success));
 }
 
 /* A member seen in the last minute breathes; warm is steady; stale fades out. */
@@ -92,12 +92,12 @@
 }
 
 .obs-card[data-freshness="warm"] .obs-agent-dot {
-  background: var(--mw-ui-warning, #b45309);
+  background: var(--mw-warning-readable, var(--mw-warning));
   animation: none;
 }
 
 .obs-card[data-freshness="stale"] .obs-agent-dot {
-  background: var(--mw-ui-text-muted, #6b7280);
+  background: var(--mw-ink-soft);
   opacity: 0.4;
   animation: none;
 }

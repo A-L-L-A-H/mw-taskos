@@ -111,8 +111,21 @@ export async function handleStream(
     "cache-control": "no-cache",
     connection: "keep-alive",
   });
+  const cleanup = () => {
+    sseClients.delete(res);
+  };
   sseClients.add(res);
-  req.on("close", () => sseClients.delete(res));
+  req.on("close", cleanup);
+  res.on("close", cleanup);
+  res.on("error", cleanup);
   const snap = await collectObservatorySnapshot(state.store, state.repoRoot);
-  res.write(`event: snapshot\ndata: ${JSON.stringify(snap)}\n\n`);
+  if (res.writableEnded || res.destroyed) {
+    cleanup();
+    return;
+  }
+  try {
+    res.write(`event: snapshot\ndata: ${JSON.stringify(snap)}\n\n`);
+  } catch {
+    cleanup();
+  }
 }

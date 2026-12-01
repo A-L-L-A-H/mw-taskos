@@ -1,3 +1,4 @@
+import { Input } from "@moonwitness/ui/components/input";
 import { SelectField } from "@moonwitness/ui/components/select-field";
 import type { ReconciliationStatus } from "../../types";
 import { ALL } from "../reconciliation-helpers";
@@ -44,9 +45,8 @@ export function ReconciliationFilters({
         {planes.map((plane) => <option key={plane} value={plane}>{plane}</option>)}
       </SelectField>
       <label className="obs-mono" htmlFor="recon-task">Task</label>
-      <input
+      <Input
         id="recon-task"
-        className="obs-input"
         value={taskQuery}
         onChange={(event) => onTaskChange(event.target.value)}
         placeholder="task code or urn"

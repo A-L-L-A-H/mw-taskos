@@ -17,6 +17,7 @@ export interface WriteGraphInput {
   bundleCount: number;
   nodeCount: number;
   edgeCount: number;
+  planIdFilter?: string;
 }
 
 const INSERT_NODE_SQL =
@@ -45,7 +46,19 @@ function preserveLiveLeases(tx: TransactionHandle): void {
   );
 }
 
-function clearTables(tx: TransactionHandle): void {
+function clearTables(tx: TransactionHandle, planIdFilter?: string): void {
+  if (planIdFilter) {
+    tx.run("DELETE FROM fts_index WHERE plan_id = ?;", planIdFilter);
+    tx.run(
+      "DELETE FROM edges WHERE src_urn IN (SELECT urn FROM nodes WHERE plan_id = ?) OR dst_urn IN (SELECT urn FROM nodes WHERE plan_id = ?);",
+      planIdFilter,
+      planIdFilter
+    );
+    tx.run("DELETE FROM nodes WHERE plan_id = ?;", planIdFilter);
+    tx.run("DELETE FROM proof_ledger WHERE plan_id = ?;", planIdFilter);
+    tx.run("DELETE FROM episodic_memory WHERE plan_id = ?;", planIdFilter);
+    return;
+  }
   tx.exec("DELETE FROM fts_index;");
   tx.exec("DELETE FROM edges;");
   tx.exec("DELETE FROM nodes;");
@@ -170,7 +183,7 @@ export function writeGraphTransaction(
 ): void {
   store.transactionImmediate((tx) => {
     preserveLiveLeases(tx);
-    clearTables(tx);
+    clearTables(tx, input.planIdFilter);
     insertNodes(tx, input.nodes, input.invariantIds);
     insertEdges(tx, input.edges);
     insertFts(tx, input.ftsRows);

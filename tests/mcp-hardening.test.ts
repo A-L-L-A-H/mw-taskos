@@ -154,9 +154,9 @@ describe("mcp/tools: MCP tool schemas and handlers", () => {
       expect(claimTool.requiresWrite).toBe(true);
     });
 
-    it("plan_verify does not require write", () => {
+    it("plan_verify requires write before executing verification commands", () => {
       const verifyTool = MCP_TOOLS.find((t) => t.name === "plan_verify")!;
-      expect(verifyTool.requiresWrite).toBeFalsy();
+      expect(verifyTool.requiresWrite).toBe(true);
     });
 
     it("plan_complete requires task_id and session_id", () => {

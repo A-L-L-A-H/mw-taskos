@@ -3,12 +3,46 @@
  * static UI serving, and the mutable server state contract.
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import { extname, resolve } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { extname, isAbsolute, relative, resolve } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { BrainStorageDriver } from "../brain/storage.js";
 import type { WorkspaceRegistry } from "./workspace-registry.js";
 import { EMBEDDED_UI_ASSETS } from "./generated/embedded-ui.js";
+
+export class HttpRequestError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export function isLoopbackHostHeader(hostHeader: string | undefined): boolean {
+  if (!hostHeader) return true;
+  const trimmed = hostHeader.trim().toLowerCase();
+  const hostOnly = trimmed.startsWith("[")
+    ? trimmed.slice(0, trimmed.indexOf("]") + 1)
+    : trimmed.split(":")[0] ?? "";
+  return hostOnly === "127.0.0.1" || hostOnly === "localhost" || hostOnly === "[::1]";
+}
+
+export function isSameOriginRequest(req: IncomingMessage): boolean {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try {
+    const parsedOrigin = new URL(origin);
+    const originHost = parsedOrigin.hostname.toLowerCase();
+    if (originHost !== "127.0.0.1" && originHost !== "localhost" && originHost !== "::1" && originHost !== "[::1]") {
+      return false;
+    }
+    const hostHeader = req.headers.host;
+    if (!hostHeader) return true;
+    return parsedOrigin.host.toLowerCase() === hostHeader.trim().toLowerCase();
+  } catch {
+    return false;
+  }
+}
 
 export interface MutableServerState {
   repoRoot: string;
@@ -21,6 +55,7 @@ export interface RouteContext {
   readonly state: MutableServerState;
   readonly sseClients: Set<ServerResponse>;
   readonly broadcast: () => Promise<void>;
+  readonly resetDelta?: () => void;
   readonly registryPath?: string;
   readonly uiDistDir: string;
 }
@@ -65,18 +100,35 @@ export async function readJsonBody(req: IncomingMessage): Promise<Record<string,
     const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
     total += buf.length;
     if (total > 256 * 1024) {
-      throw new Error("REQUEST_TOO_LARGE");
+      req.destroy();
+      throw new HttpRequestError(413, "REQUEST_TOO_LARGE");
     }
     chunks.push(buf);
   }
   const raw = Buffer.concat(chunks).toString("utf8").trim();
   if (!raw) return {};
-  return JSON.parse(raw) as Record<string, unknown>;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new HttpRequestError(400, "INVALID_JSON");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new HttpRequestError(400, "JSON_OBJECT_REQUIRED");
+  }
+  return parsed as Record<string, unknown>;
 }
 
 function serveFromDisk(normalized: string, res: ServerResponse, uiDistDir: string): boolean {
-  const filePath = resolve(uiDistDir, `.${normalized}`);
-  if (!filePath.startsWith(resolve(uiDistDir)) || !existsSync(filePath)) return false;
+  const resolvedRoot = resolve(uiDistDir);
+  const filePath = resolve(resolvedRoot, `.${normalized}`);
+  const rel = relative(resolvedRoot, filePath);
+  if (!rel || rel.startsWith("..") || isAbsolute(rel) || !existsSync(filePath)) return false;
+  try {
+    if (!statSync(filePath).isFile()) return false;
+  } catch {
+    return false;
+  }
   const mime = MIME_BY_EXT[extname(filePath).toLowerCase()] ?? "application/octet-stream";
   res.writeHead(200, { "content-type": mime, "content-security-policy": CSP_HEADER });
   res.end(readFileSync(filePath));

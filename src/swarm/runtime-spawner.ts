@@ -8,7 +8,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 export interface RuntimeAdapterProfile {
   readonly id: string;
@@ -210,10 +210,13 @@ export function prepareSwarmWorktree(
 
 export function cleanupSwarmWorktree(repoRoot: string, worktreePath: string, ownerHint?: string): void {
   if (!worktreePath || resolve(worktreePath) === resolve(repoRoot)) return;
-  if (!worktreePath.includes(`${join(".plan", ".worktrees")}`)) return;
+  const worktreesBase = resolve(repoRoot, ".plan", ".worktrees");
+  const target = resolve(worktreePath);
+  const rel = relative(worktreesBase, target);
+  if (!rel || rel.startsWith("..") || isAbsolute(rel)) return;
   const candidateGitRoot = findGitTargetRoot(repoRoot, ownerHint);
   if (candidateGitRoot) {
-    spawnSync("git", ["-C", candidateGitRoot, "worktree", "remove", "--force", worktreePath], {
+    spawnSync("git", ["-C", candidateGitRoot, "worktree", "remove", "--force", target], {
       encoding: "utf8",
       windowsHide: true,
     });
@@ -250,7 +253,10 @@ export function spawnSwarmWorkerProcess(options: {
       detached: true,
       stdio: ["ignore", outFd, outFd],
       windowsHide: true,
-      shell: process.platform === "win32",
+      shell: false,
+    });
+    child.on("error", () => {
+      // Ignore detached spawn errors so missing optional agent binaries never crash the host process.
     });
     child.unref();
     return { pid: child.pid ?? null, logPath };

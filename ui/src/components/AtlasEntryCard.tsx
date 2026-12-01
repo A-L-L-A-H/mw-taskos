@@ -1,4 +1,5 @@
 import { Badge } from "@moonwitness/ui/components/badge";
+import { Button } from "@moonwitness/ui/components/button";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
 import type { WorkspaceRegistryEntry } from "../types";
 
@@ -48,14 +49,14 @@ export function AtlasEntryCard({ entry, active, busy, onSelect }: Props) {
 
       <AtlasStats entry={entry} planCount={planCount} repoCount={repoCount} lastSeen={lastSeen} />
 
-      <button
-        type="button"
-        className="mw-ui-button mw-ui-button--outline mw-ui-button--xs"
+      <Button
+        size="sm"
+        variant="outline"
         disabled={busy || active}
         onClick={() => onSelect(entry)}
       >
         {active ? "Active workspace" : "Select workspace"}
-      </button>
+      </Button>
     </article>
   );
 }

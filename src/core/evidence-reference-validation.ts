@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, resolve, sep as pathSep } from "node:path";
 import type { EvidenceLedgerEntry, ValidationIssue } from "./types.js";
 import { validateEvidenceLedgerEntry, isValidEvidenceId } from "./task-quality.js";
 
@@ -10,17 +10,11 @@ export interface LedgerCache {
 function resolveLedgerPath(repoRoot: string, ledgerPath: string): string | null {
   if (!ledgerPath || typeof ledgerPath !== "string" || !hasRelativePrefix(ledgerPath)) return null;
   const candidate = resolve(repoRoot, ledgerPath);
-  return candidate.startsWith(`${repoRoot}${sep()}`) ? candidate : null;
+  return candidate.startsWith(`${repoRoot}${pathSep}`) ? candidate : null;
 }
 
 function hasRelativePrefix(value: string): boolean {
-  const path = require("node:path");
-  return !path.isAbsolute(value) && !value.startsWith("..");
-}
-
-function sep(): string {
-  const path = require("node:path");
-  return path.sep;
+  return !isAbsolute(value) && !value.startsWith("..");
 }
 
 async function loadLedgerEntries(ledgerPath: string): Promise<Map<string, EvidenceLedgerEntry> | null> {

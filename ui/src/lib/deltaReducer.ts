@@ -29,14 +29,16 @@ export function applyDelta(
   if (frame.tasks.length === 0) return snapshot;
 
   const updates = new Map<string, TaskUpdate>();
-  for (const update of frame.tasks) updates.set(update.code, update);
+  for (const update of frame.tasks) {
+    updates.set(`${update.planId}:${update.code}`, update);
+  }
 
   let touched = false;
 
   const plans = snapshot.plans.map((plan) => {
     let planTouched = false;
     const tasks = plan.tasks.map((task) => {
-      const update = updates.get(task.code);
+      const update = updates.get(`${plan.planId}:${task.code}`) ?? updates.get(`:${task.code}`);
       if (!update) return task;
       planTouched = true;
       return {
@@ -48,7 +50,11 @@ export function applyDelta(
     });
     if (!planTouched) return plan;
     touched = true;
-    return { ...plan, tasks };
+    const done = tasks.filter((t) => t.status === "done" || t.status === "skipped").length;
+    const blocked = tasks.filter((t) => t.status === "blocked").length;
+    const inProgress = tasks.filter((t) => t.status === "in_progress").length;
+    const pct = tasks.length === 0 ? 0 : Math.round((done / tasks.length) * 100);
+    return { ...plan, tasks, done, blocked, inProgress, pct };
   });
 
   if (!touched) return snapshot;

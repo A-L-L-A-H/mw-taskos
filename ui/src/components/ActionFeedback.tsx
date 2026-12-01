@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@moonwitness/ui/components/alert";
 import { Button } from "@moonwitness/ui/components/button";
 
@@ -156,7 +156,13 @@ export function FetchStatus({
   lastSnapshotTime,
   onRetry,
 }: FetchStatusProps) {
-  const isStale = lastSnapshotTime && Date.now() - new Date(lastSnapshotTime).getTime() > 30000;
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 5000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const isStale = lastSnapshotTime ? nowMs - new Date(lastSnapshotTime).getTime() > 30000 : false;
 
   if (sseState === "live" && !isStale) return null;
 

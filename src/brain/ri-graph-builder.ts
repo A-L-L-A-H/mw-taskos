@@ -76,12 +76,13 @@ function buildTaskEdges(
   repoOrg: string,
   repoName: string,
   ownerFiles: readonly string[],
-  ownerGlobs: readonly string[]
+  ownerGlobs: readonly string[],
+  urnByCode: ReadonlyMap<string, string>
 ): EdgeRow[] {
   const edges: EdgeRow[] = [createParentOfEdge(planId, task.urn, waveId)];
 
   for (const dep of task.graph.depends_on ?? []) {
-    const depUrn = `urn:mw:work:${repoOrg}/${repoName}:${planId}:*/${dep}`;
+    const depUrn = urnByCode.get(dep) ?? `urn:mw:work:${repoOrg}/${repoName}:${planId}:*/${dep}`;
     edges.push(createDependsOnEdge(task.urn, depUrn));
   }
   for (const file of ownerFiles) edges.push(createOwnsFileEdge(task.urn, file));
@@ -111,6 +112,13 @@ function buildBundleGraph(
     edges.push(createDocEdge(planId, doc.urn));
   }
 
+  const urnByCode = new Map<string, string>();
+  for (const wave of bundle.waves) {
+    for (const task of wave.tasks) {
+      urnByCode.set(task.code, task.urn);
+    }
+  }
+
   for (const wave of bundle.waves) {
     for (const task of wave.tasks) {
       const ownerFiles = taskOwnerFiles(task);
@@ -124,7 +132,8 @@ function buildBundleGraph(
           bundle.manifest.repo.org,
           bundle.manifest.repo.name,
           ownerFiles,
-          ownerGlobs
+          ownerGlobs,
+          urnByCode
         )
       );
       ftsRows.push(

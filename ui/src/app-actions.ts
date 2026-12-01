@@ -39,11 +39,12 @@ export function useWorkspaceActions(
     if (!targetPath) return;
     common.setBusy(true);
     try {
-      await fetch("/api/registry/select", {
+      const response = await fetch("/api/registry/select", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ path: targetPath }),
       });
+      if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       setSelectedPlan(ALL_VALUE);
       await common.loadSnapshot();
       common.showToast("Workspace switched successfully", "success");
@@ -81,7 +82,8 @@ export function useTaskActions(
     if (!plan) return;
     common.setBusy(true);
     try {
-      await fetch(`/api/plans/${encodeURIComponent(plan)}/reindex`, { method: "POST" });
+      const response = await fetch(`/api/plans/${encodeURIComponent(plan)}/reindex`, { method: "POST" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       await common.loadSnapshot();
       common.showToast("Reindex completed", "success");
     } catch (err) {
@@ -94,11 +96,12 @@ export function useTaskActions(
   const handleReap = async (taskUrn?: string) => {
     common.setBusy(true);
     try {
-      await fetch("/api/leases/reap", {
+      const response = await fetch("/api/leases/reap", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(taskUrn ? { force: true, taskUrn } : {}),
       });
+      if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       await common.loadSnapshot();
       const message = taskUrn ? `Released lease for ${taskUrn}` : "Expired leases reaped";
       common.showToast(message, "success");

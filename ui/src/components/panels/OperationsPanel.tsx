@@ -57,6 +57,12 @@ export function OperationsPanelBody({
   }
   return (
     <>
+      <LeaseFiltersBar
+        filters={filters}
+        runtimes={runtimes}
+        tiers={tiers}
+        updateFilter={updateFilter}
+      />
       <KanbanBoard
         columns={columns}
         onCardAction={handleCardAction}

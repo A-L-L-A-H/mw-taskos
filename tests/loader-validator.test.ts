@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { discoverPlans, loadPlanBundle } from "../src/core/loader.js";
 
-const REPO_ROOT = join(__dirname, "..", "..");
+const REPO_ROOT = join(__dirname, "..");
 import { validatePlanBundle } from "../src/core/validator.js";
 
 async function writeLegacyPlan(dir: string, planId: string, masterMarkdown: string): Promise<void> {

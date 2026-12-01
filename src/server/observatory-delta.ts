@@ -31,11 +31,15 @@ interface TaskFingerprint {
   readonly deliveryStage: string;
 }
 
+function taskKey(planId: string, code: string): string {
+  return `${planId}:${code}`;
+}
+
 function indexTasks(snapshot: ObservatorySnapshot): Map<string, TaskFingerprint> {
   const index = new Map<string, TaskFingerprint>();
   for (const plan of snapshot.plans) {
     for (const task of plan.tasks) {
-      index.set(task.code, {
+      index.set(taskKey(plan.planId, task.code), {
         status: task.status,
         attempts: task.attempts,
         ready: task.ready,
@@ -66,7 +70,7 @@ export function buildDelta(
 
   for (const plan of next.plans) {
     for (const task of plan.tasks) {
-      const previousTask = before.get(task.code);
+      const previousTask = before.get(taskKey(plan.planId, task.code));
       const current: TaskFingerprint = {
         status: task.status,
         attempts: task.attempts,

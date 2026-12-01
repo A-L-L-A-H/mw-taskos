@@ -9,7 +9,8 @@ export interface FlowBoardProps {
   readonly onSelectTask?: (task: ObservatoryTaskRow) => void;
 }
 
-function FlowCard({ task, changed, blocked, onSelect }: {
+function FlowCard({ laneId, task, changed, blocked, onSelect }: {
+  readonly laneId: FlowLaneId;
   readonly task: ObservatoryTaskRow;
   readonly changed: boolean;
   readonly blocked: boolean;
@@ -20,6 +21,7 @@ function FlowCard({ task, changed, blocked, onSelect }: {
       type="button"
       key={task.urn}
       className="obs-flow-card"
+      data-lane={laneId}
       data-changed={changed ? "true" : "false"}
       data-blocked={blocked ? "true" : "false"}
       onClick={() => onSelect?.(task)}
@@ -52,6 +54,7 @@ function LaneBody({ lane, changedTaskCodes, onSelectTask }: {
       return (
         <FlowCard
           key={task.urn}
+          laneId={lane.id}
           task={task}
           changed={changed}
           blocked={blocked}
