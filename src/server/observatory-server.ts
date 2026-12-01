@@ -24,12 +24,16 @@ import {
 } from "./observatory-http.js";
 import {
   handleArtifacts,
+  handleAutomationRun,
+  handleAutomationStatus,
   handleCapabilities,
   handleHealth,
+  handlePolicy,
   handleReconciliation,
   handleSnapshot,
   handleStream,
 } from "./observatory-routes-core.js";
+import { createWatchdog } from "./watchdog.js";
 import {
   handleGetRegistry,
   handleScanRegistry,
@@ -76,6 +80,9 @@ export interface ObservatoryServerHandle {
 const ROUTES: ReadonlyMap<string, RouteHandler> = new Map<string, RouteHandler>([
   ["GET /healthz", (_req, res, _url, ctx) => handleHealth(res, ctx.state)],
   ["GET /.well-known/mw-capabilities", (_req, res, _url, _ctx) => handleCapabilities(res)],
+  ["GET /api/policy", (_req, res, _url, ctx) => handlePolicy(res, ctx.state)],
+  ["GET /api/automation/status", (_req, res, _url, ctx) => handleAutomationStatus(res, ctx)],
+  ["POST /api/automation/run", async (_req, res, _url, ctx) => handleAutomationRun(res, ctx)],
   ["GET /api/snapshot", async (_req, res, _url, ctx) => handleSnapshot(res, ctx.state)],
   ["GET /api/artifacts", async (_req, res, url, ctx) => handleArtifacts(url, res, ctx.state)],
   ["GET /api/reconciliation", async (_req, res, url, ctx) => handleReconciliation(url, res, ctx.state)],
@@ -217,7 +224,8 @@ async function dispatchRequest(req: IncomingMessage, res: ServerResponse, ctx: R
     }
     const contentType = String(req.headers["content-type"] ?? "").toLowerCase();
     const contentLength = Number(req.headers["content-length"] ?? "0");
-    if (contentLength > 0 && contentType && !contentType.includes("application/json")) {
+    const hasBody = contentLength > 0 || req.headers["transfer-encoding"] !== undefined;
+    if (hasBody && contentType && !contentType.includes("application/json")) {
       sendJson(res, 415, { error: "UNSUPPORTED_MEDIA_TYPE" });
       return;
     }
@@ -274,7 +282,21 @@ export async function startObservatoryServer(
   const sseClients = new Set<ServerResponse>();
   const state = buildState(options);
   const { broadcast, resetDelta } = buildBroadcast(state, sseClients);
-  const ctx: RouteContext = { state, sseClients, broadcast, resetDelta, registryPath: options.registryPath, uiDistDir };
+  const watchdog = createWatchdog({
+    getStore: () => state.store,
+    getRepoRoot: () => state.repoRoot,
+    onMutated: broadcast,
+  });
+  const ctx: RouteContext = {
+    state,
+    sseClients,
+    broadcast,
+    resetDelta,
+    registryPath: options.registryPath,
+    uiDistDir,
+    getWatchdogStatus: watchdog.getStatus,
+    runWatchdogNow: () => watchdog.runOnce(),
+  };
 
   const server = createServer((req, res) => {
     void dispatchRequest(req, res, ctx).catch((err: Error) => {
@@ -306,6 +328,7 @@ export async function startObservatoryServer(
     url: `http://${host}:${port}`,
     broadcast,
     close: async () => {
+      watchdog.stop();
       eventBus.close();
       clearInterval(pollTimer);
       for (const client of sseClients) client.end();

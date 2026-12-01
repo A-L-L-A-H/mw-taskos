@@ -16,16 +16,24 @@ export async function handleAiStatus(res: ServerResponse): Promise<void> {
   sendJson(res, 200, await probeAiProvider());
 }
 
+const VALID_ANALYSIS_MODES = new Set<AnalysisMode>(["ask", "diagnose", "dispatch", "health"]);
+const VALID_HEARTBEAT_STATUSES = new Set(["working", "active", "idle", "waiting", "blocked", "done"]);
+
 export async function handleAiAnalyze(
   req: IncomingMessage,
   res: ServerResponse,
   state: MutableServerState
 ): Promise<void> {
   const body = await readJsonBody(req);
+  const rawMode = body.mode === undefined ? "ask" : body.mode;
+  if (typeof rawMode !== "string" || !VALID_ANALYSIS_MODES.has(rawMode as AnalysisMode)) {
+    sendJson(res, 400, { ok: false, error: "INVALID_ANALYSIS_MODE" });
+    return;
+  }
   const snap = await collectObservatorySnapshot(state.store, state.repoRoot);
   const result = await analyzeWorkspaceWithAi(snap, {
-    mode: (typeof body.mode === "string" ? body.mode : "ask") as AnalysisMode,
-    prompt: typeof body.prompt === "string" ? body.prompt : undefined,
+    mode: rawMode as AnalysisMode,
+    prompt: typeof body.prompt === "string" ? body.prompt.slice(0, 4000) : undefined,
     planId: typeof body.planId === "string" ? body.planId : undefined,
   });
   sendJson(res, 200, result);
@@ -38,13 +46,20 @@ export async function handleHeartbeat(
   broadcast: () => Promise<void>
 ): Promise<void> {
   const body = await readJsonBody(req);
+  const rawStatus = body.status === undefined ? "working" : body.status;
+  if (typeof rawStatus !== "string" || !VALID_HEARTBEAT_STATUSES.has(rawStatus)) {
+    sendJson(res, 400, { ok: false, error: "INVALID_HEARTBEAT_STATUS" });
+    return;
+  }
+  const runtimeRaw = body.agentRuntime ?? body.agent_runtime ?? "universal-agent";
+  const sessionRaw = body.sessionId ?? body.session_id ?? `hb-${Date.now()}`;
   const record = recordAgentHeartbeat(state.store, {
-    agentRuntime: String(body.agentRuntime ?? body.agent_runtime ?? "universal-agent"),
-    sessionId: String(body.sessionId ?? body.session_id ?? `hb-${Date.now()}`),
-    taskUrn: typeof body.taskUrn === "string" ? body.taskUrn : typeof body.task_urn === "string" ? body.task_urn : "",
-    status: typeof body.status === "string" ? body.status : "working",
-    note: typeof body.note === "string" ? body.note : "",
-    modelTier: typeof body.modelTier === "string" ? body.modelTier : "fast",
+    agentRuntime: String(runtimeRaw).trim().slice(0, 80) || "universal-agent",
+    sessionId: String(sessionRaw).trim().slice(0, 120) || `hb-${Date.now()}`,
+    taskUrn: typeof body.taskUrn === "string" ? body.taskUrn.slice(0, 200) : typeof body.task_urn === "string" ? body.task_urn.slice(0, 200) : "",
+    status: rawStatus,
+    note: typeof body.note === "string" ? body.note.slice(0, 500) : "",
+    modelTier: typeof body.modelTier === "string" ? body.modelTier.slice(0, 40) : "fast",
   });
   await broadcast();
   sendJson(res, 200, { ok: true, heartbeat: record });

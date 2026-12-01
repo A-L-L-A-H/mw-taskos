@@ -1,8 +1,9 @@
 /**
- * T13 — 7-table cognitive brain schema (idempotent DDL).
+ * T13 — 13-table cognitive brain & swarm schema (idempotent DDL).
  *
- * Tables: nodes, edges, fts_index (FTS5 porter unicode61), embeddings,
- * episodic_memory, proof_ledger, leases + brain_meta + edge indexes.
+ * Core tables: nodes, edges, fts_index (FTS5 porter unicode61), embeddings,
+ * episodic_memory, proof_ledger, leases, brain_meta, agent_heartbeats;
+ * Swarm tables: swarm_sessions, swarm_members, swarm_messages, swarm_threads.
  */
 
 export const BRAIN_SCHEMA_VERSION = "1.0.0";

@@ -11,6 +11,7 @@ import { buildWorkGraphDag, selectDisjointFrontier } from "../core/dag.js";
 import { discoverPlans, loadPlanBundle } from "../core/loader.js";
 import { listActiveLeases } from "./lease-manager.js";
 import { addSwarmWorker, initOrTitleSwarm, monitorSwarmStalls } from "../swarm/swarm-engine.js";
+import { loadWorkspacePolicy } from "../core/policy.js";
 import type { ParsedArgs } from "../cli.js";
 
 export interface AutopilotOptions {
@@ -62,7 +63,8 @@ export async function runAutopilotCycle(
   }
 
   const swarmId = opts.swarmId ?? "default";
-  const maxParallel = Math.max(1, opts.maxParallel ?? 3);
+  const { policy } = loadWorkspacePolicy(repoRoot);
+  const maxParallel = Math.max(1, opts.maxParallel ?? policy.maxParallel);
   const runtime = opts.runtime ?? "auto";
   const dryRun = Boolean(opts.dryRun);
   const spawnWorkers = Boolean(opts.spawn);

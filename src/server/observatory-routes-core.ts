@@ -3,9 +3,10 @@
  */
 
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { loadWorkspacePolicy } from "../core/policy.js";
 import { reconcilePlan } from "../reconciliation/index.js";
 import { collectObservatorySnapshot } from "./discovery.js";
-import { sendJson, type MutableServerState } from "./observatory-http.js";
+import { sendJson, type MutableServerState, type RouteContext } from "./observatory-http.js";
 
 export const CAPABILITY_ENDPOINTS: readonly string[] = [
   "/healthz",
@@ -14,6 +15,10 @@ export const CAPABILITY_ENDPOINTS: readonly string[] = [
   "/api/stream",
   "/api/heartbeat",
   "/api/leases/reap",
+  "/api/agents/sync",
+  "/api/policy",
+  "/api/automation/status",
+  "/api/automation/run",
   "/api/registry",
   "/api/reconciliation",
   "/api/ai/status",
@@ -33,6 +38,8 @@ export const CAPABILITIES: readonly string[] = [
   "universal-swarm",
   "workspace-registry-scan",
   "workspace-registry-select",
+  "workspace-policy",
+  "guarded-watchdog",
   "plan-reindex",
   "auto-discovery-radar",
   "sse-stream",
@@ -51,9 +58,39 @@ export function handleHealth(res: ServerResponse, state: MutableServerState): vo
   sendJson(res, 200, {
     ok: true,
     service: "plan-taskos-observatory",
-    version: "1.0.0-rc.1",
+    version: "1.0.0",
     repoRoot: state.repoRoot,
   });
+}
+
+export function handlePolicy(res: ServerResponse, state: MutableServerState): void {
+  const resolution = loadWorkspacePolicy(state.repoRoot);
+  sendJson(res, 200, { ok: true, repoRoot: state.repoRoot, ...resolution });
+}
+
+export function handleAutomationStatus(res: ServerResponse, ctx: RouteContext): void {
+  const status = ctx.getWatchdogStatus
+    ? ctx.getWatchdogStatus()
+    : {
+        enabled: false,
+        running: false,
+        totalTicks: 0,
+        totalLeasesReaped: 0,
+        totalSleepRuns: 0,
+        lastRunAt: null,
+        lastError: null,
+        policy: loadWorkspacePolicy(ctx.state.repoRoot).policy,
+      };
+  sendJson(res, 200, { ok: true, watchdog: status });
+}
+
+export async function handleAutomationRun(res: ServerResponse, ctx: RouteContext): Promise<void> {
+  if (!ctx.runWatchdogNow) {
+    sendJson(res, 503, { ok: false, error: "WATCHDOG_UNAVAILABLE" });
+    return;
+  }
+  const tick = await ctx.runWatchdogNow();
+  sendJson(res, 200, { ok: tick.ok, tick, watchdog: ctx.getWatchdogStatus?.() ?? null });
 }
 
 export function handleCapabilities(res: ServerResponse): void {

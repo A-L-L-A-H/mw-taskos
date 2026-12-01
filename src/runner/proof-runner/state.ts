@@ -10,27 +10,25 @@ import { claimTaskLease, releaseTaskLease } from "../lease-manager.js";
 import { collectParentProofHashes } from "./collect-parent-proofs.js";
 import type { CompleteMicroTaskOptions, VerifyResult, ScopeCheckResult } from "./types.js";
 import { buildWorkUrn } from "../../core/urn.js";
+import { loadWorkspacePolicy } from "../../core/policy.js";
 import { recordEpisode } from "../../brain/episodic-memory.js";
 
 export async function handleLeaseClaim(
   store: BrainStorageDriver,
   task: PlanTaskIR,
-  options: CompleteMicroTaskOptions
+  options: CompleteMicroTaskOptions & { readonly repoRoot?: string }
 ): Promise<ReturnType<typeof claimTaskLease>> {
   const nowIso = options.nowIso ?? new Date().toISOString();
-  const ownedPatterns = [
-    ...task.governance.owner_files,
-    ...(task.governance.owner_globs ?? []),
-  ];
+  const { policy } = loadWorkspacePolicy(options.repoRoot);
 
   return claimTaskLease(store, {
     taskUrn: task.urn,
     agentRuntime: options.agentRuntime,
     sessionId: options.sessionId,
     modelTier: options.modelTier,
-    ttlSec: 1800,
+    ttlSec: policy.leaseTtlSec,
     nowIso,
-    repoRoot: options.baselineDirtyFiles ? "" : "",
+    repoRoot: options.repoRoot ?? "",
   });
 }
 

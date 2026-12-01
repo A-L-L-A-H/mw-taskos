@@ -8,6 +8,7 @@ import { extname, isAbsolute, relative, resolve } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { BrainStorageDriver } from "../brain/storage.js";
 import type { WorkspaceRegistry } from "./workspace-registry.js";
+import type { WatchdogStatus, WatchdogTickResult } from "./watchdog.js";
 import { EMBEDDED_UI_ASSETS } from "./generated/embedded-ui.js";
 
 export class HttpRequestError extends Error {
@@ -58,6 +59,8 @@ export interface RouteContext {
   readonly resetDelta?: () => void;
   readonly registryPath?: string;
   readonly uiDistDir: string;
+  readonly getWatchdogStatus?: () => WatchdogStatus;
+  readonly runWatchdogNow?: () => Promise<WatchdogTickResult>;
 }
 
 export type RouteHandler = (
@@ -73,6 +76,9 @@ const MIME_BY_EXT: Readonly<Record<string, string>> = {
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".webp": "image/webp",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
   ".woff2": "font/woff2",
   ".json": "application/json; charset=utf-8",
 };
