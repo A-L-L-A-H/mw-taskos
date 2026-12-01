@@ -21,25 +21,22 @@ import {
   type LibsqlResultSetLike,
 } from "../src/brain/storage.js";
 import { initializeBrainSchema, BRAIN_SCHEMA_VERSION, getBrainMeta } from "../src/brain/schema.js";
+import { TursoHttpClient } from "../src/brain/turso-http-client.js";
 
 const PACKAGE_ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
-function createMockD1(): {
-  binding: D1DatabaseLike;
-  execCalls: string[];
-  queryLog: Array<{ sql: string; params: unknown[] }>;
-} {
-  const rows = new Map<string, { id: string; title: string }>();
-  const execCalls: string[] = [];
-  const queryLog: Array<{ sql: string; params: unknown[] }> = [];
-
-  const makeStatement = (sql: string, params: unknown[] = []): D1PreparedStatementLike => ({
-    bind: (...values: unknown[]) => makeStatement(sql, values),
+function makeD1Statement(
+  rows: Map<string, { id: string; title: string }>,
+  queryLog: Array<{ sql: string; params: unknown[] }>,
+  sql: string,
+  params: unknown[] = []
+): D1PreparedStatementLike {
+  return {
+    bind: (...values: unknown[]) => makeD1Statement(rows, queryLog, sql, values),
     first: async <T = unknown>() => {
       queryLog.push({ sql, params });
       if (/SELECT\s+id,\s*title\s+FROM\s+items\s+WHERE\s+id\s*=\s*\?/i.test(sql)) {
-        const found = rows.get(String(params[0]));
-        return (found ?? null) as T | null;
+        return (rows.get(String(params[0])) ?? null) as T | null;
       }
       return null;
     },
@@ -53,9 +50,7 @@ function createMockD1(): {
     run: async () => {
       queryLog.push({ sql, params });
       if (/INSERT\s+INTO\s+items/i.test(sql)) {
-        const id = String(params[0]);
-        const title = String(params[1]);
-        rows.set(id, { id, title });
+        rows.set(String(params[0]), { id: String(params[0]), title: String(params[1]) });
         return { success: true, meta: { changes: 1, last_row_id: rows.size } };
       }
       if (/DELETE\s+FROM\s+items\s+WHERE\s+id\s*=\s*\?/i.test(sql)) {
@@ -64,14 +59,21 @@ function createMockD1(): {
       }
       return { success: true, meta: { changes: 0, last_row_id: 0 } };
     },
-  });
+  };
+}
 
+function createMockD1(): {
+  binding: D1DatabaseLike;
+  execCalls: string[];
+  queryLog: Array<{ sql: string; params: unknown[] }>;
+} {
+  const rows = new Map<string, { id: string; title: string }>();
+  const execCalls: string[] = [];
+  const queryLog: Array<{ sql: string; params: unknown[] }> = [];
   return {
     binding: {
-      prepare: (query: string) => makeStatement(query),
-      exec: async (query: string) => {
-        execCalls.push(query);
-      },
+      prepare: (query: string) => makeD1Statement(rows, queryLog, query),
+      exec: async (query: string) => { execCalls.push(query); },
     },
     execCalls,
     queryLog,
@@ -288,69 +290,87 @@ describe("brain storage adapter abstraction (SQLite / Memory / D1 / Turso)", () 
     expect(statements).toContain("CLOSE");
   });
 
+function buildTursoBeginResponse(): Response {
+  const result = { cols: [], rows: [], affected_row_count: 0, last_insert_rowid: null };
+  return new Response(
+    JSON.stringify({
+      baton: "baton-1",
+      base_url: null,
+      results: [{ type: "ok", response: { type: "execute", result } }],
+    }),
+    { status: 200 }
+  );
+}
+
+function buildTursoSelectResponse(body: Record<string, unknown>, reqCount: number): Response {
+  const result = {
+    cols: [{ name: "urn" }, { name: "attempts" }],
+    rows: [[{ type: "text", value: "urn:mw:work:t/1" }, { type: "integer", value: "3" }]],
+    affected_row_count: 0,
+    last_insert_rowid: null,
+  };
+  return new Response(
+    JSON.stringify({
+      baton: body.baton ?? null,
+      base_url: null,
+      results: [
+        { type: "ok", response: { type: "execute", result } },
+        ...(reqCount > 1 ? [{ type: "ok", response: { type: "close" } }] : []),
+      ],
+    }),
+    { status: 200 }
+  );
+}
+
+function buildTursoDefaultResponse(
+  body: Record<string, unknown>,
+  reqs: Array<{ type: string; stmt?: { sql: string } }>
+): Response {
+  const emptyResult = { cols: [], rows: [], affected_row_count: 1, last_insert_rowid: "12" };
+  return new Response(
+    JSON.stringify({
+      baton: body.baton ?? null,
+      base_url: null,
+      results: reqs.map((r) => ({
+        type: "ok",
+        response: {
+          type: r.type,
+          ...(r.type === "execute" ? { result: emptyResult } : {}),
+        },
+      })),
+    }),
+    { status: 200 }
+  );
+}
+
+interface ParseResult {
+  url: string;
+  auth: string | null;
+  body: Record<string, unknown>;
+  firstSql: string;
+  reqs: Array<{ type: string; stmt?: { sql: string } }>;
+}
+
+function parseMockFetchRequest(
+  input: string | URL | Request,
+  init?: RequestInit
+): ParseResult {
+  const url = String(input);
+  const headers = (init?.headers ?? {}) as Record<string, string>;
+  const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+  const reqs = body.requests as Array<{ type: string; stmt?: { sql: string } }>;
+  const firstSql = reqs[0]?.stmt?.sql ?? "";
+  return { url, auth: headers.Authorization ?? null, body, firstSql, reqs };
+}
+
   it("supports TursoBrainStore over zero-dep Hrana v2 HTTP pipeline (libsql:// -> https://, baton tx)", async () => {
     const requests: Array<{ url: string; auth: string | null; body: Record<string, unknown> }> = [];
     const fetchMock: typeof fetch = async (input, init) => {
-      const url = String(input);
-      const headers = (init?.headers ?? {}) as Record<string, string>;
-      const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
-      requests.push({ url, auth: headers.Authorization ?? null, body });
-
-      const reqs = body.requests as Array<{ type: string; stmt?: { sql: string } }>;
-      const firstSql = reqs[0]?.stmt?.sql ?? "";
-
-      if (firstSql.startsWith("BEGIN IMMEDIATE")) {
-        return new Response(
-          JSON.stringify({
-            baton: "baton-1",
-            base_url: null,
-            results: [{ type: "ok", response: { type: "execute", result: { cols: [], rows: [], affected_row_count: 0, last_insert_rowid: null } } }],
-          }),
-          { status: 200 }
-        );
-      }
-
-      if (firstSql.startsWith("SELECT")) {
-        return new Response(
-          JSON.stringify({
-            baton: body.baton ?? null,
-            base_url: null,
-            results: [
-              {
-                type: "ok",
-                response: {
-                  type: "execute",
-                  result: {
-                    cols: [{ name: "urn" }, { name: "attempts" }],
-                    rows: [[{ type: "text", value: "urn:mw:work:t/1" }, { type: "integer", value: "3" }]],
-                    affected_row_count: 0,
-                    last_insert_rowid: null,
-                  },
-                },
-              },
-              ...(reqs.length > 1 ? [{ type: "ok", response: { type: "close" } }] : []),
-            ],
-          }),
-          { status: 200 }
-        );
-      }
-
-      return new Response(
-        JSON.stringify({
-          baton: body.baton ?? null,
-          base_url: null,
-          results: reqs.map((r) => ({
-            type: "ok",
-            response: {
-              type: r.type,
-              ...(r.type === "execute"
-                ? { result: { cols: [], rows: [], affected_row_count: 1, last_insert_rowid: "12" } }
-                : {}),
-            },
-          })),
-        }),
-        { status: 200 }
-      );
+      const { url, auth, body, firstSql, reqs } = parseMockFetchRequest(input, init);
+      requests.push({ url, auth, body });
+      if (firstSql.startsWith("BEGIN IMMEDIATE")) return buildTursoBeginResponse();
+      if (firstSql.startsWith("SELECT")) return buildTursoSelectResponse(body, reqs.length);
+      return buildTursoDefaultResponse(body, reqs);
     };
 
     const store = await openAsyncBrainStore({
@@ -385,6 +405,30 @@ describe("brain storage adapter abstraction (SQLite / Memory / D1 / Turso)", () 
       "INSERT INTO nodes (urn) VALUES (?);",
       "COMMIT;",
     ]);
+  });
+
+  it("rejects Turso transaction statements after close or commit", async () => {
+    const sqls: string[] = [];
+    const fetchMock: typeof fetch = async (input, init) => {
+      const { body, reqs } = parseMockFetchRequest(input, init);
+      for (const req of reqs) {
+        if (req.stmt?.sql) sqls.push(req.stmt.sql);
+      }
+      if (reqs[0]?.stmt?.sql?.startsWith("BEGIN")) return buildTursoBeginResponse();
+      return buildTursoDefaultResponse(body, reqs);
+    };
+    const client = new TursoHttpClient({ url: "libsql://brain-test.turso.io", fetchFn: fetchMock });
+
+    const closedTx = await client.transaction("write");
+    closedTx.close!();
+    await expect(closedTx.execute("SELECT 1")).rejects.toThrow("Turso HTTP transaction is already finished.");
+    await expect(closedTx.executeMultiple!("SELECT 2")).rejects.toThrow("Turso HTTP transaction is already finished.");
+
+    const committedTx = await client.transaction("write");
+    await committedTx.commit();
+    await expect(committedTx.execute("SELECT 3")).rejects.toThrow("Turso HTTP transaction is already finished.");
+
+    expect(sqls).toEqual(["BEGIN IMMEDIATE;", "BEGIN IMMEDIATE;", "COMMIT;"]);
   });
 
   it("produces bit-for-bit deterministic dist/cli.js across independent builds", async () => {

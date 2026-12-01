@@ -119,31 +119,30 @@ class TursoHttpClient implements LibsqlClientLike {
   }
 
   async transaction(mode: "write" | "read" | "deferred" = "write"): Promise<LibsqlTransactionLike> {
-    const beginSql = beginSqlFor(mode);
-    const openPayload = await this.sendPipeline([this.buildExecuteRequest(beginSql)]);
-    let currentBaton = openPayload.baton;
+    const openPayload = await this.sendPipeline([this.buildExecuteRequest(beginSqlFor(mode))]);
+    return this.createTxHandle(openPayload.baton ?? undefined);
+  }
+
+  private async runInBaton(
+    requests: ReadonlyArray<Record<string, unknown>>,
+    baton: string | undefined
+  ): Promise<{ res: HranaPipelineResponse; newBaton: string | undefined }> {
+    if (this.closed) throw new Error("Turso HTTP transaction is already finished.");
+    const res = await this.sendPipeline(requests, baton);
+    return { res, newBaton: res.baton ?? undefined };
+  }
+
+  private createTxHandle(initialBaton: string | undefined): LibsqlTransactionLike {
+    let currentBaton = initialBaton;
     let finished = false;
 
     const runInBaton = async (requests: ReadonlyArray<Record<string, unknown>>): Promise<HranaPipelineResponse> => {
-      if (finished) {
-        throw new Error("Turso HTTP transaction is already finished.");
-      }
-      const res = await this.sendPipeline(requests, currentBaton);
-      currentBaton = res.baton;
-      return res;
+      if (finished) throw new Error("Turso HTTP transaction is already finished.");
+      const result = await this.runInBaton(requests, currentBaton);
+      currentBaton = result.newBaton;
+      return result.res;
     };
 
-    const runExec = async (stmt: string | { sql: string; args?: unknown[] }) => {
-      const res = await runInBaton([this.buildExecuteRequest(stmt)]);
-      const first = res.results[0];
-      if (!first || first.type !== "ok") {
-        return { columns: [], rows: [], rowsAffected: 0 } as LibsqlResultSetLike;
-      }
-      return this.toResultSet(first.response.result);
-    };
-    const runSequence = async (sql: string) => {
-      await runInBaton([{ type: "sequence", sql }]);
-    };
     const finish = async (sql: "COMMIT;" | "ROLLBACK;") => {
       if (finished) return;
       await runInBaton([this.buildExecuteRequest(sql), { type: "close" }]);
@@ -151,13 +150,15 @@ class TursoHttpClient implements LibsqlClientLike {
     };
 
     return {
-      execute: runExec,
-      executeMultiple: runSequence,
+      execute: async (stmt) => {
+        const first = (await runInBaton([this.buildExecuteRequest(stmt)])).results[0];
+        if (!first || first.type !== "ok") return { columns: [], rows: [], rowsAffected: 0 } as LibsqlResultSetLike;
+        return this.toResultSet(first.response.result);
+      },
+      executeMultiple: async (sql) => { await runInBaton([{ type: "sequence", sql }]); },
       commit: () => finish("COMMIT;"),
       rollback: () => finish("ROLLBACK;"),
-      close: () => {
-        finished = true;
-      },
+      close: () => { finished = true; },
     };
   }
 

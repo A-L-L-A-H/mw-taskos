@@ -225,6 +225,22 @@ describe("plan-taskos stdio MCP server (real subprocess)", () => {
     }
   });
 
+  it("rejects prototype-key methods without crashing and stays alive", async () => {
+    const client = new StdioMcpClient(repo);
+    try {
+      for (const method of ["__proto__", "constructor", "toString", "hasOwnProperty"]) {
+        const response = await client.request(method);
+        expect(response.error?.code).toBe(-32601);
+        expect(response.error?.message).toContain("Method not found");
+      }
+      const ping = await client.request("ping");
+      expect(ping.error).toBeUndefined();
+      expect(ping.result).toEqual({});
+    } finally {
+      await client.close();
+    }
+  });
+
   it("plan_recall returns a recall result for a seeded query", async () => {
     const client = new StdioMcpClient(repo);
     try {

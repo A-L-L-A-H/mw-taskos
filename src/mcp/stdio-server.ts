@@ -70,38 +70,112 @@ function respondToListTools(id: JsonRpcRequest["id"]): void {
   });
 }
 
-function handleRequest(req: JsonRpcRequest, ctx: Parameters<typeof callTool>[2]): { shutdown: boolean } {
-  switch (req.method) {
-    case "initialize": {
+type MethodHandler = (req: JsonRpcRequest, ctx: Parameters<typeof callTool>[2]) => { shutdown: boolean };
+
+const METHOD_HANDLERS: ReadonlyMap<string, MethodHandler> = new Map<string, MethodHandler>([
+  [
+    "initialize",
+    (req) => {
       respond(req.id ?? null, {
         protocolVersion: PROTOCOL_VERSION,
         capabilities: { tools: {} },
         serverInfo: { name: "plan-taskos", version: "1.0.0" },
       });
       return { shutdown: false };
-    }
-    case "ping": {
+    },
+  ],
+  [
+    "ping",
+    (req) => {
       respond(req.id ?? null, {});
       return { shutdown: false };
-    }
-    case "tools/list": {
+    },
+  ],
+  [
+    "tools/list",
+    (req) => {
       respondToListTools(req.id);
       return { shutdown: false };
-    }
-    case "tools/call": {
+    },
+  ],
+  [
+    "tools/call",
+    (req, ctx) => {
       respondToToolCall(req, ctx);
       return { shutdown: false };
-    }
-    case "shutdown":
-    case "exit": {
+    },
+  ],
+  [
+    "shutdown",
+    (req) => {
       respond(req.id ?? null, {});
       return { shutdown: true };
-    }
-    default: {
-      respond(req.id ?? null, undefined, { code: -32601, message: `Method not found: ${req.method}` });
-      return { shutdown: false };
-    }
+    },
+  ],
+  [
+    "exit",
+    (req) => {
+      respond(req.id ?? null, {});
+      return { shutdown: true };
+    },
+  ],
+]);
+
+function handleRequest(req: JsonRpcRequest, ctx: Parameters<typeof callTool>[2]): { shutdown: boolean } {
+  const handler = METHOD_HANDLERS.get(req.method);
+  if (handler) return handler(req, ctx);
+  respond(req.id ?? null, undefined, { code: -32601, message: `Method not found: ${req.method}` });
+  return { shutdown: false };
+}
+
+function processLine(line: string, ctx: Parameters<typeof callTool>[2], shutdown: () => Promise<void>): void {
+  const trimmed = line.trim();
+  if (!trimmed) return;
+  let req: JsonRpcRequest;
+  try {
+    req = JSON.parse(trimmed) as JsonRpcRequest;
+  } catch {
+    respond(null, undefined, { code: -32700, message: "Parse error" });
+    return;
   }
+  if (handleRequest(req, ctx).shutdown) {
+    void shutdown();
+  }
+}
+
+function waitForShutdown(isDone: () => boolean): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const check = (): void => {
+      if (isDone()) resolve();
+      else setTimeout(check, 50);
+    };
+    check();
+  });
+}
+
+function createShutdownHandler(
+  rl: ReturnType<typeof createInterface>,
+  store: BrainStorageDriver,
+  markDone: () => void
+): () => void {
+  let shuttingDown = false;
+  return () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    markDone();
+    rl.close();
+    log("stdin EOF, shutting down");
+    store.close();
+  };
+}
+
+function attachServerListeners(
+  rl: ReturnType<typeof createInterface>,
+  ctx: Parameters<typeof callTool>[2],
+  shutdown: () => void
+): void {
+  rl.on("line", (line) => processLine(line, ctx, async () => shutdown()));
+  rl.on("close", shutdown);
 }
 
 /**
@@ -110,57 +184,19 @@ function handleRequest(req: JsonRpcRequest, ctx: Parameters<typeof callTool>[2])
 export async function runStdioServer(options: StdioServerOptions = {}): Promise<void> {
   const repoRoot = options.repoRoot ?? process.cwd();
   const allowWrite = options.allowWrite ?? false;
-  const store =
-    options.store ??
-    (await openBrainStore(options.dbPath ? { dbPath: options.dbPath } : { dbPath: ".plan/.brain/taskos.sqlite" }));
+  const dbPath = options.dbPath ?? ".plan/.brain/taskos.sqlite";
+  const store = options.store ?? (await openBrainStore({ dbPath }));
   initializeBrainSchema(store);
-
   log(`started (repoRoot=${repoRoot}, allowWrite=${allowWrite}, store=${store.mode})`);
 
   const rl = createInterface({ input: process.stdin, terminal: false });
-  let shuttingDown = false;
-
-  const ctx = { store, repoRoot, allowWrite };
-
-  const shutdown = async (): Promise<void> => {
-    if (shuttingDown) return;
-    shuttingDown = true;
-    rl.close();
-    log("stdin EOF, shutting down");
-    store.close();
-  };
-
-  rl.on("line", (line) => {
-    const trimmed = line.trim();
-    if (!trimmed) return;
-    let req: JsonRpcRequest;
-    try {
-      req = JSON.parse(trimmed) as JsonRpcRequest;
-    } catch {
-      respond(null, undefined, { code: -32700, message: "Parse error" });
-      return;
-    }
-    const outcome = handleRequest(req, ctx);
-    if (outcome.shutdown) {
-      void shutdown();
-    }
+  let done = false;
+  const shutdown = createShutdownHandler(rl, store, () => {
+    done = true;
   });
 
-  rl.on("close", () => {
-    void shutdown();
-  });
-
-  // Wait until shutdown completes (stdin EOF or explicit shutdown method).
-  await new Promise<void>((resolve) => {
-    const check = (): void => {
-      if (shuttingDown && storeIsClosed(store)) {
-        resolve();
-      } else {
-        setTimeout(check, 50);
-      }
-    };
-    check();
-  });
+  attachServerListeners(rl, { store, repoRoot, allowWrite }, shutdown);
+  await waitForShutdown(() => done && storeIsClosed(store));
 }
 
 function storeIsClosed(_store: BrainStorageDriver): boolean {
