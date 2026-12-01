@@ -47,7 +47,7 @@ import {
   handleHeartbeat,
   handleLeasesReap,
 } from "./observatory-routes-agent.js";
-import { handleDetailRoute, handlePlanReindex } from "./observatory-routes-detail.js";
+import { handleDetailRoute, handlePlanInit, handlePlanReindex } from "./observatory-routes-detail.js";
 import {
   handleSwarmAdd,
   handleSwarmKill,
@@ -106,6 +106,7 @@ const ROUTES: ReadonlyMap<string, RouteHandler> = new Map<string, RouteHandler>(
   ["POST /api/swarm/post", async (req, res, _url, ctx) => handleSwarmPost(req, res, ctx.state, ctx.broadcast)],
   ["POST /api/swarm/monitor", async (_req, res, _url, ctx) => handleSwarmMonitor(res, ctx.state, ctx.broadcast)],
   ["POST /api/swarm/kill", async (req, res, _url, ctx) => handleSwarmKill(req, res, ctx.state, ctx.broadcast)],
+  ["POST /api/plans/init", async (req, res, _url, ctx) => handlePlanInit(req, res, ctx.state, ctx.broadcast)],
 ]);
 
 const REINDEX_PREFIX = "/api/plans/";

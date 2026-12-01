@@ -18,22 +18,22 @@ export function OperationsStatusBar({
   return (
     <StatusBar
       steps={[
-        { id: "active", label: "Active", state: "active", count: activeCount },
+        { id: "active", label: "Aktif", state: "active", count: activeCount },
         {
           id: "stale",
-          label: "Stale",
+          label: "Ngantuk",
           state: staleCount > 0 ? "active" : "done",
           count: staleCount,
         },
         {
           id: "heartbeats",
-          label: "Heartbeats",
+          label: "Absen",
           state: "done",
           count: heartbeatCount,
         },
         {
           id: "agents",
-          label: "Agents",
+          label: "Crayon",
           state: "done",
           count: agentCount + ecosystemCount,
         },

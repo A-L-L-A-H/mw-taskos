@@ -86,6 +86,27 @@ paths:
           description: Reconciliation findings
         "400":
           description: Missing plan_id
+  /api/plans/init:
+    post:
+      summary: Scaffold a new canonical .plan bundle and reindex SQLite Brain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [planId, title]
+              properties:
+                planId:
+                  type: string
+                  pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+                title:
+                  type: string
+                  maxLength: 120
+      responses:
+        "201": { description: Plan scaffolded & reindexed }
+        "400": { description: INVALID_PLAN_ID or TITLE_REQUIRED }
+        "409": { description: PLAN_ALREADY_EXISTS }
   /api/plans/{id}/reindex:
     post:
       summary: Reindex SQLite Brain for a specific plan

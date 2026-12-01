@@ -122,18 +122,26 @@ async function writeInitFiles(
   await writeFile(join(repoRoot, ".plan", `${planId}.md`), master, "utf8");
 }
 
+export async function scaffoldPlanBundle(
+  repoRoot: string,
+  planId: string,
+  title: string,
+): Promise<{ planDir: string; scaffolded: string[] }> {
+  const planDir = join(repoRoot, ".plan", planId);
+  await mkdir(join(planDir, "waves"), { recursive: true });
+  await mkdir(join(planDir, "specs"), { recursive: true });
+  await mkdir(join(repoRoot, ".plan"), { recursive: true });
+  await writeInitFiles(repoRoot, planDir, planId, title);
+  return { planDir, scaffolded: [`.plan/${planId}`] };
+}
+
 export async function cmdInit(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
   const planId = args.positional[0];
   if (!planId) fail("init requires <plan-id>");
   const title = (args.flags.title as string | undefined) ?? planId;
 
-  const planDir = join(repoRoot, ".plan", planId);
-  await mkdir(join(planDir, "waves"), { recursive: true });
-  await mkdir(join(planDir, "specs"), { recursive: true });
-  await mkdir(join(repoRoot, ".plan"), { recursive: true });
-
-  await writeInitFiles(repoRoot, planDir, planId, title);
-  out({ ok: true, plan_id: planId, scaffolded: [".plan/" + planId] }, json);
+  const { scaffolded } = await scaffoldPlanBundle(repoRoot, planId, title);
+  out({ ok: true, plan_id: planId, scaffolded }, json);
 }
 
 export async function cmdLint(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {

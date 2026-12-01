@@ -8,6 +8,7 @@ import crayonLockupLightUrl from "@moonwitness/assets/illustrations/crayon-pack/
 import emptySketchbookUrl from "@moonwitness/assets/illustrations/crayon-pack/states/state-empty-sketchbook.webp";
 import { CrayonMark } from "./CrayonIcons";
 import { CrayonTour } from "./CrayonTour";
+import { QuickPlanInitForm } from "./QuickPlanInitForm";
 import type {
   AiProviderStatus,
   DagNodeSnapshot,
@@ -469,6 +470,7 @@ export function ObservatoryShell(props: {
               >
                 {initSampleCmd}
               </code>
+              <QuickPlanInitForm onCreated={onRefreshSnapshot} />
             </div>
           </div>
           <Button size="sm" variant="default" onClick={handleCopyInitCmd}>

@@ -266,4 +266,52 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
     const remaining = await listActiveLeases(store);
     expect(remaining.some((l) => l.taskUrn === freshUrn)).toBe(true);
   });
+
+  it("scaffolds and indexes a real plan via POST /api/plans/init and rejects invalid/duplicate requests", async () => {
+    const badId = await sendRawHttp({
+      port,
+      method: "POST",
+      path: "/api/plans/init",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ planId: "../evil", title: "Bad" }),
+    });
+    expect(badId.status).toBe(400);
+    expect(badId.json.error).toBe("INVALID_PLAN_ID");
+
+    const noTitle = await sendRawHttp({
+      port,
+      method: "POST",
+      path: "/api/plans/init",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ planId: "valid-plan", title: "   " }),
+    });
+    expect(noTitle.status).toBe(400);
+    expect(noTitle.json.error).toBe("TITLE_REQUIRED");
+
+    const created = await sendRawHttp({
+      port,
+      method: "POST",
+      path: "/api/plans/init",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ planId: "buku-e2e", title: "Gambar E2E" }),
+    });
+    expect(created.status).toBe(201);
+    expect(created.json.ok).toBe(true);
+    expect(created.json.planId).toBe("buku-e2e");
+
+    const snap = await sendRawHttp({ port, method: "GET", path: "/api/snapshot" });
+    expect(snap.status).toBe(200);
+    const plans = snap.json.plans as Array<{ planId: string }>;
+    expect(plans.some((p) => p.planId === "buku-e2e")).toBe(true);
+
+    const dup = await sendRawHttp({
+      port,
+      method: "POST",
+      path: "/api/plans/init",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ planId: "buku-e2e", title: "Dup" }),
+    });
+    expect(dup.status).toBe(409);
+    expect(dup.json.error).toBe("PLAN_ALREADY_EXISTS");
+  });
 });

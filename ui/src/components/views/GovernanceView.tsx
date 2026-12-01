@@ -5,6 +5,7 @@ import { Panel } from "@moonwitness/ui/components/panel";
 import { SelectField } from "@moonwitness/ui/components/select-field";
 import type { ObservatoryPlanSnapshot, ObservatoryTaskRow } from "../../types";
 import { GateRow } from "../panels/GateRow";
+import { PolicyWatchdogPanel } from "../panels/PolicyWatchdogPanel";
 import "../../styles/governance.css";
 
 interface Props {
@@ -102,6 +103,7 @@ export function GovernanceView({ plan }: Props) {
 
   return (
     <div className="obs-governance" style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
+      <PolicyWatchdogPanel />
       <Panel
         title={`Papan Tata Tertib Kelas (${visible.length}/${tasks.length} tugas)`}
         description={

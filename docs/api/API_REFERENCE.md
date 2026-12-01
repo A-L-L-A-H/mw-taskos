@@ -26,6 +26,7 @@
 
 | Method & Path | Purpose & Validation | Request Schema | Response & Side Effects | Errors |
 |---|---|---|---|---|
+| `POST /api/plans/init` | Create new canonical `.plan/<id>` bundle + reindex SQLite (`^[a-z0-9][a-z0-9_-]{0,63}$`) | `{ planId, title }` | `201 { ok, planId, title, scaffolded[], reindex }` · Writes files, broadcasts | `400 INVALID_PLAN_ID`, `400 TITLE_REQUIRED`, `409 PLAN_ALREADY_EXISTS` |
 | `POST /api/plans/:id/reindex` | Rebuild SQLite index for plan (`^[a-z0-9][a-z0-9_-]{0,63}$`) | Path param `id` | `{ ok, planId, result }` · Reindexes SQLite & broadcasts | `400 INVALID_PLAN_ID`, `404 plan not found` |
 | `POST /api/heartbeat` | Record agent telemetry (`status` ∈ `working,active,idle,waiting,blocked,done`) | `{ agentRuntime, sessionId, taskUrn?, status?, note?, modelTier? }` | `{ ok, heartbeat }` · Inserts `agent_heartbeats`, broadcasts | `400 INVALID_HEARTBEAT_STATUS` |
 | `POST /api/leases/reap` | Reap expired leases (or forced target) | `{ force?: boolean, taskUrn?: string }` | `{ ok, reaped }` · Marks expired/forced leases released, broadcasts | `400 INVALID_JSON` |

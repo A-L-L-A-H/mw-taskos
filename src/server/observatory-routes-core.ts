@@ -30,6 +30,7 @@ export const CAPABILITY_ENDPOINTS: readonly string[] = [
   "/api/swarm/*",
   "/api/registry/scan",
   "/api/registry/select",
+  "/api/plans/init",
   "/api/plans/:id/reindex",
 ];
 
