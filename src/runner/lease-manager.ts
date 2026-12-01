@@ -98,7 +98,15 @@ export async function claimTaskLease(
         const updSql =
           "UPDATE leases SET expires_at = ?, renewed_at = ?, model_tier = ?, " +
           "baseline_dirty_json = ? WHERE task_urn = ? AND session_id = ?;";
-        tx.run(updSql, expiresIso, nowIso, input.modelTier ?? existing.model_tier, nextBaseline, input.taskUrn, input.sessionId);
+        tx.run(
+          updSql,
+          expiresIso,
+          nowIso,
+          input.modelTier ?? existing.model_tier,
+          nextBaseline,
+          input.taskUrn,
+          input.sessionId
+        );
         return {
           ok: true,
           lease: {
@@ -118,7 +126,17 @@ export async function claimTaskLease(
     const insSql =
       "INSERT INTO leases (task_urn, agent_runtime, session_id, model_tier, " +
       "acquired_at, expires_at, renewed_at, released, baseline_dirty_json) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?);";
-    tx.run(insSql, input.taskUrn, input.agentRuntime, input.sessionId, input.modelTier ?? "fast", nowIso, expiresIso, nowIso, baselineJson);
+    tx.run(
+      insSql,
+      input.taskUrn,
+      input.agentRuntime,
+      input.sessionId,
+      input.modelTier ?? "fast",
+      nowIso,
+      expiresIso,
+      nowIso,
+      baselineJson
+    );
 
     return {
       ok: true,

@@ -173,6 +173,26 @@ function safeChildDirs(dir: string): string[] {
   }
 }
 
+function shouldDescendInto(abs: string, child: string, depth: number): boolean {
+  if (depth === 0) return true;
+  if (HUB_NAMES.has(basename(abs).toLowerCase())) return true;
+  if (HUB_NAMES.has(basename(child).toLowerCase())) return true;
+  return existsSync(join(child, ".plan"));
+}
+
+function shouldRecordEntry(
+  entry: WorkspaceRegistryEntry | null,
+  depth: number,
+  options: { readonly roots?: readonly string[] }
+): boolean {
+  if (options?.roots) return true;
+  if (depth > 0) return true;
+  return (
+    entry !== null &&
+    (entry.planIds.length > 0 || entry.kind === "repo-hub")
+  );
+}
+
 export function scanOsWorkspaces(options?: {
   readonly roots?: readonly string[];
   readonly maxDepth?: number;
@@ -197,20 +217,13 @@ export function scanOsWorkspaces(options?: {
     visitedCount++;
 
     const entry = classifyDir(abs, nowIso);
-    if (entry && (depth > 0 || entry.planIds.length > 0 || entry.kind === "repo-hub" || options?.roots)) {
+    if (entry && shouldRecordEntry(entry, depth, options ?? {})) {
       byPath.set(abs.toLowerCase(), entry);
     }
 
     if (depth >= maxDepth) return;
     for (const child of safeChildDirs(abs)) {
-      if (visitedCount >= maxDirs || Date.now() >= deadline) break;
-      const lowerName = basename(child).toLowerCase();
-      if (
-        depth === 0 ||
-        HUB_NAMES.has(basename(abs).toLowerCase()) ||
-        HUB_NAMES.has(lowerName) ||
-        existsSync(join(child, ".plan"))
-      ) {
+      if (shouldDescendInto(abs, child, depth)) {
         visit(child, depth + 1);
       }
     }
@@ -255,8 +268,11 @@ export function pickDefaultWorkspace(registry: WorkspaceRegistry, explicitRepo?:
   if (explicitRepo) return resolve(explicitRepo);
   const cwd = resolve(process.cwd());
   if (listPlanIds(cwd).length > 0) return cwd;
-  const planHub = registry.entries.find((e) => e.planIds.length > 0 && existsSync(e.path));
-  if (planHub) return planHub.path;
-  const repoHub = registry.entries.find((e) => e.kind === "repo-hub" && existsSync(e.path));
-  return repoHub?.path ?? registry.entries[0]?.path ?? cwd;
+  for (const e of registry.entries) {
+    if (e.planIds.length > 0 && existsSync(e.path)) return e.path;
+  }
+  for (const e of registry.entries) {
+    if (e.kind === "repo-hub" && existsSync(e.path)) return e.path;
+  }
+  return registry.entries[0]?.path ?? cwd;
 }

@@ -166,7 +166,8 @@ export const MCP_TOOLS: readonly McpToolSchema[] = [
   },
   {
     name: "plan_sync",
-    description: "Run Non-REM sleep consolidation and report invariant proposals (controlled write; requires --allow-write).",
+    description:
+      "Run Non-REM sleep consolidation and report invariant proposals (controlled write; requires --allow-write).",
     inputSchema: { type: "object", properties: {}, required: [] },
     requiresWrite: true,
   },
@@ -367,7 +368,10 @@ export async function callTool(
     return { ok: false, error: `Unknown tool: ${name}` };
   }
   if (schema.requiresWrite && !ctx.allowWrite) {
-    return { ok: false, error: `Tool '${name}' is a controlled write tool; restart the server with --allow-write to enable it` };
+    return {
+      ok: false,
+      error: `Tool '${name}' is a controlled write tool; restart the server with --allow-write to enable it`,
+    };
   }
   const handler = TOOL_HANDLERS[name];
   if (!handler) {

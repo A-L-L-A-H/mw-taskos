@@ -93,13 +93,24 @@ function renderPlanMarkdown(bundle: LoadedPlanBundle): string {
     0
   );
 
-  // Compute Merkle root from proof hashes
   const allProofHashes = getAllProofHashes(bundle);
   const merkleRoot = allProofHashes.length > 0 ? sha256Hex(allProofHashes.sort().join("")) : "0".repeat(64);
 
   const lines: string[] = [];
+  appendHeader(lines, manifest, totalTasks, merkleRoot);
+  appendDisjointTable(lines, waves, manifest);
+  appendChecklist(lines, waves, manifest);
+  appendLedger(lines, waves);
 
-  // Header
+  return lines.join("\n").trimEnd() + "\n";
+}
+
+function appendHeader(
+  lines: string[],
+  manifest: PlanManifest,
+  totalTasks: number,
+  merkleRoot: string,
+): void {
   lines.push(`# \`@moonwitness/plan-taskos\` — ${manifest.title} (Flash-Ready · ${totalTasks} Micro-Tasks)`);
   lines.push("");
   lines.push(`- **Plan ID:** \`${manifest.plan_id}\``);
@@ -109,8 +120,13 @@ function renderPlanMarkdown(bundle: LoadedPlanBundle): string {
   lines.push(`- **Target Branch:** \`${manifest.repo.target_branch}\``);
   lines.push(`- **Merkle Root:** \`${merkleRoot.slice(0, 16)}...\``);
   lines.push("");
+}
 
-  // Disjoint File Ownership & Dependency DAG table
+function appendDisjointTable(
+  lines: string[],
+  waves: readonly WaveDefinition[],
+  manifest: PlanManifest,
+): void {
   lines.push("---");
   lines.push("");
   lines.push("## 1. Disjoint File Ownership & Dependency DAG (Zero Overlap Guarantee)");
@@ -133,10 +149,14 @@ function renderPlanMarkdown(bundle: LoadedPlanBundle): string {
       `| **${wave.wave_id}** | \`${playbookPath}\` + \`${specFile}\` | ${taskCodes} | ${fileOwnership} | ${dependsOn} |`
     );
   }
-
   lines.push("");
+}
 
-  // Global Micro-Task Checklist
+function appendChecklist(
+  lines: string[],
+  waves: readonly WaveDefinition[],
+  manifest: PlanManifest,
+): void {
   lines.push("---");
   lines.push("");
   lines.push("## 2. Global Micro-Task Checklist");
@@ -158,8 +178,9 @@ function renderPlanMarkdown(bundle: LoadedPlanBundle): string {
     }
     lines.push("");
   }
+}
 
-  // Execution Progress Ledger
+function appendLedger(lines: string[], waves: readonly WaveDefinition[]): void {
   lines.push("---");
   lines.push("");
   lines.push("## 3. Execution Progress Ledger");
@@ -167,10 +188,6 @@ function renderPlanMarkdown(bundle: LoadedPlanBundle): string {
   lines.push("| Wave | Task Range | Completed Tasks | Last Commit SHA | Latest Verification Evidence |");
   lines.push("|---|---|---|---|---|");
 
-  const wavesByRange = new Map<string, { wave: WaveDefinition; manifest: PlanManifest }>();
-
-  // We need to know the overall task ranges per wave - simplified here
-  let taskIndex = 1;
   for (const wave of waves) {
     const startCode = wave.tasks[0]?.code ?? "T01";
     const endCode = wave.tasks[wave.tasks.length - 1]?.code ?? "T01";
@@ -178,21 +195,16 @@ function renderPlanMarkdown(bundle: LoadedPlanBundle): string {
       (t) => t.lifecycle.status === "done" || t.lifecycle.status === "skipped"
     ).length;
 
-    // Get evidence info for this wave
     const evidenceIds = wave.tasks
       .flatMap(t => t.projections.evidence?.evidence_ids ?? [])
       .join(", ");
     const evidenceInfo = evidenceIds ? `Evidence: ${evidenceIds}` : "—";
 
-    lines.push(
-      `| ${wave.wave_id} | \`${startCode}\`–\`${endCode}\` | \`${waveCompleted} / ${wave.tasks.length}\` | — | ${evidenceInfo} |`
-    );
-    taskIndex += wave.tasks.length;
+    const range = `\`${startCode}\`–\`${endCode}\``;
+    const done = `\`${waveCompleted} / ${wave.tasks.length}\``;
+    lines.push(`| ${wave.wave_id} | ${range} | ${done} | — | ${evidenceInfo} |`);
   }
-
   lines.push("");
-
-  return lines.join("\n").trimEnd() + "\n";
 }
 
 /**
@@ -202,17 +214,10 @@ function getAllProofHashes(bundle: LoadedPlanBundle): string[] {
   const hashes: string[] = [];
   for (const wave of bundle.waves) {
     for (const task of wave.tasks) {
-      if (task.lifecycle.status === "done" || task.lifecycle.status === "skipped") {
-        // Extract proof hash from projections.evidence_ref or task.code
-        // This is a placeholder - actual proof hashes come from the proof_ledger
-        // In production, this would query the brain store
-        const evidenceRef = (task.projections as Record<string, unknown>).evidence_ref as string | undefined;
-        if (evidenceRef) {
-          // Parse the hash from the evidence_ref if available
-          const match = evidenceRef.match(/([a-f0-9]{64})/);
-          if (match) hashes.push(match[1]);
-        }
-      }
+      if (task.lifecycle.status !== "done" && task.lifecycle.status !== "skipped") continue;
+      const evidenceRef = (task.projections as Record<string, unknown>).evidence_ref as string | undefined;
+      const match = evidenceRef?.match(/([a-f0-9]{64})/);
+      if (match) hashes.push(match[1]);
     }
   }
   return hashes;

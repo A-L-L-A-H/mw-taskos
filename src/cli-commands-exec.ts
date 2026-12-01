@@ -76,17 +76,8 @@ async function findTask(repoRoot: string, planId: string | undefined, taskId: st
 // Commands
 // ---------------------------------------------------------------------------
 
-export async function cmdInit(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
-  const planId = args.positional[0];
-  if (!planId) fail("init requires <plan-id>");
-  const title = (args.flags.title as string | undefined) ?? planId;
-
-  const planDir = join(repoRoot, ".plan", planId);
-  await mkdir(join(planDir, "waves"), { recursive: true });
-  await mkdir(join(planDir, "specs"), { recursive: true });
-  await mkdir(join(repoRoot, ".plan"), { recursive: true });
-
-  const manifest = {
+function buildInitManifest(planId: string, title: string) {
+  return {
     schema_version: "1.0.0",
     plan_id: planId,
     title,
@@ -105,47 +96,43 @@ export async function cmdInit(repoRoot: string, args: ParsedArgs, json: boolean)
     ],
     documents: [],
   };
-  await writeFile(join(planDir, "manifest.json"), JSON.stringify(manifest, null, 2), "utf8");
+}
 
-  const wave = {
-    schema_version: "1.0.0",
-    plan_id: planId,
-    wave_id: "W0",
-    title: "Wave 0",
-    tasks: [],
-  };
-  await writeFile(join(planDir, "waves", "W0.json"), JSON.stringify(wave, null, 2), "utf8");
-
-  await writeFile(
-    join(planDir, "specs", "W0.md"),
-    `# Wave 0 Spec — ${title}\n\nDescribe the wave spec here.\n`,
-    "utf8"
-  );
-
-  await writeFile(
-    join(planDir, `ADR-001-${planId}.md`),
+async function writeInitFiles(
+  repoRoot: string,
+  planDir: string,
+  planId: string,
+  title: string
+): Promise<void> {
+  const wave = { schema_version: "1.0.0", plan_id: planId, wave_id: "W0", title: "Wave 0", tasks: [] };
+  const adr =
     `# ADR-001 — ${title}\n\n## Status\n\naccepted\n\n## Context\n\nWhy this plan exists.\n` +
-      `\n## Decision\n\nWhat was decided.\n`,
-    "utf8"
-  );
-
+    `\n## Decision\n\nWhat was decided.\n`;
   const master = [
-    `# ${title}`,
-    "",
-    `- **Plan ID:** \`${planId}\``,
-    `- **Total Micro-Tasks:** \`0\``,
-    `- **Target Branch:** \`main\``,
-    "",
-    "## Global Micro-Task Checklist",
-    "",
-    "### Wave W0 — Wave 0",
-    "",
-    "## Execution Progress Ledger",
-    "",
-    "",
+    `# ${title}`, "", `- **Plan ID:** \`${planId}\``, `- **Total Micro-Tasks:** \`0\``,
+    `- **Target Branch:** \`main\``, "", "## Global Micro-Task Checklist", "",
+    "### Wave W0 — Wave 0", "", "## Execution Progress Ledger", "", "",
   ].join("\n");
-  await writeFile(join(repoRoot, ".plan", `${planId}.md`), master, "utf8");
 
+  await writeFile(join(planDir, "manifest.json"), JSON.stringify(buildInitManifest(planId, title), null, 2), "utf8");
+  await writeFile(join(planDir, "waves", "W0.json"), JSON.stringify(wave, null, 2), "utf8");
+  const w0Spec = `# Wave 0 Spec — ${title}\n\nDescribe the wave spec here.\n`;
+  await writeFile(join(planDir, "specs", "W0.md"), w0Spec, "utf8");
+  await writeFile(join(planDir, `ADR-001-${planId}.md`), adr, "utf8");
+  await writeFile(join(repoRoot, ".plan", `${planId}.md`), master, "utf8");
+}
+
+export async function cmdInit(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
+  const planId = args.positional[0];
+  if (!planId) fail("init requires <plan-id>");
+  const title = (args.flags.title as string | undefined) ?? planId;
+
+  const planDir = join(repoRoot, ".plan", planId);
+  await mkdir(join(planDir, "waves"), { recursive: true });
+  await mkdir(join(planDir, "specs"), { recursive: true });
+  await mkdir(join(repoRoot, ".plan"), { recursive: true });
+
+  await writeInitFiles(repoRoot, planDir, planId, title);
   out({ ok: true, plan_id: planId, scaffolded: [".plan/" + planId] }, json);
 }
 
@@ -210,33 +197,43 @@ export async function cmdDag(repoRoot: string, args: ParsedArgs, json: boolean):
   out(summary, json);
 }
 
+async function claimNextTask(
+  store: Awaited<ReturnType<typeof openStoreFor>>,
+  bundle: LoadedPlanBundle,
+  next: { code: string; urn: string },
+  args: ParsedArgs,
+  repoRoot: string
+): Promise<boolean> {
+  const target = allTasks(bundle).find((t) => t.code === next.code);
+  const targetPaths = target
+    ? [...target.governance.owner_files, ...(target.governance.owner_globs ?? [])]
+    : undefined;
+  const baselineDirtyFiles = await captureBaselineDirtyFiles(repoRoot, { targetPaths });
+  const claim = await claimTaskLease(store, {
+    taskUrn: next.urn,
+    agentRuntime: (args.flags.agent as string | undefined) ?? "cli",
+    sessionId: (args.flags.session as string | undefined) ?? `cli-${Date.now()}`,
+    modelTier: target?.lifecycle.model_tier ?? bundle.manifest.execution_policy.default_model_tier,
+    repoRoot,
+    baselineDirtyFiles,
+  });
+  return claim.ok;
+}
+
 export async function cmdNext(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
   const bundle = await firstBundle(repoRoot, args.positional[0] ?? (args.flags.plan as string | undefined));
   const store = await openStoreFor(repoRoot);
   try {
     const dag = buildWorkGraphDag(allTasks(bundle));
-    const frontier = selectDisjointFrontier(dag, 4);
-    const next = frontier[0];
+    const next = selectDisjointFrontier(dag, 4)[0];
     if (!next) {
       out({ ready: false, reason: "no ready task" }, json);
       return;
     }
     const brief = compileCognitiveMicroBrief(store, bundle, next.code);
     if (args.flags.claim) {
-      const targetBundleTask = allTasks(bundle).find((t) => t.code === next.code);
-      const targetPaths = targetBundleTask
-        ? [...targetBundleTask.governance.owner_files, ...(targetBundleTask.governance.owner_globs ?? [])]
-        : undefined;
-      const baselineDirtyFiles = await captureBaselineDirtyFiles(repoRoot, { targetPaths });
-      const claim = await claimTaskLease(store, {
-        taskUrn: next.urn,
-        agentRuntime: (args.flags.agent as string | undefined) ?? "cli",
-        sessionId: (args.flags.session as string | undefined) ?? `cli-${Date.now()}`,
-        modelTier: targetBundleTask?.lifecycle.model_tier ?? bundle.manifest.execution_policy.default_model_tier,
-        repoRoot,
-        baselineDirtyFiles,
-      });
-      out({ ready: true, claimed: claim.ok, task: next.code, brief }, json);
+      const claimed = await claimNextTask(store, bundle, next, args, repoRoot);
+      out({ ready: true, claimed, task: next.code, brief }, json);
       return;
     }
     out({ ready: true, task: next.code, brief }, json);

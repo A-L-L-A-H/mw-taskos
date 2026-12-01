@@ -13,24 +13,19 @@ import type { AgentAdapterSpec, AgentEcosystemEntry, DetectedProcessAgent } from
 
 const execFileAsync = promisify(execFile);
 
-export function discoverDynamicAgentAdapters(home: string, known: readonly AgentAdapterSpec[]): AgentAdapterSpec[] {
-  const out = [...known];
-  const knownRoots = new Set(
-    known.flatMap((s) => s.detectRelPaths.map((p) => p.split("/")[0]?.toLowerCase() ?? ""))
-  );
-
+function loadCustomAdapters(home: string): AgentAdapterSpec[] {
   const customCfg = join(home, ".plan-taskos", "adapters.json");
-  if (existsSync(customCfg)) {
-    try {
-      const parsed = JSON.parse(readFileSync(customCfg, "utf8")) as { agents?: AgentAdapterSpec[] };
-      for (const a of parsed.agents ?? []) {
-        if (a.id && a.name) out.push(a);
-      }
-    } catch {
-      // Ignore invalid optional adapters file.
-    }
+  if (!existsSync(customCfg)) return [];
+  try {
+    const parsed = JSON.parse(readFileSync(customCfg, "utf8")) as { agents?: AgentAdapterSpec[] };
+    return (parsed.agents ?? []).filter((a) => Boolean(a.id && a.name));
+  } catch {
+    return [];
   }
+}
 
+function autoDiscoverHomeAdapters(home: string, knownRoots: Set<string>): AgentAdapterSpec[] {
+  const found: AgentAdapterSpec[] = [];
   try {
     for (const entry of readdirSync(home, { withFileTypes: true })) {
       if (!entry.isDirectory() || !entry.name.startsWith(".")) continue;
@@ -40,7 +35,7 @@ export function discoverDynamicAgentAdapters(home: string, known: readonly Agent
       const hasSteering = existsSync(join(base, "steering"));
       if (!hasSkills && !hasSteering) continue;
       const cleanId = entry.name.replace(/^\./, "").toLowerCase();
-      out.push({
+      found.push({
         id: cleanId,
         name: `${basename(base).replace(/^\./, "")} (Auto-Discovered)`,
         category: "cli",
@@ -53,8 +48,14 @@ export function discoverDynamicAgentAdapters(home: string, known: readonly Agent
   } catch {
     // Ignore home scan permission errors.
   }
+  return found;
+}
 
-  return out;
+export function discoverDynamicAgentAdapters(home: string, known: readonly AgentAdapterSpec[]): AgentAdapterSpec[] {
+  const knownRoots = new Set(
+    known.flatMap((s) => s.detectRelPaths.map((p) => p.split("/")[0]?.toLowerCase() ?? ""))
+  );
+  return [...known, ...loadCustomAdapters(home), ...autoDiscoverHomeAdapters(home, knownRoots)];
 }
 
 export async function detectRunningAgents(): Promise<DetectedProcessAgent[]> {
@@ -87,33 +88,36 @@ function fileMentionsTaskos(path: string): boolean {
   }
 }
 
+function buildEcosystemEntry(
+  spec: AgentAdapterSpec,
+  home: string,
+  runningMap: ReadonlyMap<string, number>
+): AgentEcosystemEntry {
+  const foundPaths = [
+    ...spec.detectRelPaths.map((rel) => join(home, rel)),
+    ...extraAppDataHints(spec.id),
+  ].filter((p) => existsSync(p));
+  const processCount = runningMap.get(spec.id) ?? 0;
+  const skillDest = spec.skillRelPath ? join(home, spec.skillRelPath) : undefined;
+  const steeringDest = spec.steeringRelPath ? join(home, spec.steeringRelPath) : undefined;
+  const mcpDest = spec.mcpConfigRelPath ? join(home, spec.mcpConfigRelPath) : undefined;
+  return {
+    id: spec.id,
+    name: spec.name,
+    category: spec.category,
+    installed: Boolean(spec.universalStandard) || foundPaths.length > 0 || processCount > 0,
+    running: processCount > 0,
+    processCount,
+    skillSynced: skillDest ? existsSync(join(skillDest, "SKILL.md")) : false,
+    steeringSynced: steeringDest ? existsSync(steeringDest) : false,
+    mcpConfigured: mcpDest ? fileMentionsTaskos(mcpDest) : false,
+    homePaths: foundPaths,
+  };
+}
+
 export function detectAgentEcosystem(runningAgents: readonly DetectedProcessAgent[] = []): AgentEcosystemEntry[] {
   const home = homedir();
   const runningMap = new Map(runningAgents.map((r) => [r.id, r.processCount] as const));
   const adapters = discoverDynamicAgentAdapters(home, BUILTIN_AGENT_ADAPTERS);
-
-  return adapters.map((spec) => {
-    const foundPaths = [
-      ...spec.detectRelPaths.map((rel) => join(home, rel)),
-      ...extraAppDataHints(spec.id),
-    ].filter((p) => existsSync(p));
-
-    const processCount = runningMap.get(spec.id) ?? 0;
-    const skillDest = spec.skillRelPath ? join(home, spec.skillRelPath) : undefined;
-    const steeringDest = spec.steeringRelPath ? join(home, spec.steeringRelPath) : undefined;
-    const mcpDest = spec.mcpConfigRelPath ? join(home, spec.mcpConfigRelPath) : undefined;
-
-    return {
-      id: spec.id,
-      name: spec.name,
-      category: spec.category,
-      installed: Boolean(spec.universalStandard) || foundPaths.length > 0 || processCount > 0,
-      running: processCount > 0,
-      processCount,
-      skillSynced: skillDest ? existsSync(join(skillDest, "SKILL.md")) : false,
-      steeringSynced: steeringDest ? existsSync(steeringDest) : false,
-      mcpConfigured: mcpDest ? fileMentionsTaskos(mcpDest) : false,
-      homePaths: foundPaths,
-    };
-  });
+  return adapters.map((spec) => buildEcosystemEntry(spec, home, runningMap));
 }
