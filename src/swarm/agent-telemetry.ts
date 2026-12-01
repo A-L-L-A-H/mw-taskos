@@ -41,6 +41,10 @@ function cleanPathToken(raw: string): string {
   return raw.trim().replace(/^["']|["']$/g, "").replace(/[\\/]+$/, "");
 }
 
+function crossPlatformBasename(p: string): string {
+  return basename(p.replace(/\\/g, "/"));
+}
+
 /** Extract project path and name from CLI flags (`--repo`, `--cwd`, `--project`) or repo path segments. */
 export function parseProjectFromCommandLine(
   cmdLine: string,
@@ -54,7 +58,7 @@ export function parseProjectFromCommandLine(
   const flagPath = flagMatch?.[1] ?? flagMatch?.[2] ?? flagMatch?.[3];
   if (flagPath) {
     const cleaned = cleanPathToken(flagPath);
-    const name = basename(cleaned);
+    const name = crossPlatformBasename(cleaned);
     if (name && name !== "." && name !== "/") {
       return { projectName: name, projectPath: cleaned };
     }
@@ -68,7 +72,7 @@ export function parseProjectFromCommandLine(
     );
     if (repoMatch?.[1]) {
       const cleaned = cleanPathToken(repoMatch[1]);
-      return { projectName: basename(cleaned) || repoName, projectPath: cleaned };
+      return { projectName: crossPlatformBasename(cleaned) || repoName, projectPath: cleaned };
     }
   }
 
@@ -77,7 +81,7 @@ export function parseProjectFromCommandLine(
   );
   if (genericRepoMatch?.[1]) {
     const cleaned = cleanPathToken(genericRepoMatch[1]);
-    const name = genericRepoMatch[2] ?? genericRepoMatch[3] ?? basename(cleaned);
+    const name = genericRepoMatch[2] ?? genericRepoMatch[3] ?? crossPlatformBasename(cleaned);
     if (name) return { projectName: name, projectPath: cleaned };
   }
 
@@ -201,7 +205,7 @@ function pickFolderFromStorageJson(storagePath: string): { projectName?: string;
     for (const rawUri of candidates) {
       const decoded = decodeFolderUri(rawUri);
       if (!decoded) continue;
-      const name = basename(decoded);
+      const name = crossPlatformBasename(decoded);
       if (name && name !== "." && name !== "/") {
         const mtime = statSync(storagePath).mtime.toISOString();
         return { projectName: name, projectPath: decoded, lastSeenAt: mtime };
@@ -236,7 +240,7 @@ function readClaudeProjectHint(home: string): { projectName?: string; projectPat
       const lastPath = projectPaths[projectPaths.length - 1];
       if (lastPath) {
         const cleaned = cleanPathToken(lastPath);
-        return { projectName: basename(cleaned) || cleaned, projectPath: cleaned };
+        return { projectName: crossPlatformBasename(cleaned) || cleaned, projectPath: cleaned };
       }
     } catch {
       // Ignore malformed .claude.json.
@@ -274,7 +278,7 @@ function readCodexProjectHint(home: string): { projectName?: string; projectPath
         if (typeof dir === "string" && dir.trim()) {
           const cleaned = cleanPathToken(dir);
           return {
-            projectName: basename(cleaned) || cleaned,
+            projectName: crossPlatformBasename(cleaned) || cleaned,
             projectPath: cleaned,
             lastSeenAt: typeof obj.ts === "number" ? new Date(obj.ts * 1000).toISOString() : undefined,
           };
@@ -344,7 +348,7 @@ export function correlateHeartbeatAndLeaseSessions(opts: {
   readonly adapters: readonly AgentAdapterSpec[];
   readonly repoRoot: string;
 }): AgentSessionTelemetry[] {
-  const projectName = basename(opts.repoRoot) || opts.repoRoot;
+  const projectName = crossPlatformBasename(opts.repoRoot) || opts.repoRoot;
   const byKey = new Map<string, AgentSessionTelemetry>();
 
   for (const hb of opts.heartbeats) {
@@ -578,7 +582,7 @@ export async function collectAgentTelemetry(opts: {
 }> {
   const home = opts.home ?? homedir();
   const adapters = discoverDynamicAgentAdapters(home, BUILTIN_AGENT_ADAPTERS);
-  const repoNames = opts.knownRepoNames ?? (opts.repoRoot ? [basename(opts.repoRoot)] : []);
+  const repoNames = opts.knownRepoNames ?? (opts.repoRoot ? [crossPlatformBasename(opts.repoRoot)] : []);
 
   const [procSessions, taskSessions] = await Promise.all([
     opts.processSessions !== undefined

@@ -284,8 +284,9 @@ describe("embedded-sync-guard: EMBEDDED_UI_ASSETS vs ui/dist and EMBEDDED_SCHEMA
     const uiStatBefore = require("node:fs").statSync(uiFile);
     const schemasStatBefore = require("node:fs").statSync(schemasFile);
 
-    // Run build (should be fast since nothing changed)
-    execSync("bun run build", { cwd: REPO_ROOT, stdio: "inherit" });
+    // Run sync generators without rebuilding dist/ under parallel Vitest workers.
+    execSync("node scripts/build/sync-schemas.mjs", { cwd: REPO_ROOT, stdio: "inherit" });
+    execSync("node scripts/build/sync-ui.mjs", { cwd: REPO_ROOT, stdio: "inherit" });
 
     const uiStatAfter = require("node:fs").statSync(uiFile);
     const schemasStatAfter = require("node:fs").statSync(schemasFile);
