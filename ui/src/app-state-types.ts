@@ -11,6 +11,7 @@ export interface ObservedAppState {
   selectedWorkspace: string;
   selectedPlan: string;
   tab: TabId;
+  inspectedTaskCode: string | null;
   busy: boolean;
   mode: ThemeMode;
   density: SkinDensity;
@@ -19,6 +20,7 @@ export interface ObservedAppState {
   onWorkspaceChange: (value: string) => void;
   onPlanChange: (value: string) => void;
   onTabChange: (value: TabId) => void;
+  onInspectTaskCode: (taskCode: string | null) => void;
   onModeChange: (mode: ThemeMode) => void;
   onDensityChange: (density: SkinDensity) => void;
   onScanOs: () => void;

@@ -2,6 +2,7 @@
 @import '@moonwitness/ui/components.css';
 @import '@moonwitness/assets/fonts.css';
 @import './styles/shell.css';
+@import './styles/command-palette.css';
 
 *,
 *::before,

@@ -52,6 +52,8 @@ export function printHelp(): void {
       "  heartbeat <task> --agent <id>   record agent live status telemetry",
       "  lease [list|reap] [--force urn] inspect or reap expired/stalled task leases",
       "  watch [plan-id] [--once]        stream terminal DAG/frontier/agent watch",
+      "  preflight [files...] [--strict] run KG blast radius + episodic pitfall gate",
+      "  autopilot [plan-id] [--dry-run] dispatch disjoint ready frontier to swarm",
       "  mcp [--allow-write]             start stdio JSON-RPC MCP server",
       "",
       "Global flags: --json, --plan <id>, --repo <path>, --check, --apply",

@@ -116,7 +116,8 @@ function SwarmPanel({
 
 function RadarPanel({
   snapshot,
-}: Pick<ViewProps, "snapshot">) {
+  onRefreshSnapshot,
+}: Pick<ViewProps, "snapshot" | "onRefreshSnapshot">) {
   return (
     <TabsContent value="radar">
       <RadarView
@@ -125,6 +126,7 @@ function RadarPanel({
         ecosystem={snapshot?.agentEcosystem ?? []}
         agentSessions={snapshot?.agentSessions ?? []}
         serviceSamples={snapshot?.serviceSamples ?? []}
+        onRefresh={onRefreshSnapshot}
       />
     </TabsContent>
   );
@@ -279,7 +281,7 @@ export function TabPanels({ views }: { views: ViewProps }) {
       />
       <TimelinePanel snapshot={snapshot} />
       <SwarmPanel snapshot={snapshot} activePlan={activePlan} onRefreshSnapshot={onRefreshSnapshot} />
-      <RadarPanel snapshot={snapshot} />
+      <RadarPanel snapshot={snapshot} onRefreshSnapshot={onRefreshSnapshot} />
       <IntelPanel aiStatus={aiStatus} activePlan={activePlan} onRefreshSnapshot={onRefreshSnapshot} />
       <ConnectPanel snapshot={snapshot} />
       <ReconciliationPanel activePlan={activePlan} />

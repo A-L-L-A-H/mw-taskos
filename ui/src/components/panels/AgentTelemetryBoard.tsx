@@ -10,6 +10,7 @@ import type { AgentEcosystemEntry, AgentSessionTelemetry } from "../../types";
 interface Props {
   readonly ecosystem: readonly AgentEcosystemEntry[];
   readonly sessions: readonly AgentSessionTelemetry[];
+  readonly onRefresh?: () => void;
 }
 
 type TelemetryFilter = "all" | "live" | "installed" | "ide" | "cli" | "orchestrator";
@@ -111,7 +112,13 @@ function HeroStrip({
   );
 }
 
-function SessionCard({ session }: { readonly session: AgentSessionTelemetry }) {
+function SessionCard({
+  session,
+  onSelectProject,
+}: {
+  readonly session: AgentSessionTelemetry;
+  readonly onSelectProject?: (projectName: string) => void;
+}) {
   const isLive = session.status === "working" || session.status === "active";
   return (
     <article className="obs-session-card" data-status={session.status}>
@@ -149,12 +156,31 @@ function SessionCard({ session }: { readonly session: AgentSessionTelemetry }) {
         </div>
         <div className="obs-session-field">
           <span className="obs-session-field-label">Project</span>
-          <span
-            className="obs-session-field-value"
-            title={session.projectPath ?? session.projectName ?? "global / workspace"}
-          >
-            {session.projectName ?? "global"}
-          </span>
+          {session.projectName && onSelectProject ? (
+            <button
+              type="button"
+              className="obs-session-field-value"
+              style={{
+                background: "none",
+                border: "none",
+                padding: 0,
+                textAlign: "left",
+                cursor: "pointer",
+                textDecoration: "underline",
+              }}
+              title={session.projectPath ?? session.projectName}
+              onClick={() => onSelectProject(session.projectName!)}
+            >
+              {session.projectName}
+            </button>
+          ) : (
+            <span
+              className="obs-session-field-value"
+              title={session.projectPath ?? session.projectName ?? "global / workspace"}
+            >
+              {session.projectName ?? "global"}
+            </span>
+          )}
         </div>
         <div className="obs-session-field">
           <span className="obs-session-field-label">Session</span>
@@ -229,10 +255,32 @@ function AgentEcosystemCard({ agent }: { readonly agent: AgentEcosystemEntry }) 
   );
 }
 
-export function AgentTelemetryBoard({ ecosystem, sessions }: Props) {
+export function AgentTelemetryBoard({ ecosystem, sessions, onRefresh }: Props) {
   const [filter, setFilter] = useState<TelemetryFilter>("all");
   const [query, setQuery] = useState("");
+  const [syncing, setSyncing] = useState(false);
+  const [syncNote, setSyncNote] = useState<string | null>(null);
   const needle = query.trim().toLowerCase();
+
+  const handleSyncAll = async () => {
+    setSyncing(true);
+    setSyncNote(null);
+    try {
+      const res = await fetch("/api/agents/sync", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as { syncedCount?: number };
+      setSyncNote(`Synced ${data.syncedCount ?? 0} skill/steering/MCP targets.`);
+      onRefresh?.();
+    } catch (err) {
+      setSyncNote(`Sync failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const filteredSessions = useMemo(() => {
     return sessions.filter((s) => {
@@ -286,15 +334,24 @@ export function AgentTelemetryBoard({ ecosystem, sessions }: Props) {
             </Button>
           ))}
         </div>
-        <div className="obs-telemetry-search">
+        <div className="obs-telemetry-search" style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search agent, model, project, session..."
             aria-label="Search coding agents, models, projects, or sessions"
           />
+          <Button size="sm" variant="outline" disabled={syncing} onClick={() => void handleSyncAll()}>
+            {syncing ? "Syncing..." : "Sync Skills & MCP"}
+          </Button>
         </div>
       </div>
+
+      {syncNote && (
+        <div className="obs-card-meta" role="status" aria-live="polite">
+          {syncNote}
+        </div>
+      )}
 
       <Panel
         title={`Live Coding Agent Sessions (${filteredSessions.length})`}
@@ -310,7 +367,11 @@ export function AgentTelemetryBoard({ ecosystem, sessions }: Props) {
         ) : (
           <div className="obs-session-grid">
             {filteredSessions.map((session) => (
-              <SessionCard key={session.id} session={session} />
+              <SessionCard
+                key={session.id}
+                session={session}
+                onSelectProject={(proj) => setQuery(proj)}
+              />
             ))}
           </div>
         )}

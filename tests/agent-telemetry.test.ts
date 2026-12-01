@@ -9,6 +9,7 @@ import {
   parseModelFromCommandLine,
   parseProjectFromCommandLine,
   readAgentModelHint,
+  readAgentProjectHint,
   type AgentEcosystemEntry,
   type AgentSessionTelemetry,
 } from "../src/swarm/agent-ecosystem.js";
@@ -74,6 +75,34 @@ describe("universal coding agent telemetry", () => {
     expect(readAgentModelHint("claude", homeDir)).toBe("claude-opus-4");
     expect(readAgentModelHint("codex", homeDir)).toBe("gpt-5.2-codex");
     expect(readAgentModelHint("magpie", homeDir)).toBeTruthy();
+  });
+
+  it("reads project hints from IDE storage.json, .claude.json, and .codex/history.jsonl", () => {
+    const appData = join(homeDir, "AppData");
+    const qoderStorage = join(appData, "Qoder", "User", "globalStorage");
+    mkdirSync(qoderStorage, { recursive: true });
+    writeFileSync(
+      join(qoderStorage, "storage.json"),
+      JSON.stringify({ openedPathsList: { entries: [{ folderUri: "file:///z:/repo/mw-taskos" }] } }),
+      "utf8"
+    );
+
+    writeFileSync(
+      join(homeDir, ".claude.json"),
+      JSON.stringify({ projects: { "z:\\repo\\mw-design": {} } }),
+      "utf8"
+    );
+
+    mkdirSync(join(homeDir, ".codex"), { recursive: true });
+    writeFileSync(
+      join(homeDir, ".codex", "history.jsonl"),
+      JSON.stringify({ cwd: "z:\\repo\\agent-observability", ts: 1733000000 }) + "\n",
+      "utf8"
+    );
+
+    expect(readAgentProjectHint("qoder", homeDir, appData).projectName).toBe("mw-taskos");
+    expect(readAgentProjectHint("claude", homeDir, appData).projectName).toBe("mw-design");
+    expect(readAgentProjectHint("codex", homeDir, appData).projectName).toBe("agent-observability");
   });
 
   it("correlates heartbeats + leases and enriches & sorts ecosystem entries (Live -> Installed -> Absent)", async () => {

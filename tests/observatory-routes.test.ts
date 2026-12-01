@@ -114,6 +114,15 @@ describe("observatory HTTP hardening, SSE /api/stream & artifacts", () => {
       const artifactsRes = await fetch(`${srv.url}/api/artifacts`);
       expect(artifactsRes.status).toBe(200);
 
+      const syncRes = await fetch(`${srv.url}/api/agents/sync`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      expect(syncRes.status).toBe(200);
+      const syncJson = (await syncRes.json()) as { ok: boolean; synced: boolean };
+      expect(syncJson.ok).toBe(true);
+
       const streamRes = await fetch(`${srv.url}/api/stream`, { signal: controller.signal });
       expect(streamRes.status).toBe(200);
       expect(streamRes.headers.get("content-type")).toContain("text/event-stream");

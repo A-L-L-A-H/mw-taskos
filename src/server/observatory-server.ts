@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import type { BrainStorageDriver } from "../brain/storage.js";
 import { collectObservatorySnapshot } from "./discovery.js";
 import { buildDelta } from "./observatory-delta.js";
+import { createObservatoryEventBus } from "./observatory-events.js";
 import type { ObservatorySnapshot } from "./discovery-types.js";
 import {
   HttpRequestError,
@@ -36,6 +37,7 @@ import {
   loadInitialRegistry,
 } from "./observatory-routes-registry.js";
 import {
+  handleAgentsSync,
   handleAiAnalyze,
   handleAiStatus,
   handleHeartbeat,
@@ -90,6 +92,7 @@ const ROUTES: ReadonlyMap<string, RouteHandler> = new Map<string, RouteHandler>(
   ["POST /api/ai/analyze", async (req, res, _url, ctx) => handleAiAnalyze(req, res, ctx.state)],
   ["POST /api/heartbeat", async (req, res, _url, ctx) => handleHeartbeat(req, res, ctx.state, ctx.broadcast)],
   ["POST /api/leases/reap", async (req, res, _url, ctx) => handleLeasesReap(req, res, ctx.state, ctx.broadcast)],
+  ["POST /api/agents/sync", async (req, res, _url, ctx) => handleAgentsSync(req, res, ctx.state, ctx.broadcast)],
   ["GET /api/swarm", (_req, res, _url, ctx) => handleSwarmSnapshot(res, ctx.state)],
   ["POST /api/swarm/title", async (req, res, _url, ctx) => handleSwarmTitle(req, res, ctx.state, ctx.broadcast)],
   ["POST /api/swarm/add", async (req, res, _url, ctx) => handleSwarmAdd(req, res, ctx.state, ctx.broadcast)],
@@ -286,17 +289,24 @@ export async function startObservatoryServer(
   const port = typeof addr === "object" && addr ? addr.port : requestedPort;
   if (options.pidFilePath) writePidFile(options.pidFilePath, port, host, state.repoRoot);
 
+  const eventBus = createObservatoryEventBus(state.repoRoot, () => {
+    void broadcast().catch(() => {
+      // Prevent transient collection failures from crashing the Observatory server.
+    });
+  });
+
   const pollTimer = setInterval(() => {
     void broadcast().catch(() => {
       // Prevent transient collection failures from crashing the Observatory server.
     });
-  }, 2000);
+  }, 10_000);
 
   return {
     port,
     url: `http://${host}:${port}`,
     broadcast,
     close: async () => {
+      eventBus.close();
       clearInterval(pollTimer);
       for (const client of sseClients) client.end();
       sseClients.clear();

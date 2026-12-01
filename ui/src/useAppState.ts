@@ -3,7 +3,6 @@ import type { ObservedAppState } from "./app-state-types";
 import { useGlobalState, useFocusMode } from "./components/ActionFeedback";
 import { useDecisionActions, useTaskActions, useWorkspaceActions } from "./app-actions";
 import {
-  ALL_VALUE,
   tabForTarget,
   tabForVerify,
   retryAi,
@@ -13,8 +12,10 @@ import {
 import {
   readInitialDensity,
   readInitialMode,
+  readInitialUrlState,
   useSseStream,
   useThemePersistence,
+  useUrlStateSync,
 } from "./app-state-hooks";
 
 interface AppCore {
@@ -71,9 +72,11 @@ function useAppActions(core: AppCore) {
 }
 
 export function useAppState(): ObservedAppState {
-  const [selectedWorkspace, setSelectedWorkspace] = useState<string>(ALL_VALUE);
-  const [selectedPlan, setSelectedPlan] = useState<string>(ALL_VALUE);
-  const [tab, setTab] = useState<ObservedAppState["tab"]>("flow");
+  const [initialUrl] = useState(readInitialUrlState);
+  const [selectedWorkspace, setSelectedWorkspace] = useState<string>(initialUrl.workspace);
+  const [selectedPlan, setSelectedPlan] = useState<string>(initialUrl.plan);
+  const [tab, setTab] = useState<ObservedAppState["tab"]>(initialUrl.tab);
+  const [inspectedTaskCode, setInspectedTaskCode] = useState<string | null>(initialUrl.task);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<ObservedAppState["mode"]>(readInitialMode);
   const [density, setDensity] = useState<ObservedAppState["density"]>(readInitialDensity);
@@ -84,6 +87,10 @@ export function useAppState(): ObservedAppState {
   const { snapshot, setSnapshot, loadSnapshot } = useSnapshotLoader(setError, setLastSnapshotTime);
   const { workspaces, setWorkspaces, aiStatus, setAiStatus, loadRegistryAndAi } = useRegistryLoader(setError);
   useThemePersistence(mode, density);
+  useUrlStateSync(
+    { tab, workspace: selectedWorkspace, plan: selectedPlan, task: inspectedTaskCode },
+    { setTab, setSelectedWorkspace, setSelectedPlan, setInspectedTaskCode },
+  );
   useSseStream(loadSnapshot, loadRegistryAndAi, setSnapshot, setLastSnapshotTime, setSseState);
   const actions = useAppActions({
     setBusy, setTab, showToast, loadSnapshot, workspaces,
@@ -100,6 +107,7 @@ export function useAppState(): ObservedAppState {
     selectedWorkspace,
     selectedPlan,
     tab,
+    inspectedTaskCode,
     busy,
     mode,
     density,
@@ -108,6 +116,7 @@ export function useAppState(): ObservedAppState {
     onWorkspaceChange: actions.handleSwitchWorkspace,
     onPlanChange: setSelectedPlan,
     onTabChange: setTab,
+    onInspectTaskCode: setInspectedTaskCode,
     onModeChange: setMode,
     onDensityChange: setDensity,
     onScanOs: actions.handleScanOs,

@@ -276,9 +276,9 @@ describe("navigation grouping", () => {
   });
 
   it("opens the observatory on the flow board", () => {
-    // The state hook moved from App.tsx into useAppState.ts and its generic has
-    // changed more than once, so match the initial value rather than the type.
-    expect(ui).toMatch(/useState<[^>]*>\(\s*"flow"\s*\)/);
+    // Default tab lives in readInitialUrlState() so ?tab=... URL params work cleanly.
+    expect(ui).toMatch(/tab:\s*isValidTabId\([^)]*\)\s*\?\s*[^:]+:\s*"flow"/);
+    expect(ui).toMatch(/useState<[^>]*>\(\s*initialUrl\.tab\s*\)/);
     expect(ui).not.toMatch(/useState<[^>]*>\(\s*"command"\s*\)/);
   });
 

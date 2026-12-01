@@ -17,6 +17,7 @@ interface Props {
   readonly ecosystem: readonly AgentEcosystemEntry[];
   readonly agentSessions?: readonly AgentSessionTelemetry[];
   readonly serviceSamples: readonly ServiceSample[];
+  readonly onRefresh?: () => void;
 }
 
 function ServiceRow({ service }: { service: DiscoveredService }) {
@@ -89,10 +90,10 @@ function RepoPanel({ repos }: Pick<Props, "repos">) {
   );
 }
 
-export function RadarView({ services, repos, ecosystem, agentSessions = [], serviceSamples }: Props) {
+export function RadarView({ services, repos, ecosystem, agentSessions = [], serviceSamples, onRefresh }: Props) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-      <AgentTelemetryBoard ecosystem={ecosystem} sessions={agentSessions} />
+      <AgentTelemetryBoard ecosystem={ecosystem} sessions={agentSessions} onRefresh={onRefresh} />
       <ServiceHealthChart services={services} samples={serviceSamples} />
       <div className="obs-grid-2">
         <ServicePanel services={services} />

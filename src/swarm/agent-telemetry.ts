@@ -5,7 +5,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
@@ -146,6 +146,168 @@ export function readAgentModelHint(agentId: string, home: string): string | unde
     return extractJsonModel(join(home, ".t3", "settings.json"), ["model", "defaultModel"]);
   }
   return undefined;
+}
+
+function decodeFolderUri(uriOrPath: string): string | undefined {
+  const trimmed = uriOrPath.trim();
+  if (!trimmed) return undefined;
+  if (!trimmed.startsWith("file://")) return cleanPathToken(trimmed);
+  try {
+    const parsed = new URL(trimmed);
+    let p = decodeURIComponent(parsed.pathname);
+    // Windows drive URI: /z:/repo/mw-taskos -> z:\repo\mw-taskos
+    if (/^\/[a-zA-Z]:\//.test(p)) {
+      p = p.slice(1).replace(/\//g, "\\");
+    }
+    return cleanPathToken(p);
+  } catch {
+    return undefined;
+  }
+}
+
+function pickFolderFromStorageJson(storagePath: string): { projectName?: string; projectPath?: string; lastSeenAt?: string } {
+  const raw = readSmallTextFile(storagePath);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const candidates: string[] = [];
+
+    const opened = parsed.openedPathsList as Record<string, unknown> | undefined;
+    if (opened && typeof opened === "object") {
+      for (const key of ["entries", "workspaces3", "workspaces2", "workspaces"]) {
+        const list = opened[key];
+        if (!Array.isArray(list)) continue;
+        for (const item of list) {
+          if (typeof item === "string") candidates.push(item);
+          else if (item && typeof item === "object") {
+            const rec = item as Record<string, unknown>;
+            const uri = rec.folderUri ?? rec.workspaceUri ?? rec.configURIPath;
+            if (typeof uri === "string") candidates.push(uri);
+          }
+        }
+      }
+    }
+
+    const backup = parsed.backupWorkspaces as Record<string, unknown> | undefined;
+    if (backup && Array.isArray(backup.folders)) {
+      for (const item of backup.folders) {
+        if (typeof item === "string") candidates.push(item);
+        else if (item && typeof item === "object" && typeof (item as Record<string, unknown>).folderUri === "string") {
+          candidates.push((item as Record<string, unknown>).folderUri as string);
+        }
+      }
+    }
+
+    for (const rawUri of candidates) {
+      const decoded = decodeFolderUri(rawUri);
+      if (!decoded) continue;
+      const name = basename(decoded);
+      if (name && name !== "." && name !== "/") {
+        const mtime = statSync(storagePath).mtime.toISOString();
+        return { projectName: name, projectPath: decoded, lastSeenAt: mtime };
+      }
+    }
+  } catch {
+    // Ignore malformed IDE storage JSON.
+  }
+  return {};
+}
+
+const IDE_APPDATA_STORAGE_NAMES: Readonly<Record<string, readonly string[]>> = {
+  vscode: ["Code"],
+  cursor: ["Cursor"],
+  gemini: ["antigravity", "Antigravity IDE"],
+  qoder: ["Qoder", "com.qoder.app.stable"],
+  windsurf: ["Windsurf"],
+  trae: ["Trae"],
+  kiro: ["Kiro"],
+  workbuddy: ["workbuddy-ai", "WorkBuddy AI"],
+  codebuddy: ["CodeBuddy"],
+  t3code: ["t3code-v2"],
+};
+
+function readClaudeProjectHint(home: string): { projectName?: string; projectPath?: string; lastSeenAt?: string } {
+  const claudeJson = join(home, ".claude.json");
+  const raw = readSmallTextFile(claudeJson);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as { projects?: Record<string, unknown> };
+      const projectPaths = Object.keys(parsed.projects ?? {}).filter((p) => p.trim().length > 1);
+      const lastPath = projectPaths[projectPaths.length - 1];
+      if (lastPath) {
+        const cleaned = cleanPathToken(lastPath);
+        return { projectName: basename(cleaned) || cleaned, projectPath: cleaned };
+      }
+    } catch {
+      // Ignore malformed .claude.json.
+    }
+  }
+  const projectsDir = join(home, ".claude", "projects");
+  if (existsSync(projectsDir)) {
+    try {
+      let newest: { name: string; mtimeMs: number } | null = null;
+      for (const entry of readdirSync(projectsDir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const st = statSync(join(projectsDir, entry.name));
+        if (!newest || st.mtimeMs > newest.mtimeMs) newest = { name: entry.name, mtimeMs: st.mtimeMs };
+      }
+      if (newest) {
+        const seg = newest.name.split("-").filter(Boolean).pop() ?? newest.name;
+        return { projectName: seg, lastSeenAt: new Date(newest.mtimeMs).toISOString() };
+      }
+    } catch {
+      // Ignore permission errors.
+    }
+  }
+  return {};
+}
+
+function readCodexProjectHint(home: string): { projectName?: string; projectPath?: string; lastSeenAt?: string } {
+  const historyPath = join(home, ".codex", "history.jsonl");
+  const raw = readSmallTextFile(historyPath);
+  if (raw) {
+    const lines = raw.trim().split(/\r?\n/);
+    for (let i = lines.length - 1; i >= 0; i--) {
+      try {
+        const obj = JSON.parse(lines[i]!) as { cwd?: string; project?: string; ts?: number };
+        const dir = obj.cwd ?? obj.project;
+        if (typeof dir === "string" && dir.trim()) {
+          const cleaned = cleanPathToken(dir);
+          return {
+            projectName: basename(cleaned) || cleaned,
+            projectPath: cleaned,
+            lastSeenAt: typeof obj.ts === "number" ? new Date(obj.ts * 1000).toISOString() : undefined,
+          };
+        }
+      } catch {
+        // Skip malformed line.
+      }
+    }
+  }
+  return {};
+}
+
+/**
+ * Best-effort read-only probe of the active/recent project directory for an agent
+ * from IDE `storage.json`, `~/.claude.json`, or `~/.codex/history.jsonl`.
+ */
+export function readAgentProjectHint(
+  agentId: string,
+  home: string,
+  appDataDir: string | undefined = process.env.APPDATA
+): { projectName?: string; projectPath?: string; lastSeenAt?: string } {
+  if (agentId === "claude") return readClaudeProjectHint(home);
+  if (agentId === "codex") return readCodexProjectHint(home);
+
+  const appNames = IDE_APPDATA_STORAGE_NAMES[agentId];
+  if (appNames && appDataDir) {
+    for (const appName of appNames) {
+      const storagePath = join(appDataDir, appName, "User", "globalStorage", "storage.json");
+      const hit = pickFolderFromStorageJson(storagePath);
+      if (hit.projectName) return hit;
+    }
+  }
+  return {};
 }
 
 function normalizeHeartbeatStatus(status: string): AgentSessionTelemetry["status"] {
@@ -418,10 +580,23 @@ export async function collectAgentTelemetry(opts: {
     return modelHintCache.get(agentId);
   };
 
-  const merged = [...taskSessions, ...procSessions].map((session) => ({
-    ...session,
-    model: session.model ?? getHint(session.agentId),
-  }));
+  const projectHintCache = new Map<string, { projectName?: string; projectPath?: string }>();
+  const getProjectHint = (agentId: string): { projectName?: string; projectPath?: string } => {
+    if (!projectHintCache.has(agentId)) {
+      projectHintCache.set(agentId, readAgentProjectHint(agentId, home));
+    }
+    return projectHintCache.get(agentId)!;
+  };
+
+  const merged = [...taskSessions, ...procSessions].map((session) => {
+    const pHint = session.projectName ? {} : getProjectHint(session.agentId);
+    return {
+      ...session,
+      model: session.model ?? getHint(session.agentId),
+      projectName: session.projectName ?? pHint.projectName,
+      projectPath: session.projectPath ?? pHint.projectPath,
+    };
+  });
 
   const sessionsByAgent = new Map<string, AgentSessionTelemetry[]>();
   for (const session of merged) {

@@ -16,6 +16,7 @@ export {
   parseModelFromCommandLine,
   parseProjectFromCommandLine,
   readAgentModelHint,
+  readAgentProjectHint,
   correlateHeartbeatAndLeaseSessions,
   inspectRunningAgentProcesses,
   collectAgentTelemetry,

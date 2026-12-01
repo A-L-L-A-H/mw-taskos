@@ -5,9 +5,10 @@ import type { ObservatoryTaskRow } from "../../types";
 interface Props {
   readonly task: ObservatoryTaskRow;
   readonly onClose: () => void;
+  readonly onJumpToWorkGraph?: () => void;
 }
 
-export function TaskDrawer({ task, onClose }: Props) {
+export function TaskDrawer({ task, onClose, onJumpToWorkGraph }: Props) {
   return (
     <div
       id={`drawer-${task.urn}`}
@@ -20,13 +21,21 @@ export function TaskDrawer({ task, onClose }: Props) {
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
+          gap: "0.5rem",
           marginBottom: "0.45rem",
         }}
       >
         <strong id={`drawer-title-${task.urn}`} className="obs-code-tag">
           {task.code} · {task.waveId} ({task.risk})
         </strong>
-        <Button size="xs" variant="outline" onClick={onClose}>Close</Button>
+        <div style={{ display: "flex", gap: "0.35rem", alignItems: "center" }}>
+          {onJumpToWorkGraph ? (
+            <Button size="xs" variant="outline" onClick={onJumpToWorkGraph}>
+              WorkGraph
+            </Button>
+          ) : null}
+          <Button size="xs" variant="outline" onClick={onClose}>Close</Button>
+        </div>
       </div>
       <div className="obs-card-meta" style={{ marginBottom: "0.35rem" }}>{task.urn}</div>
       <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", marginBottom: "0.4rem" }}>

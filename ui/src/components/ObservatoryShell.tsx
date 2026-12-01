@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import { PageHeader } from "@moonwitness/ui/components/page-header";
 import { Progress } from "@moonwitness/ui/components/progress";
@@ -44,6 +44,8 @@ import {
   type SseState,
   ALL_VALUE,
 } from "./observatory-shell/constants";
+import { CommandPalette } from "./CommandPalette";
+import { TaskDrawer } from "./command-view/TaskDrawer";
 import { ToastStack } from "./observatory-shell/ToastStack";
 import { HeaderControls } from "./observatory-shell/HeaderControls";
 import { HeaderFacets } from "./observatory-shell/HeaderFacets";
@@ -105,6 +107,7 @@ export function ObservatoryShell(props: {
   selectedWorkspace: string;
   selectedPlan: string;
   tab: TabId;
+  inspectedTaskCode?: string | null;
   busy: boolean;
   mode: ThemeMode;
   density: SkinDensity;
@@ -113,6 +116,7 @@ export function ObservatoryShell(props: {
   onWorkspaceChange: (value: string) => void;
   onPlanChange: (value: string) => void;
   onTabChange: (value: TabId) => void;
+  onInspectTaskCode?: (taskCode: string | null) => void;
   onModeChange: (mode: ThemeMode) => void;
   onDensityChange: (density: SkinDensity) => void;
   onScanOs: () => void;
@@ -146,6 +150,7 @@ export function ObservatoryShell(props: {
     selectedWorkspace,
     selectedPlan,
     tab,
+    inspectedTaskCode: propInspectedTaskCode,
     busy,
     mode,
     density,
@@ -154,6 +159,7 @@ export function ObservatoryShell(props: {
     onWorkspaceChange,
     onPlanChange,
     onTabChange,
+    onInspectTaskCode,
     onModeChange,
     onDensityChange,
     onScanOs,
@@ -177,6 +183,24 @@ export function ObservatoryShell(props: {
   } = props;
 
   const plans = snapshot?.plans ?? [];
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [localInspectedTaskCode, setLocalInspectedTaskCode] = useState<string | null>(null);
+  const inspectedTaskCode = propInspectedTaskCode !== undefined ? propInspectedTaskCode : localInspectedTaskCode;
+  const setInspectedTaskCode = onInspectTaskCode ?? setLocalInspectedTaskCode;
+
+  const inspectedTask = useMemo(() => {
+    if (!inspectedTaskCode) return null;
+    if (selectedPlan !== ALL_VALUE) {
+      const scoped = plans.find((p) => p.planId === selectedPlan);
+      const hit = scoped?.tasks.find((t) => t.code === inspectedTaskCode || t.urn === inspectedTaskCode);
+      if (hit) return hit;
+    }
+    for (const plan of plans) {
+      const hit = plan.tasks.find((t) => t.code === inspectedTaskCode || t.urn === inspectedTaskCode);
+      if (hit) return hit;
+    }
+    return null;
+  }, [plans, inspectedTaskCode, selectedPlan]);
 
   const { nodes: dagNodes, cycles, criticalPathIds } = useMemo(
     () => flattenDag(snapshot),
@@ -258,7 +282,10 @@ export function ObservatoryShell(props: {
         onRetry={onRetrySnapshot}
       />
 
-      <div className="obs-focus-toggle" style={{ marginBottom: "0.5rem" }}>
+      <div
+        className="obs-focus-toggle"
+        style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginBottom: "0.5rem" }}
+      >
         <Button
           size="sm"
           variant={focusMode ? "default" : "outline"}
@@ -266,6 +293,14 @@ export function ObservatoryShell(props: {
           aria-pressed={focusMode}
         >
           {focusMode ? "Focus Mode: ON" : "Focus Mode: OFF"}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setPaletteOpen(true)}
+          title="Open Command Palette (Ctrl+K / Cmd+K)"
+        >
+          ⌘K Palette
         </Button>
       </div>
 
@@ -321,7 +356,7 @@ export function ObservatoryShell(props: {
             onlineServices={onlineServices}
           />
 
-          <LiveTicker events={snapshot?.timeline ?? []} />
+          <LiveTicker events={snapshot?.timeline ?? []} onSelectTaskCode={setInspectedTaskCode} />
         </>
       )}
 
@@ -334,6 +369,16 @@ export function ObservatoryShell(props: {
             showValue
             variant={activePlan.pct === 100 ? "success" : "cyan"}
             size="md"
+          />
+        </div>
+      )}
+
+      {inspectedTask && (
+        <div style={{ marginBottom: "1rem" }}>
+          <TaskDrawer
+            task={inspectedTask}
+            onClose={() => setInspectedTaskCode(null)}
+            onJumpToWorkGraph={() => onTabChange("workgraph")}
           />
         </div>
       )}
@@ -362,6 +407,22 @@ export function ObservatoryShell(props: {
           />
         </Tabs>
       </main>
+
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        plans={plans}
+        workspaces={workspaces}
+        activeTab={tab}
+        focusMode={focusMode}
+        onSelectTab={onTabChange}
+        onSelectWorkspace={onWorkspaceChange}
+        onInspectTask={setInspectedTaskCode}
+        onScanOs={onScanOs}
+        onReindex={onReindex}
+        onReap={() => onReap()}
+        onToggleFocusMode={onToggleFocusMode}
+      />
     </div>
   );
 }

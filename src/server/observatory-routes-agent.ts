@@ -2,9 +2,12 @@
  * Agent routes: heartbeat recording, lease reaping, AI status/analysis.
  */
 
+import { existsSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { join, resolve } from "node:path";
 import { recordAgentHeartbeat } from "../cli-ops.js";
 import { reapExpiredLeases } from "../runner/lease-manager.js";
+import { syncEcosystemSkillsAndSteering } from "../swarm/agent-ecosystem.js";
 import { collectObservatorySnapshot } from "./discovery.js";
 import { analyzeWorkspaceWithAi, probeAiProvider, type AnalysisMode } from "./ai-advisor.js";
 import { readJsonBody, sendJson, type MutableServerState } from "./observatory-http.js";
@@ -62,4 +65,42 @@ export async function handleLeasesReap(
   }
   await broadcast();
   sendJson(res, 200, { ok: true, reaped });
+}
+
+function findSkillSource(repoRoot: string): string | null {
+  for (const dir of [
+    resolve(repoRoot, "skill"),
+    resolve(repoRoot, "mw-taskos", "skill"),
+    resolve(process.cwd(), "skill"),
+  ]) {
+    if (existsSync(join(dir, "SKILL.md"))) return dir;
+  }
+  return null;
+}
+
+export async function handleAgentsSync(
+  req: IncomingMessage,
+  res: ServerResponse,
+  state: MutableServerState,
+  broadcast: () => Promise<void>
+): Promise<void> {
+  await readJsonBody(req);
+  const skillSource = findSkillSource(state.repoRoot);
+  const result = await syncEcosystemSkillsAndSteering({
+    skillSource,
+    mcpServerSpec: {
+      command: "plan-taskos",
+      args: ["mcp", "--allow-write", "--repo", state.repoRoot],
+    },
+    dryRun: false,
+  });
+  await broadcast();
+  sendJson(res, 200, {
+    ok: true,
+    synced: result.synced,
+    syncedCount: result.targets.length + result.steeringTargets.length + result.mcpTargets.length,
+    targets: result.targets,
+    steeringTargets: result.steeringTargets,
+    mcpTargets: result.mcpTargets,
+  });
 }

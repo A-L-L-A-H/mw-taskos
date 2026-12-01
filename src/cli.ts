@@ -53,6 +53,8 @@ import { captureBaselineDirtyFiles, executeVerifyCommands } from "./runner/scope
 import { blockTask, completeMicroTask, recordMicroTaskFailure } from "./runner/proof-runner.js";
 import { cmdCompileSpec, cmdStatus, cmdTaskAdd, cmdWaveAdd } from "./cli-authoring.js";
 import { cmdHeartbeat, cmdLease, cmdWatch, cmdVerifyWorkspace } from "./cli-ops.js";
+import { cmdPreflight } from "./cli-preflight.js";
+import { cmdAutopilot } from "./runner/autopilot.js";
 import { cmdSwarm } from "./cli-swarm.js";
 import { cmdService, cmdSetup } from "./cli-setup.js";
 import { collectObservatorySnapshot } from "./server/discovery.js";
@@ -278,6 +280,8 @@ const COMMANDS: Record<string, (ctx: CommandCtx) => Promise<void>> = {
   ask: ({ explicitRepo, repoRoot, args, json }) =>
     cmdAsk(explicitRepo ? repoRoot : pickDefaultWorkspace(loadOrScanRegistry()), args, json),
   doctor: ({ repoRoot, json }) => cmdDoctor(repoRoot, json),
+  preflight: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdPreflight(repoRoot, args, s, json)),
+  autopilot: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdAutopilot(repoRoot, args, s, json)),
   mcp: ({ repoRoot, args }) => cmdMcp(repoRoot, args),
 };
 

@@ -4,6 +4,7 @@ import "../../styles/live-ticker.css";
 export interface LiveTickerProps {
   readonly events: readonly ObservatoryTimelineEvent[];
   readonly max?: number;
+  readonly onSelectTaskCode?: (taskCode: string) => void;
 }
 
 const DEFAULT_MAX = 5;
@@ -26,7 +27,7 @@ function formatTickerLabel(label: string): string {
   return parts.length > 2 ? `…/${parts.slice(-2).join("/")}` : trimmed;
 }
 
-export function LiveTicker({ events, max }: LiveTickerProps) {
+export function LiveTicker({ events, max, onSelectTaskCode }: LiveTickerProps) {
   const limit = max ?? DEFAULT_MAX;
   const visible = latestEvents(events, limit);
 
@@ -46,7 +47,21 @@ export function LiveTicker({ events, max }: LiveTickerProps) {
             <span className="obs-ticker-text" title={event.label}>
               {formatTickerLabel(event.label)}
             </span>
-            {event.taskCode ? <span className="obs-ticker-code">{event.taskCode}</span> : null}
+            {event.taskCode ? (
+              onSelectTaskCode ? (
+                <button
+                  type="button"
+                  className="obs-ticker-code"
+                  style={{ cursor: "pointer", border: "none", font: "inherit" }}
+                  onClick={() => onSelectTaskCode(event.taskCode!)}
+                  title={`Inspect ${event.taskCode}`}
+                >
+                  {event.taskCode}
+                </button>
+              ) : (
+                <span className="obs-ticker-code">{event.taskCode}</span>
+              )
+            ) : null}
           </li>
         ))
       )}
