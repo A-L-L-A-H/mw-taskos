@@ -9,6 +9,7 @@ permissions:
   contents: write
   pull-requests: write
   packages: write
+  actions: write
   id-token: write
 
 jobs:
@@ -32,7 +33,8 @@ jobs:
           pr_num="$(gh pr list --repo "$GH_REPO" --base main --head release-please--branches--main --state open --json number --jq '.[0].number // empty')"
           if [ -n "$pr_num" ]; then
             gh pr merge "$pr_num" --repo "$GH_REPO" --auto --squash || true
-            echo "Auto-merge enabled for release-please PR #$pr_num"
+            gh workflow run ci.yml --repo "$GH_REPO" --ref release-please--branches--main || true
+            echo "Auto-merge enabled and CI dispatched for release-please PR #$pr_num"
           fi
 
   container:
