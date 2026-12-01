@@ -1,5 +1,6 @@
 export type TabId =
   | "flow"
+  | "riot"
   | "command"
   | "timeline"
   | "swarm"
@@ -27,7 +28,7 @@ interface TabGroup {
 }
 
 export const TAB_GROUPS: readonly TabGroup[] = [
-  { id: "observe", label: "Observe", tabs: ["flow", "timeline", "radar", "workspace-atlas"] },
+  { id: "observe", label: "Observe", tabs: ["flow", "riot", "timeline", "radar", "workspace-atlas"] },
   { id: "act", label: "Act", tabs: ["command", "swarm", "operations"] },
   { id: "verify", label: "Verify", tabs: ["workgraph", "proof-chain", "reconciliation", "governance"] },
   { id: "explore", label: "Explore", tabs: ["intel", "connect", "memory", "focus"] },
@@ -35,6 +36,7 @@ export const TAB_GROUPS: readonly TabGroup[] = [
 
 export const TAB_LABELS: Record<TabId, string> = {
   flow: "Flow Board",
+  riot: "Riot Stage",
   command: "Command Center",
   timeline: "Plan → Proof Timeline",
   swarm: "Swarm Board",

@@ -282,29 +282,43 @@ export function ObservatoryShell(props: {
         onRetry={onRetrySnapshot}
       />
 
-      <div
-        className="obs-focus-toggle"
-        style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginBottom: "0.5rem" }}
-      >
-        <Button
-          size="sm"
-          variant={focusMode ? "default" : "outline"}
-          onClick={onToggleFocusMode}
-          aria-pressed={focusMode}
-        >
-          {focusMode ? "Focus Mode: ON" : "Focus Mode: OFF"}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => setPaletteOpen(true)}
-          title="Open Command Palette (Ctrl+K / Cmd+K)"
-        >
-          ⌘K Palette
-        </Button>
+      <div className="obs-focus-toggle obs-top-utility">
+        <div className="obs-top-utility-brand">
+          <span className="obs-top-on-air">ON AIR</span>
+          <span>TASKOS RIOT OS</span>
+          <span style={{ color: "var(--riot-cyan)" }}>
+            {plans.length} Plans · {workspaces.length} Workspaces · {activeSwarmMembers} Swarm
+          </span>
+        </div>
+        <div className="obs-top-utility-actions">
+          <Button
+            size="sm"
+            variant={focusMode ? "default" : "outline"}
+            onClick={onToggleFocusMode}
+            aria-pressed={focusMode}
+          >
+            {focusMode ? "Focus Mode: ON" : "Focus Mode: OFF"}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setPaletteOpen(true)}
+            title="Open Command Palette (Ctrl+K / Cmd+K)"
+          >
+            ⌘K Palette
+          </Button>
+          <Button
+            size="sm"
+            variant={tab === "riot" ? "magenta" : "outline"}
+            onClick={() => onTabChange(tab === "riot" ? "flow" : "riot")}
+            title="Switch to Persona-5 Riot Observatory Stage"
+          >
+            {tab === "riot" ? "Riot Stage: ON" : "Riot Stage"}
+          </Button>
+        </div>
       </div>
 
-      {!focusMode && (
+      {!focusMode && tab !== "riot" && (
         <>
           <div className="obs-page-header-wrap">
             <PageHeader
@@ -337,15 +351,17 @@ export function ObservatoryShell(props: {
         </>
       )}
 
-      <NextActionBar
-        nextAction={nextAction}
-        onInspect={onInspect}
-        onClaim={onClaim}
-        onVerify={onVerify}
-        onRecover={onRecover}
-      />
+      {tab !== "riot" && (
+        <NextActionBar
+          nextAction={nextAction}
+          onInspect={onInspect}
+          onClaim={onClaim}
+          onVerify={onVerify}
+          onRecover={onRecover}
+        />
+      )}
 
-      {!focusMode && (
+      {!focusMode && tab !== "riot" && (
         <>
           <HealthAndMetrics
             snapshot={snapshot}
@@ -360,7 +376,7 @@ export function ObservatoryShell(props: {
         </>
       )}
 
-      {activePlan && (
+      {activePlan && tab !== "riot" && (
         <div style={{ marginBottom: "1rem" }}>
           <Progress
             value={activePlan.done}
@@ -399,10 +415,13 @@ export function ObservatoryShell(props: {
               criticalPathIds,
               changedTaskCodes: diff?.changedTaskCodes,
               focusMode,
+              sseState,
               onReap,
               onRefreshSnapshot,
               onRefreshRegistry,
               onToggleFocusMode,
+              onNavigateTab: onTabChange,
+              onInspectTaskCode: setInspectedTaskCode,
             }}
           />
         </Tabs>

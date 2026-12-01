@@ -3,6 +3,7 @@
 @import '@moonwitness/assets/fonts.css';
 @import './styles/shell.css';
 @import './styles/command-palette.css';
+@import './styles/riot-stage.css';
 
 *,
 *::before,

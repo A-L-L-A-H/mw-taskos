@@ -10,6 +10,7 @@ export const ALL_VALUE = "__all__";
 
 export type TabId =
   | "flow"
+  | "riot"
   | "command"
   | "timeline"
   | "swarm"

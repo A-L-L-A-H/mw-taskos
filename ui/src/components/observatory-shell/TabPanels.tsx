@@ -11,6 +11,7 @@ import type {
 import { TaskDrawer } from "../command-view/TaskDrawer";
 import { CommandView } from "../views/CommandView";
 import { FlowBoard } from "../views/FlowBoard";
+import { RiotStageView } from "../views/RiotStageView";
 import { TimelineView } from "../views/TimelineView";
 import { IntelligenceView } from "../views/IntelligenceView";
 import { ProofsAndConnectView } from "../views/ProofsAndConnectView";
@@ -24,7 +25,7 @@ import { WorkspaceAtlasView } from "../views/WorkspaceAtlasView";
 import { MemoryExplorerView } from "../views/MemoryExplorerView";
 import { GovernanceView } from "../views/GovernanceView";
 import { FocusModeView } from "../views/FocusModeView";
-import { ALL_VALUE } from "./constants";
+import { ALL_VALUE, type SseState, type TabId } from "./constants";
 
 export interface ViewProps {
   readonly snapshot: ObservatorySnapshot | null;
@@ -38,10 +39,13 @@ export interface ViewProps {
   readonly criticalPathIds: readonly string[];
   readonly changedTaskCodes: ReadonlySet<string> | undefined;
   readonly focusMode: boolean;
+  readonly sseState: SseState;
   readonly onReap: (taskUrn?: string) => void;
   readonly onRefreshSnapshot: () => void;
   readonly onRefreshRegistry: () => void;
   readonly onToggleFocusMode: () => void;
+  readonly onNavigateTab: (tab: TabId) => void;
+  readonly onInspectTaskCode: (taskCode: string | null) => void;
 }
 
 const EMPTY_SWARM = {
@@ -268,11 +272,22 @@ export function TabPanels({ views }: { views: ViewProps }) {
   const {
     snapshot, workspaces, aiStatus, selectedWorkspace, selectedPlan, activePlan,
     dagNodes, cycles, criticalPathIds, changedTaskCodes,
-    focusMode, onReap, onRefreshSnapshot, onRefreshRegistry, onToggleFocusMode,
+    focusMode, sseState, onReap, onRefreshSnapshot, onRefreshRegistry, onToggleFocusMode,
+    onNavigateTab, onInspectTaskCode,
   } = views;
   return (
     <>
       <FlowPanel activePlan={activePlan} changedTaskCodes={changedTaskCodes} />
+      <TabsContent value="riot">
+        <RiotStageView
+          snapshot={snapshot}
+          activePlan={activePlan}
+          aiStatus={aiStatus}
+          sseState={sseState}
+          onNavigateTab={onNavigateTab}
+          onInspectTaskCode={(code) => onInspectTaskCode(code)}
+        />
+      </TabsContent>
       <CommandPanel
         snapshot={snapshot}
         activePlan={activePlan}
