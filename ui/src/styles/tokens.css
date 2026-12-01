@@ -1,0 +1,67 @@
+/* TaskOS: Buku Gambar 24 Crayon — Layered Design Token Architecture
+ * Layer 1: Brand Foundations & Primitives (--crayon-*)
+ * Layer 2: Spacing, Geometry, Z-index & Motion Curves
+ * Layer 3: Theme-Reactive Semantics
+ * Layer 4: Component Contracts (buttons, cards, tour, touch targets)
+ */
+
+:root {
+  /* Layer 1 — Primitives (Ink, Sketchbook Paper, Spot Crayons) */
+  --crayon-ink-950: #040509;
+  --crayon-ink-900: #08090f;
+  --crayon-ink-850: #0e111b;
+  --crayon-ink-800: #131726;
+  --crayon-ink-750: #181e31;
+  --crayon-ink-600: #334155;
+  --crayon-paper-50: #ffffff;
+  --crayon-paper-100: #fffdf7;
+  --crayon-paper-150: #faf6ea;
+  --crayon-paper-200: #f3eee1;
+  --crayon-yellow-500: #ffe600;
+  --crayon-yellow-400: #facc15;
+  --crayon-cyan-500: #00f0ff;
+  --crayon-cyan-700: #0284c7;
+  --crayon-magenta-500: #ff2a85;
+  --crayon-magenta-700: #db2777;
+  --crayon-lime-500: #7cff4d;
+  --crayon-lime-700: #16a34a;
+
+  /* Layer 2 — Scale, Geometry, Shadows, Z-Index & Motion */
+  --crayon-space-1: 0.25rem;
+  --crayon-space-2: 0.5rem;
+  --crayon-space-3: 0.75rem;
+  --crayon-space-4: 1rem;
+  --crayon-space-5: 1.25rem;
+  --crayon-space-6: 1.5rem;
+  --crayon-space-8: 2rem;
+
+  --crayon-radius-sm: 4px;
+  --crayon-radius-md: 8px;
+  --crayon-radius-lg: 10px;
+  --crayon-border-w: 2px;
+
+  --crayon-shadow-sm: 2px 2px 0;
+  --crayon-shadow-md: 4px 4px 0;
+  --crayon-shadow-lg: 8px 8px 0;
+
+  --crayon-z-base: 1;
+  --crayon-z-sticky: 20;
+  --crayon-z-popover: 40;
+  --crayon-z-modal: 60;
+  --crayon-z-toast: 80;
+
+  --crayon-dur-micro: 120ms;
+  --crayon-dur-std: 240ms;
+  --crayon-dur-emphasis: 480ms;
+  --crayon-ease-snap: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --crayon-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Layer 3 & 4 — Component Contracts */
+  --crayon-focus-ring: 3px solid var(--crayon-cyan-500);
+  --crayon-touch-min: 40px;
+  --crayon-lockup-max-h: 34px;
+}
+
+[data-theme="light"] {
+  --crayon-focus-ring: 3px solid var(--crayon-cyan-700);
+}

@@ -1,6 +1,7 @@
 @import '@moonwitness/ui/styles/tokens.css';
 @import '@moonwitness/ui/components.css';
 @import '@moonwitness/assets/fonts.css';
+@import './styles/tokens.css';
 @import './styles/shell.css';
 @import './styles/command-palette.css';
 @import './styles/riot-stage.css';

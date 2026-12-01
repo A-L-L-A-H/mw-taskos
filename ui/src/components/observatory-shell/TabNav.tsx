@@ -1,5 +1,18 @@
 import { TabsList, TabsTrigger } from "@moonwitness/ui/components/tabs";
+import {
+  CrayonNibIcon,
+  RadarCrayonIcon,
+  SketchbookIcon,
+  StarStampIcon,
+} from "../CrayonIcons";
 import { TAB_GROUPS, TAB_LABELS } from "./constants";
+
+function GroupIcon({ groupId }: { groupId: string }) {
+  if (groupId === "observe") return <RadarCrayonIcon size={13} />;
+  if (groupId === "act") return <CrayonNibIcon size={13} />;
+  if (groupId === "verify") return <StarStampIcon size={13} />;
+  return <SketchbookIcon size={13} />;
+}
 
 const GROUP_STYLE = {
   display: "flex",
@@ -36,7 +49,8 @@ function GroupTriggers({
         borderRight: last ? "none" : GROUP_STYLE.borderRight,
       }}
     >
-      <span className="obs-nav-group-label" style={GROUP_LABEL_STYLE}>
+      <span className="obs-nav-group-label" style={{ ...GROUP_LABEL_STYLE, display: "inline-flex", alignItems: "center", gap: "0.22rem" }}>
+        <GroupIcon groupId={group.id} />
         {group.label}
       </span>
       {group.tabs.map((value) => (

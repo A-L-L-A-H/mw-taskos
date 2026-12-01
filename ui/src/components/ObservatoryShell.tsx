@@ -362,25 +362,22 @@ export function ObservatoryShell(props: {
       {!focusMode && tab !== "riot" && (
         <>
           <div className="obs-page-header-wrap">
+            <div className="obs-brand-strip">
+              <img
+                src={mode === "light" ? crayonLockupLightUrl : crayonLockupDarkUrl}
+                alt="TaskOS Buku Gambar 24 Crayon"
+                className="obs-lockup-banner"
+              />
+              <span className="obs-subtitle">
+                {snapshot?.repoRoot ?? "lagi ngabsen kelas..."} ·{" "}
+                {snapshot?.generatedAt ? snapshot.generatedAt.slice(11, 19) + "Z" : ""}
+              </span>
+            </div>
             <PageHeader
               title="TASKOS"
               accentTitle="BUKU GAMBAR 24 CRAYON"
               accent="yellow"
               treatment="display"
-              breadcrumbs={
-                <div className="obs-brand-crumb">
-                  <img
-                    src={mode === "light" ? crayonLockupLightUrl : crayonLockupDarkUrl}
-                    alt="TaskOS Buku Gambar 24 Crayon"
-                    className="obs-lockup"
-                    style={{ maxHeight: "34px", width: "auto", borderRadius: "4px" }}
-                  />
-                  <span className="obs-subtitle">
-                    {snapshot?.repoRoot ?? "lagi ngabsen kelas..."} ·{" "}
-                    {snapshot?.generatedAt ? snapshot.generatedAt.slice(11, 19) + "Z" : ""}
-                  </span>
-                </div>
-              }
               description={
                 "Mewarnai di dalam garis · " +
                 `${plans.length} Buku · ${workspaces.length} Kelas · ${activeSwarmMembers} Crayon Aktif`

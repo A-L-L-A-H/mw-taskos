@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@moonwitness/ui/components/alert";
 import { Button } from "@moonwitness/ui/components/button";
+import {
+  BoundaryRuleIcon,
+  ChalkboardIcon,
+  CrayonNibIcon,
+  StarStampIcon,
+} from "./CrayonIcons";
 
 interface ActionFeedbackProps {
   isOpen: boolean;
@@ -103,7 +109,9 @@ export function NextActionBar({
             size="sm"
             onClick={onRecover}
             aria-label={`Recover: ${nextAction.reason}`}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
           >
+            <ChalkboardIcon size={14} />
             Bangunin Agen
           </Button>
         )}
@@ -113,7 +121,9 @@ export function NextActionBar({
             size="sm"
             onClick={onInspect}
             aria-label={`Inspect: ${nextAction.reason}`}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
           >
+            <BoundaryRuleIcon size={14} />
             Intip Tugas
           </Button>
         )}
@@ -123,7 +133,9 @@ export function NextActionBar({
             size="sm"
             onClick={onClaim}
             aria-label={`Claim: ${nextAction.reason}`}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
           >
+            <CrayonNibIcon size={14} />
             Bagikan Crayon
           </Button>
         )}
@@ -133,7 +145,9 @@ export function NextActionBar({
             size="sm"
             onClick={onVerify}
             aria-label={`Verify: ${nextAction.reason}`}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
           >
+            <StarStampIcon size={14} />
             Cek Garis Batas
           </Button>
         )}

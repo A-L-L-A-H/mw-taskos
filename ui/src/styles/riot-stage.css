@@ -214,6 +214,7 @@
 
 .riot-btn-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
   padding-right: 0.45rem;
@@ -493,6 +494,8 @@
   font-size: 0.65rem;
   color: #94a3b8;
   margin-top: 0.16rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .riot-feed-task-btn {
@@ -575,6 +578,16 @@
   }
   .riot-feed-panel {
     max-height: 320px;
+  }
+}
+
+@media (max-width: 640px) {
+  .riot-btn-group {
+    border-right: none;
+    padding-right: 0;
+  }
+  .riot-feed-list {
+    overflow-x: hidden;
   }
 }
 
