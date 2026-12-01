@@ -23,12 +23,26 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Get main commit SHA
+      - name: Determine target commit for release tagging
         id: get-sha
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          # Check if there's a merged release-please PR - release-please will tag its merge commit
+          release_pr=$(gh pr list --repo "$GH_REPO" --base main --state merged --head release-please--branches--main --json number,mergeCommit --jq '.[0] | select(.mergeCommit != null) | .mergeCommit.oid' 2>/dev/null || echo "")
+          if [ -n "$release_pr" ]; then
+            echo "sha=$release_pr" >> "$GITHUB_OUTPUT"
+            echo "Using release-please PR merge commit: $release_pr"
+          else
+            # Fallback to current HEAD if no release-please PR found
+            echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+            echo "Using current HEAD: ${{ github.sha }}"
+          fi
 
-      - name: Dispatch CI on main
+      - name: Dispatch CI on main (if targeting current HEAD)
+        if: steps.get-sha.outputs.sha == github.sha
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -36,7 +50,7 @@ jobs:
           set -euo pipefail
           gh workflow run ci.yml --repo "$GH_REPO" --ref main
 
-      - name: Wait for CI checks to pass on main
+      - name: Wait for CI checks to pass on target commit
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
