@@ -84,16 +84,7 @@ import {
   cmdBlock,
   cmdSleep,
 } from "./cli-commands-exec.js";
-import {
-  cmdServe,
-  cmdMcp,
-  cmdRegistry,
-  cmdAsk,
-  cmdSync,
-  cmdReconcile,
-  cmdIntake,
-  cmdExportSwarm,
-} from "./cli-commands-serve.js";
+import { cmdServe, cmdMcp, cmdRegistry, cmdAsk, cmdSync, cmdReconcile, cmdIntake, cmdExportSwarm, openBrowserUrl } from "./cli-commands-serve.js";
 import { cmdDoctor } from "./cli-commands-doctor.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -125,6 +116,8 @@ const BOOLEAN_FLAGS = new Set([
   "dry-run",
   "all-messages",
   "no-service",
+  "no-open",
+  "no-start",
   "uninstall",
   "force",
   "status",
@@ -285,14 +278,35 @@ const COMMANDS: Record<string, (ctx: CommandCtx) => Promise<void>> = {
   mcp: ({ repoRoot, args }) => cmdMcp(repoRoot, args),
 };
 
+async function runCrayonQuickLauncher(): Promise<void> {
+  const url = "http://127.0.0.1:4550";
+  process.stdout.write(
+    [
+      "================================================================",
+      "  TASKOS: BUKU GAMBAR 24 CRAYON (v1.0.0)",
+      "  Mewarnai di dalam garis. 24 Agen AI akur di satu buku gambar.",
+      "================================================================",
+      `  Membuka Panggung Pameran Riot di ${url}/?tab=riot ...`,
+      "  Tips: jalankan `plan-taskos --help` di terminal untuk semua perintah.",
+      "",
+    ].join("\n"),
+  );
+  await cmdServe(undefined, { command: "serve", positional: [], flags: { daemon: true } }, false);
+  openBrowserUrl(`${url}/?tab=riot`);
+}
+
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
+  if (argv.length === 0 && isCompiledBinary() && process.stdin.isTTY) {
+    await runCrayonQuickLauncher();
+    return;
+  }
   if (argv.length === 0 || argv[0] === "--help" || argv[0] === "-h") {
     printHelp();
     return;
   }
   if (argv[0] === "--version" || argv[0] === "-v") {
-    process.stdout.write("@moonwitness/plan-taskos 1.0.0-rc.1\n");
+    process.stdout.write("@moonwitness/plan-taskos 1.0.0\n");
     return;
   }
 

@@ -27,9 +27,9 @@
 }
 
 [data-theme="light"] {
-  --riot-bg: #f4f0e4;
+  --riot-bg: #faf6ea;
   --riot-surface: #ffffff;
-  --riot-card: #fbf9f3;
+  --riot-card: #fffdf7;
   --riot-card-alt: #f3eee1;
   --riot-ink: #0f172a;
   --riot-shadow: #0f172a;
@@ -42,7 +42,7 @@
   --riot-magenta: #db2777;
   --riot-cyan: #0284c7;
   --riot-lime: #16a34a;
-  --riot-grid: rgba(15, 23, 42, 0.045);
+  --riot-grid: rgba(15, 23, 42, 0.055);
   --mw-ink-soft: #334155;
   --mw-muted-foreground: #334155;
 }

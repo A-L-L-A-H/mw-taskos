@@ -2,10 +2,10 @@
  * Types for the MoonWitness Riot Observatory (Persona 5 Flow Stage).
  */
 
-export type RiotBackdrop = "rooftop" | "alley" | "dome" | "arcade";
+export type RiotBackdrop = "classroom" | "sketchbook" | "playground" | "exhibition";
 export type RiotLayoutMode = "war" | "stage" | "beams" | "orbit" | "lanes";
 export type RiotNodeKind = "agent" | "squad" | "wave" | "boss";
-export type PortraitKey = "kuro-excited" | "kuro-determined" | "vesper" | "walter";
+export type PortraitKey = "bu-guru" | "kid-red" | "kid-cyan" | "kid-yellow";
 export type FeedAccent = "yellow" | "lime" | "magenta" | "cyan";
 
 export interface RiotNode {

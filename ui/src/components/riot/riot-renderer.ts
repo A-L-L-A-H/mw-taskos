@@ -11,6 +11,8 @@ export interface RiotRenderState {
   readonly nowMs: number;
   readonly backdropImg: HTMLImageElement | null;
   readonly portraits: Partial<Record<PortraitKey, HTMLImageElement>>;
+  readonly bossImg?: HTMLImageElement | null;
+  readonly stampImg?: HTMLImageElement | null;
   readonly callouts: readonly RiotCallout[];
   readonly riotFx: boolean;
   readonly camOn: boolean;
@@ -323,7 +325,12 @@ function drawSquadAvatar(
   ctx.restore();
 }
 
-function drawWaveFolder(ctx: CanvasRenderingContext2D, node: RiotNode, hovered: boolean): void {
+function drawWaveFolder(
+  ctx: CanvasRenderingContext2D,
+  node: RiotNode,
+  hovered: boolean,
+  stampImg?: HTMLImageElement | null,
+): void {
   const w = 96;
   const h = 44;
   ctx.save();
@@ -366,6 +373,17 @@ function drawWaveFolder(ctx: CanvasRenderingContext2D, node: RiotNode, hovered: 
   ctx.font = "700 9px 'JetBrains Mono', monospace";
   ctx.fillText(node.subtitle, -w / 2 + 6, 9);
 
+  if (pct === 100 && stampImg && stampImg.complete && stampImg.naturalWidth > 0) {
+    ctx.save();
+    ctx.translate(w / 2 - 4, -h / 2 + 2);
+    ctx.rotate(0.18);
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(stampImg, -14, -14, 28, 28);
+    ctx.restore();
+  }
+
   ctx.restore();
 }
 
@@ -376,6 +394,7 @@ function drawBossOrb(
   hovered: boolean,
   reducedMotion: boolean,
   clashIntensity: number,
+  bossImg?: HTMLImageElement | null,
 ): void {
   const shakeX = clashIntensity > 0 && !reducedMotion ? (Math.random() - 0.5) * 10 * clashIntensity : 0;
   const shakeY = clashIntensity > 0 && !reducedMotion ? (Math.random() - 0.5) * 10 * clashIntensity : 0;
@@ -417,11 +436,43 @@ function drawBossOrb(
   ctx.stroke();
   ctx.restore();
 
-  // Boss orb dark core + hot magenta shell
+  // Boss orb dark core + hot magenta shell + optional canon sprite
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.fillStyle = clashIntensity > 0.35 ? "#5b0b2d" : "#180b26";
   ctx.fill();
+
+  if (bossImg && bossImg.complete && bossImg.naturalWidth > 0) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(bossImg, -r, -r, r * 2, r * 2);
+    ctx.restore();
+  } else {
+    // Fierce triangular eyes fallback
+    const eyePulse = !reducedMotion ? 1 + Math.sin(nowMs * 0.008) * 0.06 : 1;
+    ctx.fillStyle = "#ffe600";
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(side * 8, -4);
+      ctx.lineTo(side * 24 * eyePulse, -13 * eyePulse);
+      ctx.lineTo(side * 21, -2);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Cheeky Boss grin fallback
+    ctx.beginPath();
+    ctx.moveTo(-14, 10);
+    ctx.quadraticCurveTo(0, 26, 14, 10);
+    ctx.closePath();
+    ctx.fillStyle = "#ff2a85";
+    ctx.fill();
+  }
+
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.lineWidth = 5;
   ctx.strokeStyle = hovered ? "#ffe600" : "#ff2a85";
   ctx.stroke();
@@ -435,26 +486,6 @@ function drawBossOrb(
     ctx.strokeStyle = "#ffe600";
     ctx.stroke();
   }
-
-  // Fierce triangular eyes
-  const eyePulse = !reducedMotion ? 1 + Math.sin(nowMs * 0.008) * 0.06 : 1;
-  ctx.fillStyle = "#ffe600";
-  for (const side of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(side * 8, -4);
-    ctx.lineTo(side * 24 * eyePulse, -13 * eyePulse);
-    ctx.lineTo(side * 21, -2);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // Cheeky Boss grin
-  ctx.beginPath();
-  ctx.moveTo(-14, 10);
-  ctx.quadraticCurveTo(0, 26, 14, 10);
-  ctx.closePath();
-  ctx.fillStyle = "#ff2a85";
-  ctx.fill();
 
   // Bottom slanted banner plate
   const banner = truncateText(node.label, 34);
@@ -530,14 +561,14 @@ export function renderRiotFrame(ctx: CanvasRenderingContext2D, state: RiotRender
   for (const node of sorted) {
     const hovered = node.id === state.hoveredNodeId;
     if (node.kind === "wave") {
-      drawWaveFolder(ctx, node, hovered);
+      drawWaveFolder(ctx, node, hovered, state.stampImg);
     } else if (node.kind === "agent") {
       drawAgentDiamond(ctx, node, nowMs, hovered, state.reducedMotion);
     } else if (node.kind === "squad") {
       const portrait = node.portraitKey ? state.portraits[node.portraitKey] : undefined;
       drawSquadAvatar(ctx, node, portrait, hovered);
     } else {
-      drawBossOrb(ctx, node, nowMs, hovered, state.reducedMotion, state.clashIntensity);
+      drawBossOrb(ctx, node, nowMs, hovered, state.reducedMotion, state.clashIntensity, state.bossImg);
     }
   }
 

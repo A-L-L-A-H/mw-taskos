@@ -87,32 +87,32 @@ export function CommandPalette(props: CommandPaletteProps) {
       {
         id: "action:scan-os",
         category: "Action",
-        title: "Scan OS Workspaces",
-        subtitle: "Discover repositories, .plan directories, and coding agents",
-        searchText: "action scan os workspaces discover coding agents",
+        title: "Absen Kelas & Crayon OS (Scan OS)",
+        subtitle: "Cari semua folder project, buku .plan, dan kotak crayon IDE/agen",
+        searchText: "action scan os workspaces discover coding agents absen kelas",
         run: onScanOs,
       },
       {
         id: "action:reindex",
         category: "Action",
-        title: "Reindex Plans & Knowledge Graph",
-        subtitle: "Rebuild SQLite index and WorkGraph edges",
-        searchText: "action reindex plans knowledge graph rebuild sqlite",
+        title: "Rapihin Index Buku & Peta Garis (Reindex)",
+        subtitle: "Susun ulang indeks SQLite dan jalur Peta Garis WorkGraph",
+        searchText: "action reindex plans knowledge graph rebuild sqlite rapihin",
         run: onReindex,
       },
       {
         id: "action:reap",
         category: "Action",
-        title: "Reap Expired Leases",
-        subtitle: "Recover stale claimed tasks whose leases have expired",
-        searchText: "action reap expired leases recover stale tasks",
+        title: "Sapu Crayon Nganggur (Reap Expired Leases)",
+        subtitle: "Ambil alih lagi halaman yang ditinggal agen ketiduran",
+        searchText: "action reap expired leases recover stale tasks sapu",
         run: onReap,
       },
       {
         id: "action:focus",
         category: "Action",
-        title: focusMode ? "Disable Focus Mode" : "Enable Focus Mode",
-        subtitle: "Collapse header chrome to focus on the active surface",
+        title: focusMode ? "Keluar Mode Fokus (Exit Focus)" : "Masuk Mode Fokus (Focus Mode)",
+        subtitle: "Lipat hiasan atas biar khusyuk mewarnai satu halaman penuh",
         searchText: "action focus mode toggle zen header",
         run: onToggleFocusMode,
       },
@@ -239,7 +239,7 @@ export function CommandPalette(props: CommandPaletteProps) {
                 onOpenChange(false);
               }
             }}
-            placeholder="Jump to tab, task code, workspace, or action..."
+            placeholder="Lompat ke tab, kode tugas, kelas, atau aksi..."
             aria-label="Search commands, tabs, tasks, and workspaces"
           />
           <span className="obs-palette-kbd">ESC</span>
@@ -247,7 +247,7 @@ export function CommandPalette(props: CommandPaletteProps) {
 
         <div className="obs-palette-list" role="listbox" aria-label="Command results">
           {filtered.length === 0 ? (
-            <div className="obs-palette-empty">No matching tabs, tasks, workspaces, or actions.</div>
+            <div className="obs-palette-empty">Gak ada tab, tugas, kelas, atau aksi yang cocok.</div>
           ) : (
             filtered.map((entry, idx) => (
               <button

@@ -52,10 +52,10 @@ export function LiveMangaFeed({
   return (
     <aside className="riot-feed-panel" aria-label="Live Manga Feed">
       <div className="riot-feed-header">
-        <img src={avatarUrl} alt="MoonWitness Host" className="riot-feed-avatar" />
+        <img src={avatarUrl} alt="Bu Guru Crayon" className="riot-feed-avatar" />
         <div>
-          <div className="riot-feed-title">LIVE MANGA FEED</div>
-          <div className="riot-feed-sub">{activeStageCount} active on stage</div>
+          <div className="riot-feed-title">CORETAN LIVE KELAS</div>
+          <div className="riot-feed-sub">{activeStageCount} crayon lagi aktif</div>
         </div>
       </div>
 
@@ -65,8 +65,8 @@ export function LiveMangaFeed({
           className="riot-feed-input"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Filter speech / tool..."
-          aria-label="Filter live manga feed"
+          placeholder="Cari celotehan / aktivitas..."
+          aria-label="Cari celotehan atau aktivitas kelas"
         />
         <button
           type="button"
@@ -115,7 +115,7 @@ export function LiveMangaFeed({
               color: "#94a3b8",
             }}
           >
-            No matching transmissions. Click CLASH!! or clear filters.
+            Kelas lagi hening. Pencet CLASH!! atau hapus filter ya.
           </div>
         ) : (
           items.map((item) => (
@@ -132,7 +132,7 @@ export function LiveMangaFeed({
                   className="riot-feed-task-btn"
                   onClick={() => onInspectTaskCode(item.taskCode!)}
                 >
-                  INSPECT {item.taskCode}
+                  INTIP {item.taskCode}
                 </button>
               ) : null}
             </div>

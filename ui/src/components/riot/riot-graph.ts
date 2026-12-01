@@ -22,8 +22,8 @@ import type {
 } from "./riot-types.js";
 
 const AGENT_COLORS = ["#00f0ff", "#ff7b00", "#ffe600", "#ff2a85", "#7cff4d", "#a855f7", "#38bdf8", "#f43f5e"];
-const PORTRAITS: readonly PortraitKey[] = ["kuro-excited", "kuro-determined", "vesper", "walter"];
-const BEAM_TAGS = ["ROUTE ZAP!", "200 BOOST!!", "HYPER LINK!", "DAG LOCK!", "PROOF SEAL!"];
+const PORTRAITS: readonly PortraitKey[] = ["bu-guru", "kid-red", "kid-cyan", "kid-yellow"];
+const BEAM_TAGS = ["DALAM GARIS!", "BINTANG 100!!", "CRAYON BOOST!", "PAMERAN!!", "STEMPEL SAH!"];
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));

@@ -120,6 +120,14 @@ plan-taskos complete <task-code> --session <id> --commit
 
 ---
 
+## 📸 Galeri Pameran Visual (`v1.0.0`)
+
+| Panggung Pameran Riot (`?tab=riot`) | Meja Kerja 4 Lajur (`?tab=flow`) |
+|---|---|
+| ![Pameran Riot TaskOS Buku Gambar 24 Crayon](./docs/media/crayon-riot-stage.png) | ![Meja Kerja 4 Lajur TaskOS Buku Gambar 24 Crayon](./docs/media/crayon-flow-board.png) |
+
+---
+
 ## ⚙️ Konfigurasi & Build (Untuk Developer)
 
 | File / Env | Kegunaan |
@@ -153,7 +161,7 @@ A: Nggak sama sekali. Semua jalan 100% lokal di PC kamu, zero-CDN, vendor-neutra
 A: Aman! Ada **strict write-ownership** ("mewarnai di dalam garis") plus *claim-time baseline dirty-file capture*. Kalau ada yang nyoba nyoret file di luar jatahnya, langsung ditegur sopan sebelum commit.
 
 **Q: Harus jago ngoding atau install Node & Bun dulu?**
-A: Kalau cuma mau pakai, cukup comot single-binary `.exe` lalu jalanin `plan-taskos setup` dan `plan-taskos serve --open`. Node 24+ / Bun cuma dibutuhin kalau kamu mau ikut ngembangin atau build dari source.
+A: Nggak harus! Kalau cuma mau pakai, tinggal comot single-binary `.exe`, **double-click** langsung kebuka Pameran Riot di browser (atau jalanin `plan-taskos setup` sekali). Node 24+ / Bun cuma dibutuhin kalau kamu mau ikut ngembangin atau build dari source.
 
 **Q: Skill agent otomatis kesinkron ke mana?**
 A: Saat instalasi via `scripts/install-cli.ps1` atau `plan-taskos setup`, skill otomatis tersinkron ke `~/.gemini/config/skills/plan-taskos` dan `~/.agents/skills/plan-taskos`.

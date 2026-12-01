@@ -92,7 +92,7 @@ export function NextActionBar({
   return (
     <section className="obs-next-action-bar" aria-label="Next executable action">
       <div className="obs-next-action-content">
-        <span className="obs-eyebrow">NEXT ACTION</span>
+        <span className="obs-eyebrow">LANGKAH BERIKUTNYA</span>
         <strong>{nextAction.label}</strong>
         <span className="obs-card-meta">{nextAction.reason}</span>
       </div>
@@ -104,7 +104,7 @@ export function NextActionBar({
             onClick={onRecover}
             aria-label={`Recover: ${nextAction.reason}`}
           >
-            Recover
+            Bangunin Agen
           </Button>
         )}
         {isInspect && (
@@ -114,7 +114,7 @@ export function NextActionBar({
             onClick={onInspect}
             aria-label={`Inspect: ${nextAction.reason}`}
           >
-            Inspect
+            Intip Tugas
           </Button>
         )}
         {isClaim && (
@@ -124,7 +124,7 @@ export function NextActionBar({
             onClick={onClaim}
             aria-label={`Claim: ${nextAction.reason}`}
           >
-            Claim
+            Bagikan Crayon
           </Button>
         )}
         {isVerify && (
@@ -134,7 +134,7 @@ export function NextActionBar({
             onClick={onVerify}
             aria-label={`Verify: ${nextAction.reason}`}
           >
-            Verify
+            Cek Garis Batas
           </Button>
         )}
         {!isRecover && !isInspect && !isClaim && !isVerify && (
@@ -175,14 +175,14 @@ export function FetchStatus({
         {isStale && "⚠"}
       </span>
       <span className="obs-fetch-status-text">
-        {sseState === "connecting" && "Connecting to Observatory..."}
-        {sseState === "reconnecting" && "Connection lost. Reconnecting..."}
-        {sseState === "offline" && "Offline. Data may be stale."}
-        {isStale && sseState === "live" && "Data is stale (older than 30s)."}
+        {sseState === "connecting" && "Lagi nyambung ke Papan Piket..."}
+        {sseState === "reconnecting" && "Sinyal kelas putus. Lagi nyambung ulang..."}
+        {sseState === "offline" && "Offline. Gambar terakhir mungkin belum update."}
+        {isStale && sseState === "live" && "Datanya agak lawas (lebih dari 30 detik)."}
       </span>
       {(sseState === "offline" || sseState === "reconnecting" || isStale) && (
         <Button size="xs" variant="outline" onClick={onRetry} aria-label="Retry connection">
-          Retry
+          Coba Lagi
         </Button>
       )}
     </div>
@@ -239,13 +239,13 @@ export function ErrorState({
             variant="destructive"
             onDismiss={() => onDismiss(key)}
           >
-            <AlertTitle>{`Error loading ${key}`}</AlertTitle>
+            <AlertTitle>{`Waduh, gagal memuat ${key}`}</AlertTitle>
             <AlertDescription>
               <pre style={{ fontSize: "0.75rem", maxHeight: "120px", overflow: "auto" }}>{error.message}</pre>
             </AlertDescription>
             {canRetry(key) && retry && (
               <Button size="sm" variant="outline" onClick={retry}>
-                Retry
+                Coba Lagi
               </Button>
             )}
           </Alert>

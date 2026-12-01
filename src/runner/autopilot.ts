@@ -135,11 +135,11 @@ export async function runAutopilotCycle(
 function formatAutopilotText(res: AutopilotCycleResult): string {
   const mode = res.dryRun ? "DRY-RUN" : "DISPATCHED";
   const lines = [
-    `Autopilot [${mode}] plan=${res.planId} frontier=${res.frontierCount} stalled=${res.stalledMembers.length}`,
+    `Autopilot (Bagi Crayon) [${mode}] buku=${res.planId} siap-garap=${res.frontierCount} bengong=${res.stalledMembers.length}`,
   ];
   for (const item of res.dispatched) {
     lines.push(
-      `  - ${item.name} -> ${item.taskCode} (runtime=${item.runtime}, files=${item.ownerFiles.length}, spawned=${item.spawned})`,
+      `  - ${item.name} -> ${item.taskCode} (crayon=${item.runtime}, file=${item.ownerFiles.length}, jalan=${item.spawned})`,
     );
   }
   return lines.join("\n");

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import bgRooftopUrl from "@moonwitness/assets/illustrations/home-hero-desktop.webp";
-import bgDomeUrl from "@moonwitness/assets/illustrations/moon-city-orbit.webp";
-import bgAlleyUrl from "@moonwitness/assets/illustrations/riot-universe/backgrounds/bg-riot-street-alley.webp";
-import bgArcadeUrl from "@moonwitness/assets/illustrations/riot-universe/backgrounds/bg-riot-arcade-workbench.webp";
-import kuroExcitedUrl from "@moonwitness/assets/illustrations/riot-universe/characters/kuro-signal-expression-excited.webp";
-import kuroDeterminedUrl from "@moonwitness/assets/illustrations/riot-universe/characters/kuro-signal-expression-determined.webp";
-import vesperUrl from "@moonwitness/assets/illustrations/riot-universe/characters/vesper-ink-portrait.webp";
-import walterUrl from "@moonwitness/assets/illustrations/riot-universe/characters/walter-white-expression-calm.webp";
+import bgClassroomUrl from "@moonwitness/assets/illustrations/crayon-pack/backgrounds/bg-crayon-classroom.webp";
+import bgSketchbookUrl from "@moonwitness/assets/illustrations/crayon-pack/backgrounds/bg-crayon-sketchbook.webp";
+import bgPlaygroundUrl from "@moonwitness/assets/illustrations/crayon-pack/backgrounds/bg-crayon-playground.webp";
+import bgExhibitionUrl from "@moonwitness/assets/illustrations/crayon-pack/backgrounds/bg-crayon-exhibition.webp";
+import mascotBuGuruUrl from "@moonwitness/assets/illustrations/crayon-pack/characters/mascot-bu-guru.webp";
+import kidRedUrl from "@moonwitness/assets/illustrations/crayon-pack/characters/kid-crayon-red.webp";
+import kidCyanUrl from "@moonwitness/assets/illustrations/crayon-pack/characters/kid-crayon-cyan.webp";
+import kidYellowUrl from "@moonwitness/assets/illustrations/crayon-pack/characters/kid-crayon-yellow.webp";
+import bossKertasUrl from "@moonwitness/assets/illustrations/crayon-pack/stickers/boss-kertas-raksasa.webp";
+import stampBintangUrl from "@moonwitness/assets/illustrations/crayon-pack/stickers/stamp-bintang-100.webp";
 import type { AiProviderStatus, ObservatoryPlanSnapshot, ObservatorySnapshot } from "../../types";
 import type { SseState, TabId } from "../observatory-shell/constants";
 import { RiotAudioEngine } from "../riot/riot-audio";
@@ -33,20 +35,20 @@ export interface RiotStageViewProps {
 }
 
 const BACKDROP_URLS: Record<RiotBackdrop, string> = {
-  rooftop: bgRooftopUrl,
-  alley: bgAlleyUrl,
-  dome: bgDomeUrl,
-  arcade: bgArcadeUrl,
+  classroom: bgClassroomUrl,
+  sketchbook: bgSketchbookUrl,
+  playground: bgPlaygroundUrl,
+  exhibition: bgExhibitionUrl,
 };
 
 const PORTRAIT_URLS: Record<PortraitKey, string> = {
-  "kuro-excited": kuroExcitedUrl,
-  "kuro-determined": kuroDeterminedUrl,
-  vesper: vesperUrl,
-  walter: walterUrl,
+  "bu-guru": mascotBuGuruUrl,
+  "kid-red": kidRedUrl,
+  "kid-cyan": kidCyanUrl,
+  "kid-yellow": kidYellowUrl,
 };
 
-const CALLOUT_WORDS = ["ROUTE ZAP!", "200 BOOST!!", "HYPER LINK!", "ALL-OUT!!", "PROOF SEAL!"];
+const CALLOUT_WORDS = ["DALAM GARIS!", "BINTANG 100!!", "CRAYON BOOST!", "PAMERAN!!", "STEMPEL SAH!"];
 
 function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() =>
@@ -72,7 +74,7 @@ export function RiotStageView({
   onNavigateTab,
   onInspectTaskCode,
 }: RiotStageViewProps) {
-  const [backdrop, setBackdrop] = useState<RiotBackdrop>("rooftop");
+  const [backdrop, setBackdrop] = useState<RiotBackdrop>("classroom");
   const [layout, setLayout] = useState<RiotLayoutMode>("war");
   const [riotFx, setRiotFx] = useState(true);
   const [camOn, setCamOn] = useState(true);
@@ -80,7 +82,7 @@ export function RiotStageView({
   const [beatOn, setBeatOn] = useState(false);
   const [vhsOn, setVhsOn] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [combo, setCombo] = useState(111);
+  const [combo, setCombo] = useState(() => activePlan?.done ?? 0);
   const [clashLogs, setClashLogs] = useState<RiotClashEntry[]>([]);
   const [nodeFilter, setNodeFilter] = useState<string | null>(null);
   const [hoveredNode, setHoveredNode] = useState<RiotNode | null>(null);
@@ -120,9 +122,11 @@ export function RiotStageView({
 
   // Preload backdrops & character portraits
   useEffect(() => {
-    const entries = [
+    const entries: Array<[string, string]> = [
       ...Object.entries(BACKDROP_URLS),
       ...Object.entries(PORTRAIT_URLS),
+      ["boss-kertas-raksasa", bossKertasUrl],
+      ["stamp-bintang-100", stampBintangUrl],
     ];
     for (const [key, src] of entries) {
       if (imagesRef.current[key]) continue;
@@ -212,13 +216,13 @@ export function RiotStageView({
     calloutsRef.current = [...calloutsRef.current.slice(-4), ...bursts];
 
     const targetTask = snapshot?.nextAction?.taskCode;
-    const squadSummary = `${graph.squadLive} active · Boss HP ${graph.bossHpRemainingPct}%`;
+    const squadSummary = `${graph.squadLive} crayon aktif · Sisa Gambar ${graph.bossHpRemainingPct}%`;
     setClashLogs((prev) => [
       {
         id: `clash-log-${Date.now()}-${nextCombo}`,
         at: new Date().toISOString(),
         combo: nextCombo,
-        headline: `ALL-OUT ATTACK on ${activePlan?.title ?? "WorkGraph"}`,
+        headline: `PAMERAN ALL-OUT di ${activePlan?.title ?? "Buku Gambar"}`,
         detail: squadSummary,
         taskCode: targetTask,
       },
@@ -252,11 +256,13 @@ export function RiotStageView({
         nowMs,
         backdropImg: imagesRef.current[backdrop] ?? null,
         portraits: {
-          "kuro-excited": imagesRef.current["kuro-excited"],
-          "kuro-determined": imagesRef.current["kuro-determined"],
-          vesper: imagesRef.current.vesper,
-          walter: imagesRef.current.walter,
+          "bu-guru": imagesRef.current["bu-guru"],
+          "kid-red": imagesRef.current["kid-red"],
+          "kid-cyan": imagesRef.current["kid-cyan"],
+          "kid-yellow": imagesRef.current["kid-yellow"],
         },
+        bossImg: imagesRef.current["boss-kertas-raksasa"] ?? null,
+        stampImg: imagesRef.current["stamp-bintang-100"] ?? null,
         callouts: calloutsRef.current,
         riotFx,
         camOn,
@@ -410,14 +416,14 @@ export function RiotStageView({
           ) : null}
 
           <div className="riot-canvas-hint">
-            Drag pan · Wheel zoom ({Math.round(camera.zoom * 100)}%) · Click node to focus/inspect
+            Geser kanvas · Scroll zoom ({Math.round(camera.zoom * 100)}%) · Klik crayon/tugas buat intip
           </div>
         </div>
 
         <LiveMangaFeed
           snapshot={snapshot}
           clashLogs={clashLogs}
-          avatarUrl={kuroExcitedUrl}
+          avatarUrl={mascotBuGuruUrl}
           nodeFilter={nodeFilter}
           onClearNodeFilter={() => setNodeFilter(null)}
           onInspectTaskCode={onInspectTaskCode}

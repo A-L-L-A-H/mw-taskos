@@ -56,8 +56,8 @@ function connectionVariant(sseState: SseState) {
 }
 
 function connectionLabel(sseState: SseState) {
-  if (sseState === "live") return "Connected";
-  if (sseState === "reconnecting") return "Reconnecting";
+  if (sseState === "live") return "Tersambung";
+  if (sseState === "reconnecting") return "Nyambung Ulang";
   return "Offline";
 }
 
@@ -77,7 +77,7 @@ function ConnectionRow({ sseState, aiStatus }: { sseState: SseState; aiStatus: A
       </StatusPill>
       {aiStatus?.baseUrl?.includes("3425") && (
         <StatusPill variant="magpie" size="sm" pulse aria-live="polite">
-          Local AI
+          Asisten Lokal
         </StatusPill>
       )}
     </div>
@@ -96,7 +96,7 @@ function WorkspaceSelect({
   return (
     <>
       <label htmlFor="workspace-select" className="obs-mono" style={{ marginRight: "0.35rem" }}>
-        WORKSPACE
+        KELAS
       </label>
       <select
         id="workspace-select"
@@ -105,10 +105,10 @@ function WorkspaceSelect({
         value={selectedWorkspace}
         onChange={(e) => void onChange(e.target.value)}
       >
-        <option value={ALL_VALUE}>ALL WORKSPACES ({workspaces.length || 1})</option>
+        <option value={ALL_VALUE}>SEMUA KELAS ({workspaces.length || 1})</option>
         {workspaces.map((w) => (
           <option key={w.path} value={w.path}>
-            {w.name} ({w.kind}{w.planIds.length ? ` · ${w.planIds.length} plans` : ""})
+            {w.name} ({w.kind}{w.planIds.length ? ` · ${w.planIds.length} buku` : ""})
           </option>
         ))}
       </select>
@@ -134,7 +134,7 @@ function PlanSelect({
         className="obs-mono"
         style={{ marginLeft: "0.75rem", marginRight: "0.35rem" }}
       >
-        PLAN
+        BUKU GAMBAR
       </label>
       <select
         id="plan-select"
@@ -143,7 +143,7 @@ function PlanSelect({
         value={selectedPlan}
         onChange={(e) => onChange(e.target.value)}
       >
-        <option value={ALL_VALUE}>ALL PLANS ({allLabelText(allPlansAggregate)})</option>
+        <option value={ALL_VALUE}>SEMUA BUKU ({allLabelText(allPlansAggregate)})</option>
         {plans.map((p) => (
           <option key={p.planId} value={p.planId}>
             {p.planId} ({p.done}/{p.total})
@@ -184,10 +184,10 @@ export function HeaderControls({ controls, actions }: Props) {
         onChange={onPlanChange}
       />
       <Button size="sm" variant="outline" disabled={busy} onClick={() => void onScanOs()}>
-        Scan OS
+        Absen OS
       </Button>
       <Button size="sm" variant="default" disabled={busy} onClick={() => void onReindex()}>
-        Reindex
+        Rapihin Index
       </Button>
       <AppearanceMenu
         mode={mode}

@@ -35,22 +35,22 @@ export const TAB_GROUPS: readonly TabGroup[] = [
 ];
 
 export const TAB_LABELS: Record<TabId, string> = {
-  flow: "Flow Board",
-  riot: "Riot Stage",
-  command: "Command Center",
-  timeline: "Plan → Proof Timeline",
-  swarm: "Swarm Board",
-  radar: "Agent & Service Radar",
-  intel: "WorkGraph Intelligence",
-  connect: "Proofs & Agent Connect",
-  reconciliation: "Reconciliation",
-  workgraph: "WorkGraph Map",
-  operations: "Lease & Agent Ops",
-  "proof-chain": "Proof Chain",
-  "workspace-atlas": "Workspace Atlas",
-  memory: "Memory Explorer",
-  governance: "Governance Board",
-  focus: "Focus Mode",
+  flow: "Meja Kerja (Flow)",
+  riot: "Pameran Riot",
+  command: "Papan Piket",
+  timeline: "Jejak Gambar",
+  swarm: "Kelas Swarm",
+  radar: "Absen 24 Crayon",
+  intel: "Buku Pintar",
+  connect: "Sambung Agen",
+  reconciliation: "Cek Ulang",
+  workgraph: "Peta Garis",
+  operations: "Pinjam Crayon",
+  "proof-chain": "Rantai Stempel",
+  "workspace-atlas": "Peta Sekolah",
+  memory: "Laci Ingatan",
+  governance: "Tata Tertib",
+  focus: "Mode Fokus",
 };
 
 export interface Toast {

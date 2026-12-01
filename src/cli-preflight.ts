@@ -126,9 +126,9 @@ export function runPreflightCheck(
 
 function formatPreflightText(res: PreflightResult): string {
   const lines = [
-    `Preflight: ${res.ok ? "PASS" : "BLOCKED"} · ${res.changedFiles.length} file(s), ` +
-      `${res.impactedTasks.length} impacted task(s), ${res.criticalPathNodes.length} critical-path, ` +
-      `${res.pitfalls.length} pitfall(s)`,
+    `Preflight (Cek Rautan): ${res.ok ? "PASS" : "BLOCKED"} · ${res.changedFiles.length} file disentuh, ` +
+      `${res.impactedTasks.length} tugas kena imbas, ${res.criticalPathNodes.length} jalur kritis, ` +
+      `${res.pitfalls.length} jebakan lama`,
   ];
   for (const warning of res.warnings) {
     lines.push(`  ! ${warning}`);

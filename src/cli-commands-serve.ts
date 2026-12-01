@@ -83,8 +83,7 @@ async function probeHealthUrl(url: string): Promise<boolean> {
   }
 }
 
-function openBrowserIfRequested(url: string, shouldOpen: boolean): void {
-  if (!shouldOpen) return;
+export function openBrowserUrl(url: string): void {
   if (process.platform === "win32") {
     spawnSync("cmd.exe", ["/c", "start", "", url], { stdio: "ignore", windowsHide: true });
   } else if (process.platform === "darwin") {
@@ -92,6 +91,11 @@ function openBrowserIfRequested(url: string, shouldOpen: boolean): void {
   } else {
     spawnSync("xdg-open", [url], { stdio: "ignore" });
   }
+}
+
+function openBrowserIfRequested(url: string, shouldOpen: boolean): void {
+  if (!shouldOpen) return;
+  openBrowserUrl(url);
 }
 
 async function checkAlreadyRunning(url: string, args: ParsedArgs, json: boolean): Promise<boolean> {

@@ -9,10 +9,10 @@ export interface FlowLane {
 }
 
 const LANE_TITLES: Record<FlowLaneId, string> = {
-  ready: "Ready",
-  claimed: "Claimed",
-  verifying: "Verifying",
-  sealed: "Sealed",
+  ready: "Siap Diwarnai",
+  claimed: "Lagi Dipegang",
+  verifying: "Dicek Bu Guru",
+  sealed: "Stempel Bintang 100",
 };
 
 export function laneOf(task: ObservatoryTaskRow): FlowLaneId {

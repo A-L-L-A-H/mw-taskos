@@ -94,9 +94,10 @@ export async function cmdDoctor(repoRoot: string, json: boolean): Promise<void> 
   ];
 
   const ok = checks.every((c) => c.ok);
-  out(
-    json ? { ok, checks } : checks.map((c) => `${c.ok ? "PASS" : "FAIL"} ${c.name} — ${c.detail}`).join("\n"),
-    json
-  );
+  const textReport = [
+    `Cek Kesehatan Kelas (doctor): ${ok ? "PASS — semua meja & crayon sehat!" : "FAIL — ada barang yang perlu dirapihin"}`,
+    ...checks.map((c) => `${c.ok ? "PASS" : "FAIL"} ${c.name} — ${c.detail}`),
+  ].join("\n");
+  out(json ? { ok, checks } : textReport, json);
   if (!ok) process.exitCode = 1;
 }

@@ -16,12 +16,12 @@ interface Props {
 type TelemetryFilter = "all" | "live" | "installed" | "ide" | "cli" | "orchestrator";
 
 const FILTER_OPTIONS: readonly { readonly id: TelemetryFilter; readonly label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "live", label: "Live Only" },
-  { id: "installed", label: "Installed" },
-  { id: "ide", label: "IDEs" },
-  { id: "cli", label: "CLIs" },
-  { id: "orchestrator", label: "Orchestrators" },
+  { id: "all", label: "Semua" },
+  { id: "live", label: "Lagi Mewarnai" },
+  { id: "installed", label: "Terpasang" },
+  { id: "ide", label: "IDE" },
+  { id: "cli", label: "CLI" },
+  { id: "orchestrator", label: "Orkestrator" },
 ];
 
 function formatRelativeTime(iso: string | undefined): string {
@@ -78,35 +78,35 @@ function HeroStrip({
   return (
     <div className="obs-telemetry-hero" role="region" aria-label="Coding agent telemetry summary">
       <div className="obs-telemetry-kpi" data-tone={liveAgents > 0 ? "live" : "default"}>
-        <span className="obs-telemetry-kpi-label">Live Agents</span>
+        <span className="obs-telemetry-kpi-label">Crayon Aktif</span>
         <strong className="obs-telemetry-kpi-value">{liveAgents}</strong>
-        <span className="obs-telemetry-kpi-sub">running right now</span>
+        <span className="obs-telemetry-kpi-sub">lagi mewarnai sekarang</span>
       </div>
       <div className="obs-telemetry-kpi" data-tone={sessions.length > 0 ? "accent" : "default"}>
-        <span className="obs-telemetry-kpi-label">Active Sessions</span>
+        <span className="obs-telemetry-kpi-label">Sesi Berjalan</span>
         <strong className="obs-telemetry-kpi-value">{sessions.length}</strong>
-        <span className="obs-telemetry-kpi-sub">process + heartbeat + lease</span>
+        <span className="obs-telemetry-kpi-sub">proses + detak jantung + izin</span>
       </div>
       <div className="obs-telemetry-kpi">
-        <span className="obs-telemetry-kpi-label">Models Active</span>
+        <span className="obs-telemetry-kpi-label">Otak / Model</span>
         <strong className="obs-telemetry-kpi-value">{distinctModels.length}</strong>
         <span className="obs-telemetry-kpi-sub" title={distinctModels.join(", ")}>
-          {distinctModels.slice(0, 2).join(", ") || "no model hint"}
+          {distinctModels.slice(0, 2).join(", ") || "belum ada model"}
         </span>
       </div>
       <div className="obs-telemetry-kpi">
-        <span className="obs-telemetry-kpi-label">Projects</span>
+        <span className="obs-telemetry-kpi-label">Kelas / Repo</span>
         <strong className="obs-telemetry-kpi-value">{distinctProjects.length}</strong>
         <span className="obs-telemetry-kpi-sub" title={distinctProjects.join(", ")}>
-          {distinctProjects.slice(0, 2).join(", ") || "idle workspace"}
+          {distinctProjects.slice(0, 2).join(", ") || "kelas lagi santai"}
         </span>
       </div>
       <div className="obs-telemetry-kpi">
-        <span className="obs-telemetry-kpi-label">PC Ecosystem</span>
+        <span className="obs-telemetry-kpi-label">Kotak 24 Crayon</span>
         <strong className="obs-telemetry-kpi-value">
           {installedAgents}/{ecosystem.length}
         </strong>
-        <span className="obs-telemetry-kpi-sub">coding agents detected</span>
+        <span className="obs-telemetry-kpi-sub">alat terabsen di PC</span>
       </div>
     </div>
   );
@@ -338,11 +338,11 @@ export function AgentTelemetryBoard({ ecosystem, sessions, onRefresh }: Props) {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search agent, model, project, session..."
+            placeholder="Cari crayon, model, kelas, sesi..."
             aria-label="Search coding agents, models, projects, or sessions"
           />
           <Button size="sm" variant="outline" disabled={syncing} onClick={() => void handleSyncAll()}>
-            {syncing ? "Syncing..." : "Sync Skills & MCP"}
+            {syncing ? "Lagi nyinkronin..." : "Bagi Buku & Skill"}
           </Button>
         </div>
       </div>
@@ -354,15 +354,15 @@ export function AgentTelemetryBoard({ ecosystem, sessions, onRefresh }: Props) {
       )}
 
       <Panel
-        title={`Live Coding Agent Sessions (${filteredSessions.length})`}
-        description="Real-time telemetry across running coding agents, models, active projects, and TaskOS leases"
+        title={`Crayon yang Lagi Aktif (${filteredSessions.length})`}
+        description="Pantau agen mana yang lagi mewarnai, pakai model apa, dan pegang halaman mana"
         surface="default"
         frame="scuffed"
       >
         {filteredSessions.length === 0 ? (
           <EmptyState
-            title="No matching active sessions"
-            description="Launch Qoder, WorkBuddy AI, Magpie, T3 Code, Claude, Codex, or send a TaskOS heartbeat to inspect live session telemetry."
+            title="Belum ada crayon yang nyoret"
+            description="Buka Qoder, WorkBuddy AI, Magpie, T3 Code, Claude, Codex, atau kirim heartbeat TaskOS biar kelihatan di sini."
           />
         ) : (
           <div className="obs-session-grid">
@@ -378,13 +378,13 @@ export function AgentTelemetryBoard({ ecosystem, sessions, onRefresh }: Props) {
       </Panel>
 
       <Panel
-        title={`Coding Agent Coverage Matrix (${filteredEcosystem.filter((a) => a.installed).length}/${filteredEcosystem.length} detected)`}
-        description="Auto-detected IDEs, CLIs & orchestrators wired into universal WorkGraph + Swarm"
+        title={`Daftar Kotak 24 Crayon (${filteredEcosystem.filter((a) => a.installed).length}/${filteredEcosystem.length} ketemu)`}
+        description="Semua IDE, CLI & orkestrator di PC kamu yang otomatis terabsen ke WorkGraph + Swarm"
         surface="default"
         frame="line"
       >
         {filteredEcosystem.length === 0 ? (
-          <EmptyState title="No agents match filter" description="Adjust the filter chips or search query." />
+          <EmptyState title="Gak ada crayon yang cocok" description="Coba ganti tombol filter atau kata pencariannya." />
         ) : (
           <div className="obs-grid-3">
             {filteredEcosystem.map((agent) => (

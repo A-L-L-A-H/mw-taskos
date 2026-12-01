@@ -35,10 +35,10 @@ export interface RiotHudProps {
 }
 
 const BACKDROPS: readonly { id: RiotBackdrop; label: string }[] = [
-  { id: "rooftop", label: "ROOFTOP" },
-  { id: "alley", label: "ALLEY" },
-  { id: "dome", label: "DOME" },
-  { id: "arcade", label: "ARCADE" },
+  { id: "classroom", label: "KELAS TK" },
+  { id: "sketchbook", label: "BUKU GAMBAR" },
+  { id: "playground", label: "TAMAN BERMAIN" },
+  { id: "exhibition", label: "PAMERAN RIOT" },
 ];
 
 const LAYOUTS: readonly { id: RiotLayoutMode; label: string }[] = [
@@ -79,8 +79,8 @@ export function RiotTopHud(props: {
       <div className="riot-hud-brand">
         <div className="riot-hud-brand-row">
           <span className="riot-on-air">ON AIR</span>
-          <span className="riot-brand-title">MOONWITNESS</span>
-          <span className="riot-brand-sub">RIOT OBSERVATORY</span>
+          <span className="riot-brand-title">TASKOS // 24 CRAYON</span>
+          <span className="riot-brand-sub">PAMERAN KELAS RIOT</span>
         </div>
         <div className="riot-chip-row">
           <span className="riot-chip riot-chip-lime">
@@ -103,7 +103,7 @@ export function RiotTopHud(props: {
 
       <div className="riot-hud-stat">
         <div className="riot-hud-stat-head">
-          <span className="riot-stat-label">BOSS HP</span>
+          <span className="riot-stat-label">SISA GAMBAR (BOSS HP)</span>
           <span className="riot-stat-value" style={{ color: "#ff2a85" }}>
             {bossRemain}%
           </span>
@@ -115,13 +115,13 @@ export function RiotTopHud(props: {
           />
         </div>
         <div className="riot-stat-meta">
-          {readyCount} ready · {nextCode ? `NEXT: ${nextCode}` : `${done}/${total} done`}
+          {readyCount} siap · {nextCode ? `LANJUT: ${nextCode}` : `${done}/${total} stempel`}
         </div>
       </div>
 
       <div className="riot-hud-stat">
         <div className="riot-hud-stat-head">
-          <span className="riot-stat-label">SQUAD</span>
+          <span className="riot-stat-label">CRAYON AKTIF</span>
           <span className="riot-stat-value" style={{ color: "#00f0ff" }}>
             {graph.squadLive}/{Math.max(1, graph.squadTotal)}
           </span>
@@ -136,13 +136,13 @@ export function RiotTopHud(props: {
           />
         </div>
         <div className="riot-stat-meta">
-          {topAgents.length > 0 ? topAgents.join(" · ") : "Scanning active sessions"}
+          {topAgents.length > 0 ? topAgents.join(" · ") : "Absen kotak crayon..."}
         </div>
       </div>
 
       <div className="riot-hud-stat">
         <div className="riot-hud-stat-head">
-          <span className="riot-stat-label">TURBO</span>
+          <span className="riot-stat-label">MESIN KELAS</span>
           <span className="riot-stat-value" style={{ color: "#7cff4d" }}>
             {onlineServices}/{Math.max(1, services.length)} SVC
           </span>
@@ -258,7 +258,7 @@ export function RiotToolbar(props: RiotHudProps) {
           type="button"
           className="riot-btn riot-btn-clash"
           onClick={onClash}
-          title="Trigger All-Out Attack burst!"
+          title="Bunyikan bel pameran All-Out Attack!"
         >
           CLASH!!
         </button>
@@ -288,12 +288,12 @@ export function RiotBottomDock(props: {
 }) {
   const { activePlan, graph, vhsOn, onToggleVhs, onNavigateTab } = props;
   const dockLinks: readonly { num: string; label: string; badge?: string; tab?: TabId }[] = [
-    { num: "1", label: "CINEMA", badge: `${graph.nodes.length}` },
-    { num: "2", label: "QUEST MAP", badge: `${graph.bossDone}/${graph.bossTotal}`, tab: "workgraph" },
-    { num: "3", label: "FLOW BOARD", tab: "flow" },
-    { num: "4", label: "CAST", badge: `${graph.squadTotal}`, tab: "radar" },
-    { num: "5", label: "SQUAD", badge: `${graph.squadLive}`, tab: "swarm" },
-    { num: "6", label: "PROOF CHAIN", tab: "proof-chain" },
+    { num: "1", label: "PAMERAN", badge: `${graph.nodes.length}` },
+    { num: "2", label: "PETA BUKU", badge: `${graph.bossDone}/${graph.bossTotal}`, tab: "workgraph" },
+    { num: "3", label: "MEWARNAI", tab: "flow" },
+    { num: "4", label: "ABSEN 24", badge: `${graph.squadTotal}`, tab: "radar" },
+    { num: "5", label: "KELAS SWARM", badge: `${graph.squadLive}`, tab: "swarm" },
+    { num: "6", label: "STEMPEL 100", tab: "proof-chain" },
   ];
 
   return (

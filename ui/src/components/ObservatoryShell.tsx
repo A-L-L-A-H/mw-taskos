@@ -3,7 +3,10 @@ import { Button } from "@moonwitness/ui/components/button";
 import { PageHeader } from "@moonwitness/ui/components/page-header";
 import { Progress } from "@moonwitness/ui/components/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@moonwitness/ui/components/tabs";
-import lockupUrl from "@moonwitness/assets/brand/moonwitness-lockup-dark.svg";
+import crayonLockupDarkUrl from "@moonwitness/assets/illustrations/crayon-pack/brand/crayon-lockup-dark.webp";
+import crayonLockupLightUrl from "@moonwitness/assets/illustrations/crayon-pack/brand/crayon-lockup-light.webp";
+import emptySketchbookUrl from "@moonwitness/assets/illustrations/crayon-pack/states/state-empty-sketchbook.webp";
+import { CrayonTour } from "./CrayonTour";
 import type {
   AiProviderStatus,
   DagNodeSnapshot,
@@ -346,47 +349,12 @@ export function ObservatoryShell(props: {
       </div>
 
       {showWelcome && (
-        <section
-          aria-label="First-Run Crayon Welcome"
-          style={{
-            margin: "0.75rem 0 1rem",
-            padding: "1rem 1.25rem",
-            borderRadius: "10px",
-            border: "1px solid var(--riot-cyan, #22d3ee)",
-            background: "rgba(15, 23, 42, 0.88)",
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "0.75rem",
-          }}
-        >
-          <div style={{ maxWidth: "46rem" }}>
-            <div style={{ fontWeight: 700, fontSize: "0.95rem", color: "#ffe600", marginBottom: "0.25rem" }}>
-              Halo Wali Kelas! Selamat datang di Buku Gambar 24 Crayon
-            </div>
-            <div style={{ fontSize: "0.85rem", opacity: 0.9, lineHeight: 1.45 }}>
-              Semua kotak crayon (24 coding agent &amp; IDE di PC kamu) sudah kita absen. Di sini setiap agen mewarnai
-              di dalam garis (strict write-ownership) biar gak ada drama coret-coret file tetangga. Coba buka{" "}
-              <strong>Riot Stage</strong> lalu pencet <strong>CLASH!!</strong> buat tes panggung!
-            </div>
-          </div>
-          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-            <Button
-              size="sm"
-              variant="magenta"
-              onClick={() => {
-                onTabChange("riot");
-                dismissWelcome();
-              }}
-            >
-              Buka Riot Stage
-            </Button>
-            <Button size="sm" variant="outline" onClick={dismissWelcome}>
-              Siap, Bu Guru! (Tutup)
-            </Button>
-          </div>
-        </section>
+        <CrayonTour
+          activeSwarmMembers={activeSwarmMembers}
+          workspaceCount={workspaces.length}
+          onOpenTab={onTabChange}
+          onDismiss={dismissWelcome}
+        />
       )}
 
       {!focusMode && tab !== "riot" && (
@@ -394,21 +362,26 @@ export function ObservatoryShell(props: {
           <div className="obs-page-header-wrap">
             <PageHeader
               title="TASKOS"
-              accentTitle="OBSERVATORY"
+              accentTitle="BUKU GAMBAR 24 CRAYON"
               accent="yellow"
               treatment="display"
               breadcrumbs={
                 <div className="obs-brand-crumb">
-                  <img src={lockupUrl} alt="MoonWitness" className="obs-lockup" />
+                  <img
+                    src={mode === "light" ? crayonLockupLightUrl : crayonLockupDarkUrl}
+                    alt="TaskOS Buku Gambar 24 Crayon"
+                    className="obs-lockup"
+                    style={{ maxHeight: "34px", width: "auto", borderRadius: "4px" }}
+                  />
                   <span className="obs-subtitle">
-                    {snapshot?.repoRoot ?? "discovering OS..."} ·{" "}
+                    {snapshot?.repoRoot ?? "lagi ngabsen kelas..."} ·{" "}
                     {snapshot?.generatedAt ? snapshot.generatedAt.slice(11, 19) + "Z" : ""}
                   </span>
                 </div>
               }
               description={
-                "Universal WorkGraph OS · " +
-                `${plans.length} Plans · ${workspaces.length} Workspaces · ${activeSwarmMembers} Swarm Agents`
+                "Mewarnai di dalam garis · " +
+                `${plans.length} Buku · ${workspaces.length} Kelas · ${activeSwarmMembers} Crayon Aktif`
               }
               actions={<HeaderControls controls={controls} actions={actions} />}
             />
@@ -454,35 +427,50 @@ export function ObservatoryShell(props: {
             marginBottom: "1rem",
             padding: "1.1rem 1.25rem",
             borderRadius: "10px",
-            border: "1px dashed rgba(255, 230, 0, 0.65)",
-            background: "rgba(15, 23, 42, 0.72)",
+            border: "2px dashed var(--riot-yellow, rgba(255, 230, 0, 0.75))",
+            background: "var(--riot-card, rgba(15, 23, 42, 0.8))",
+            color: "var(--riot-fg, #f8fafc)",
             display: "flex",
             flexWrap: "wrap",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: "0.75rem",
+            gap: "1rem",
           }}
         >
-          <div style={{ maxWidth: "44rem" }}>
-            <div style={{ fontWeight: 700, fontSize: "0.95rem", marginBottom: "0.25rem" }}>
-              Halaman buku gambarmu masih putih bersih nih, Guru!
-            </div>
-            <div style={{ fontSize: "0.85rem", opacity: 0.88, marginBottom: "0.5rem" }}>
-              Kotak crayon 24 warna sudah siap di meja, masa anak-anak kelas disuruh bengong doang? Yuk bikin halaman
-              rencana pertama biar mereka mulai mewarnai di dalam garis:
-            </div>
-            <code
+          <div style={{ display: "flex", alignItems: "center", gap: "1rem", flex: "1 1 28rem" }}>
+            <img
+              src={emptySketchbookUrl}
+              alt="Buku Gambar Masih Putih Bersih"
               style={{
-                display: "inline-block",
-                padding: "0.3rem 0.55rem",
-                borderRadius: "6px",
-                background: "rgba(0, 0, 0, 0.45)",
-                color: "var(--riot-cyan, #22d3ee)",
-                fontSize: "0.8rem",
+                width: "84px",
+                height: "84px",
+                borderRadius: "8px",
+                objectFit: "cover",
+                border: "2px solid var(--riot-border-strong, #475569)",
+                flexShrink: 0,
               }}
-            >
-              {initSampleCmd}
-            </code>
+            />
+            <div>
+              <div style={{ fontWeight: 700, fontSize: "0.95rem", marginBottom: "0.25rem" }}>
+                Halaman buku gambarmu masih putih bersih nih, Guru!
+              </div>
+              <div style={{ fontSize: "0.85rem", opacity: 0.88, marginBottom: "0.5rem" }}>
+                Kotak crayon 24 warna sudah siap di meja, masa anak-anak kelas disuruh bengong doang? Yuk bikin halaman
+                rencana pertama biar mereka mulai mewarnai di dalam garis:
+              </div>
+              <code
+                style={{
+                  display: "inline-block",
+                  padding: "0.3rem 0.55rem",
+                  borderRadius: "6px",
+                  background: "rgba(0, 0, 0, 0.45)",
+                  color: "var(--riot-cyan, #22d3ee)",
+                  fontSize: "0.8rem",
+                }}
+              >
+                {initSampleCmd}
+              </code>
+            </div>
           </div>
           <Button size="sm" variant="default" onClick={handleCopyInitCmd}>
             {copiedInitCmd ? "Tersalin! Paste di terminal" : "Copy Command Init"}
@@ -495,7 +483,7 @@ export function ObservatoryShell(props: {
           <Progress
             value={activePlan.done}
             max={Math.max(1, activePlan.total)}
-            label={`${activePlan.title} — ${activePlan.done}/${activePlan.total} Tasks Sealed`}
+            label={`${activePlan.title} — ${activePlan.done}/${activePlan.total} Tugas Disegel Bintang 100`}
             showValue
             variant={activePlan.pct === 100 ? "success" : "cyan"}
             size="md"

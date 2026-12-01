@@ -1,3 +1,4 @@
+import stampBintangUrl from "@moonwitness/assets/illustrations/crayon-pack/stickers/stamp-bintang-100.webp";
 import type { ObservatoryPlanSnapshot, ObservatoryTaskRow } from "../../types";
 import "../../styles/flow-board.css";
 import { buildLanes, laneOf, type FlowLane, type FlowLaneId } from "../../lib/flowLanes";
@@ -33,7 +34,7 @@ function FlowCard({ laneId, task, changed, blocked, onSelect }: {
       <span className="obs-flow-card-title">{task.title}</span>
       <span className="obs-flow-card-meta">
         {task.status}
-        {task.attempts > 0 ? ` · try ${task.attempts}` : ""}
+        {task.attempts > 0 ? ` · coba ke-${task.attempts}` : ""}
       </span>
     </button>
   );
@@ -45,7 +46,7 @@ function LaneBody({ lane, changedTaskCodes, onSelectTask }: {
   readonly onSelectTask?: (task: ObservatoryTaskRow) => void;
 }) {
   if (lane.tasks.length === 0) {
-    return <p className="obs-flow-empty">Empty</p>;
+    return <p className="obs-flow-empty">Kosong kinclong</p>;
   }
   return (
     lane.tasks.map((task) => {
@@ -76,7 +77,16 @@ function Lane({ lane, changedTaskCodes, onSelectTask }: {
   return (
     <section className="obs-flow-lane" key={id} data-lane={id} role="listitem">
       <header className="obs-flow-lane-head">
-        <span className="obs-flow-lane-title">{title}</span>
+        <span className="obs-flow-lane-title" style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+          {id === "sealed" ? (
+            <img
+              src={stampBintangUrl}
+              alt="Stempel 100"
+              style={{ width: "18px", height: "18px", borderRadius: "50%", border: "1.5px solid #07080d" }}
+            />
+          ) : null}
+          {title}
+        </span>
         <span className="obs-flow-lane-count">{count}</span>
       </header>
       <div className="obs-flow-lane-body">
