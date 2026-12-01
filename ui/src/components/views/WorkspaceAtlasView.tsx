@@ -25,7 +25,7 @@ function filterEntries(entries: readonly WorkspaceRegistryEntry[], query: string
 function ScanButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
   return (
     <Button size="xs" variant="outline" disabled={busy} onClick={onClick}>
-      Scan OS
+      Absen OS
     </Button>
   );
 }
@@ -39,8 +39,8 @@ function EntryGrid({ entries, activeWorkspace, busy, onSelect }: {
   if (entries.length === 0) {
     return (
       <EmptyState
-        title="No workspace entries"
-        description="Run Scan OS to discover local workspaces, or adjust the filter."
+        title="Belum ada ruang kelas ketemu"
+        description="Klik Absen OS untuk cari repo lokal, atau ubah kata filternya."
         headingLevel={3}
       />
     );
@@ -69,14 +69,14 @@ export function WorkspaceAtlasView({ registry, activeWorkspace, onRefresh }: Pro
   return (
     <div className="obs-workspace-atlas" style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
       <Panel
-        title={`Workspace Atlas (${entries.length} entries)`}
-        description={`Active: ${activeWorkspace || "none"} · Registry updated ${registry?.updatedAt ?? "unknown"}`}
+        title={`Peta Sekolah & Kelas (${entries.length} ruang)`}
+        description={`Aktif: ${activeWorkspace || "belum pilih"} · Update ${registry?.updatedAt ?? "belum diketahui"}`}
         surface="default"
         frame="scuffed"
         actions={
           <ScanButton
             busy={busy}
-            onClick={() => void postRegistry("Scan OS", "/api/registry/scan")}
+            onClick={() => void postRegistry("Absen OS", "/api/registry/scan")}
           />
         }
       >
@@ -85,12 +85,12 @@ export function WorkspaceAtlasView({ registry, activeWorkspace, onRefresh }: Pro
 
         <div className="obs-atlas-filters">
           <Input
-            placeholder="Filter by path, name, or kind..."
+            placeholder="Cari folder, nama kelas, atau jenis..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             style={{ width: "min(100%, 22rem)" }}
           />
-          <span className="obs-card-meta">{visible.length}/{entries.length} shown</span>
+          <span className="obs-card-meta">{visible.length}/{entries.length} tampil</span>
         </div>
 
         <EntryGrid

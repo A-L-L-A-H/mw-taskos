@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { TabsContent } from "@moonwitness/ui/components/tabs";
 import type {
   AiProviderStatus,
@@ -8,24 +8,34 @@ import type {
   ObservatoryTaskRow,
   WorkspaceRegistryEntry,
 } from "../../types";
+import { SkeletonRows } from "../ChangePulse";
 import { TaskDrawer } from "../command-view/TaskDrawer";
-import { CommandView } from "../views/CommandView";
 import { FlowBoard } from "../views/FlowBoard";
-import { RiotStageView } from "../views/RiotStageView";
-import { TimelineView } from "../views/TimelineView";
-import { IntelligenceView } from "../views/IntelligenceView";
-import { ProofsAndConnectView } from "../views/ProofsAndConnectView";
-import { SwarmView } from "../views/SwarmView";
-import { RadarView } from "../views/RadarView";
-import { WorkGraphView } from "../views/WorkGraphView";
-import { OperationsView } from "../views/OperationsView";
-import { ReconciliationView } from "../views/ReconciliationView";
-import { ProofChainView } from "../views/ProofChainView";
-import { WorkspaceAtlasView } from "../views/WorkspaceAtlasView";
-import { MemoryExplorerView } from "../views/MemoryExplorerView";
-import { GovernanceView } from "../views/GovernanceView";
-import { FocusModeView } from "../views/FocusModeView";
 import { ALL_VALUE, type SseState, type TabId } from "./constants";
+
+const RiotStageView = lazy(() => import("../views/RiotStageView").then((m) => ({ default: m.RiotStageView })));
+const CommandView = lazy(() => import("../views/CommandView").then((m) => ({ default: m.CommandView })));
+const TimelineView = lazy(() => import("../views/TimelineView").then((m) => ({ default: m.TimelineView })));
+const IntelligenceView = lazy(() => import("../views/IntelligenceView").then((m) => ({ default: m.IntelligenceView })));
+const ProofsAndConnectView = lazy(() =>
+  import("../views/ProofsAndConnectView").then((m) => ({ default: m.ProofsAndConnectView })),
+);
+const SwarmView = lazy(() => import("../views/SwarmView").then((m) => ({ default: m.SwarmView })));
+const RadarView = lazy(() => import("../views/RadarView").then((m) => ({ default: m.RadarView })));
+const WorkGraphView = lazy(() => import("../views/WorkGraphView").then((m) => ({ default: m.WorkGraphView })));
+const OperationsView = lazy(() => import("../views/OperationsView").then((m) => ({ default: m.OperationsView })));
+const ReconciliationView = lazy(() =>
+  import("../views/ReconciliationView").then((m) => ({ default: m.ReconciliationView })),
+);
+const ProofChainView = lazy(() => import("../views/ProofChainView").then((m) => ({ default: m.ProofChainView })));
+const WorkspaceAtlasView = lazy(() =>
+  import("../views/WorkspaceAtlasView").then((m) => ({ default: m.WorkspaceAtlasView })),
+);
+const MemoryExplorerView = lazy(() =>
+  import("../views/MemoryExplorerView").then((m) => ({ default: m.MemoryExplorerView })),
+);
+const GovernanceView = lazy(() => import("../views/GovernanceView").then((m) => ({ default: m.GovernanceView })));
+const FocusModeView = lazy(() => import("../views/FocusModeView").then((m) => ({ default: m.FocusModeView })));
 
 export interface ViewProps {
   readonly snapshot: ObservatorySnapshot | null;
@@ -276,7 +286,7 @@ export function TabPanels({ views }: { views: ViewProps }) {
     onNavigateTab, onInspectTaskCode,
   } = views;
   return (
-    <>
+    <Suspense fallback={<SkeletonRows rows={4} label="Membuka halaman kelas..." />}>
       <FlowPanel activePlan={activePlan} changedTaskCodes={changedTaskCodes} />
       <TabsContent value="riot">
         <RiotStageView
@@ -316,7 +326,7 @@ export function TabPanels({ views }: { views: ViewProps }) {
       <MemoryPanel snapshot={snapshot} />
       <GovernancePanel activePlan={activePlan} />
       <FocusPanel snapshot={snapshot} focusMode={focusMode} onToggleFocusMode={onToggleFocusMode} />
-    </>
+    </Suspense>
   );
 }
 

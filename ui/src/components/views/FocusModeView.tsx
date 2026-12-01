@@ -42,17 +42,17 @@ export function FocusModeView({ snapshot, focusMode, onToggleFocusMode }: Props)
   return (
     <div className={`obs-focus-mode${compact ? " obs-focus-mode--compact" : ""}`} data-focus={focusMode}>
       <Panel
-        title={`Focus Mode · Monitor Wall (${tiles.length} tiles)`}
-        description="Snapshot-only signals. This view does not start any request beyond the shell SSE feed."
+        title={`Mode Fokus · Dinding Pantau (${tiles.length} panel)`}
+        description="Sinyal langsung dari snapshot SSE — tanpa bikin request tambahan ke server."
         surface="default"
         frame="scuffed"
         actions={
           <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
             <Button size="xs" variant="outline" onClick={toggleCompact}>
-              {compact ? "Show details" : "Hide details"}
+              {compact ? "Tampilkan Detail" : "Sembunyikan Detail"}
             </Button>
             <Button size="xs" variant="default" onClick={onToggleFocusMode}>
-              {focusMode ? "Exit focus" : "Enter focus"}
+              {focusMode ? "Keluar Mode Fokus" : "Masuk Mode Fokus"}
             </Button>
           </div>
         }

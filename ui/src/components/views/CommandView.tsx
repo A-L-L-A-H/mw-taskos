@@ -84,8 +84,8 @@ export function CommandView({
 
       <div className="obs-grid-2">
         <Panel
-          title={`Task WorkGraph (${visibleTasks.length})`}
-          description="Click any task to inspect its dependencies, owner allowlist & URN"
+          title={`Peta Tugas & Garis (${visibleTasks.length})`}
+          description="Klik tugas mana saja buat intip dependensi, garis batas file, & URN"
           surface="default"
           frame="line"
         >
@@ -93,7 +93,7 @@ export function CommandView({
             className="obs-task-toolbar"
             filters={
               <Input
-                placeholder="Filter by code, title, or owned file..."
+                placeholder="Cari kode tugas, judul, atau file jatah..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -126,13 +126,13 @@ export function CommandView({
         </Panel>
 
         <Panel
-          title={`Live AI Agents & Leases (${leases.length} active)`}
-          description="Running runtimes + SQLite leases + heartbeat telemetry"
+          title={`Crayon Aktif & Izin Garis (${leases.length} dipegang)`}
+          description="Agen yang lagi nyoret + kunci SQLite + detak jantung kelas"
           surface="default"
           frame="line"
           actions={
             <Button size="xs" variant="outline" onClick={() => onReap()}>
-              Reap Expired
+              Bangunin yang Ketiduran
             </Button>
           }
         >

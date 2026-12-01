@@ -32,14 +32,14 @@ function EventRow({ event }: { event: ObservatoryTimelineEvent }) {
 function EventList({ events }: Pick<Props, "events">) {
   return (
     <Panel
-      title={`Plan → Proof Timeline (${events.length})`}
-      description="Chronological evidence from heartbeats, leases, proof seals, and artifacts."
+      title={`Jejak Gambar → Stempel 100 (${events.length})`}
+      description="Urutan kronologis dari detak jantung agen, izin crayon, stempel bukti, & artefak."
       surface="default"
       frame="scuffed"
     >
       <div className="obs-list">
         {events.length === 0 ? (
-          <span className="obs-card-meta">No execution evidence recorded.</span>
+          <span className="obs-card-meta">Belum ada bukti coretan yang tercatat.</span>
         ) : (
           events.map((event) => <EventRow key={event.id} event={event} />)
         )}
@@ -58,7 +58,7 @@ function ArtifactRow({ artifact }: { artifact: ObservatoryArtifact }) {
         <div className="obs-card-meta">{hash}… · {artifact.size} bytes</div>
       </div>
       <span className="obs-card-meta">
-        {artifact.taskCode ?? artifact.planId ?? "unlinked"}
+        {artifact.taskCode ?? artifact.planId ?? "belum dikaitkan"}
       </span>
     </div>
   );
@@ -67,13 +67,13 @@ function ArtifactRow({ artifact }: { artifact: ObservatoryArtifact }) {
 function ArtifactList({ artifacts }: Pick<Props, "artifacts">) {
   return (
     <Panel
-      title={`Artifact Bridge (${artifacts.length})`}
-      description="Hashed files discovered under the canonical .plan directory."
+      title={`Rak Karya & Artefak (${artifacts.length})`}
+      description="File ber-hash di dalam folder resmi .plan."
       surface="default"
     >
       <div className="obs-list">
         {artifacts.length === 0 ? (
-          <span className="obs-card-meta">No linked artifacts found.</span>
+          <span className="obs-card-meta">Belum ada karya yang tersimpan.</span>
         ) : (
           artifacts.slice(0, 40).map((artifact) => (
             <ArtifactRow key={artifact.id} artifact={artifact} />

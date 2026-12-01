@@ -44,8 +44,8 @@ export function OperationsShell({
   return (
     <div className="obs-operations-view" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <Panel
-        title={`Lease and Agent Operations (${annotated.length} leases, ${heartbeats.length} heartbeats)`}
-        description={`Snapshot time ${generatedAt}. Stale means expiresAt is before the snapshot time.`}
+        title={`Pinjam Crayon & Detak Jantung (${annotated.length} izin, ${heartbeats.length} absen)`}
+        description={`Waktu snapshot ${generatedAt}. Crayon ngantuk artinya izin pegang file sudah lewat batas waktu.`}
         surface="default"
         frame="scuffed"
         actions={

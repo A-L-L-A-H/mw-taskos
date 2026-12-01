@@ -103,10 +103,10 @@ export function GovernanceView({ plan }: Props) {
   return (
     <div className="obs-governance" style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
       <Panel
-        title={`Governance Gate Board (${visible.length}/${tasks.length} tasks)`}
+        title={`Papan Tata Tertib Kelas (${visible.length}/${tasks.length} tugas)`}
         description={
-          "Read-only task governance: scope, verify commands, invariants, delivery stage, " +
-          "and owner allowlists. No approval or promotion controls are present."
+          "Aturan main baca-saja: garis batas file, perintah cek kerapian, pantangan, tahap kirim, " +
+          "dan daftar pemilik sah. Gak ada tombol curang."
         }
         surface="default"
         frame="scuffed"
@@ -119,8 +119,8 @@ export function GovernanceView({ plan }: Props) {
         />
         {visible.length === 0 ? (
           <EmptyState
-            title="No tasks match the governance filters"
-            description="Select a plan with tasks or adjust the gate filter."
+            title="Gak ada tugas yang cocok sama filter tata tertib"
+            description="Pilih buku gambar yang ada tugasnya atau ubah filter gerbang."
             headingLevel={3}
           />
         ) : (

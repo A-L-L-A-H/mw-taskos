@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@moonwitness/ui/compon
 import crayonLockupDarkUrl from "@moonwitness/assets/illustrations/crayon-pack/brand/crayon-lockup-dark.webp";
 import crayonLockupLightUrl from "@moonwitness/assets/illustrations/crayon-pack/brand/crayon-lockup-light.webp";
 import emptySketchbookUrl from "@moonwitness/assets/illustrations/crayon-pack/states/state-empty-sketchbook.webp";
+import { CrayonMark } from "./CrayonIcons";
 import { CrayonTour } from "./CrayonTour";
 import type {
   AiProviderStatus,
@@ -314,10 +315,11 @@ export function ObservatoryShell(props: {
 
       <div className="obs-focus-toggle obs-top-utility">
         <div className="obs-top-utility-brand">
+          <CrayonMark size={18} />
           <span className="obs-top-on-air">ON AIR</span>
-          <span>TASKOS RIOT OS</span>
+          <span>TASKOS // 24 CRAYON</span>
           <span style={{ color: "var(--riot-cyan)" }}>
-            {plans.length} Plans · {workspaces.length} Workspaces · {activeSwarmMembers} Swarm
+            {plans.length} Buku · {workspaces.length} Kelas · {activeSwarmMembers} Swarm
           </span>
         </div>
         <div className="obs-top-utility-actions">
@@ -327,13 +329,13 @@ export function ObservatoryShell(props: {
             onClick={onToggleFocusMode}
             aria-pressed={focusMode}
           >
-            {focusMode ? "Focus Mode: ON" : "Focus Mode: OFF"}
+            {focusMode ? "Mode Fokus: ON" : "Mode Fokus: OFF"}
           </Button>
           <Button
             size="sm"
             variant="outline"
             onClick={() => setPaletteOpen(true)}
-            title="Open Command Palette (Ctrl+K / Cmd+K)"
+            title="Buka Command Palette (Ctrl+K / Cmd+K)"
           >
             ⌘K Palette
           </Button>
@@ -341,9 +343,9 @@ export function ObservatoryShell(props: {
             size="sm"
             variant={tab === "riot" ? "magenta" : "outline"}
             onClick={() => onTabChange(tab === "riot" ? "flow" : "riot")}
-            title="Switch to Persona-5 Riot Observatory Stage"
+            title="Buka Panggung Pameran Riot ala Persona-5"
           >
-            {tab === "riot" ? "Riot Stage: ON" : "Riot Stage"}
+            {tab === "riot" ? "Pameran Riot: ON" : "Pameran Riot"}
           </Button>
         </div>
       </div>

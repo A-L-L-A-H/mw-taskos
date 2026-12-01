@@ -141,7 +141,7 @@ export function IntelligenceView({ aiStatus, activePlanId, onRefreshStatus }: Pr
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <Panel
-        title="Local WorkGraph Intelligence Advisor"
+        title="Asisten Buku Pintar Lokal (WorkGraph Advisor)"
         description={description}
         surface="default"
         frame="scuffed"

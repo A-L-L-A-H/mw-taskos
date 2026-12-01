@@ -47,8 +47,8 @@ function ServicePanel({ services }: Pick<Props, "services">) {
   const onlineCount = services.filter((service) => service.online).length;
   return (
     <Panel
-      title={`Loopback Service Radar (${onlineCount}/${services.length} online)`}
-      description="Zero-config 127.0.0.1 probe across RockSoul, MoonWitness daemons, Ollama, and Verdaccio"
+      title={`Radar Mesin Lokal (${onlineCount}/${services.length} nyala)`}
+      description="Absen otomatis 127.0.0.1 ke RockSoul, MoonWitness daemon, Ollama, dan Verdaccio"
       surface="default"
       frame="scuffed"
     >
@@ -68,7 +68,7 @@ function RepoRow({ repo }: { repo: WorkspaceRepoState }) {
         <div className="obs-card-meta">{repo.branch}</div>
       </div>
       <StatusPill variant={clean ? "clean" : "dirty"} size="sm" pulse={!clean}>
-        {clean ? "CLEAN" : `${repo.dirtyCount} dirty`}
+        {clean ? "BERSIH" : `${repo.dirtyCount} nyoret`}
       </StatusPill>
     </div>
   );
@@ -78,8 +78,8 @@ function RepoPanel({ repos }: Pick<Props, "repos">) {
   const dirtyRepos = repos.filter((repo) => repo.dirtyCount > 0).length;
   return (
     <Panel
-      title={`Workspace Git Radar (${repos.length} repos, ${dirtyRepos} dirty)`}
-      description="Live branch & uncommitted state across all auto-discovered repositories"
+      title={`Radar Meja Git (${repos.length} kelas, ${dirtyRepos} lagi dicoret)`}
+      description="Pantau cabang Git & perubahan belum di-commit di semua repo yang ketemu"
       surface="default"
       frame="line"
     >

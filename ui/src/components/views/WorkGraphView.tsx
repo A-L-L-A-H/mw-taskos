@@ -36,14 +36,12 @@ export function WorkGraphView({ plan, dag, cycles, criticalPathIds }: Props) {
 
   if (!plan) return <EmptyPlanPanel />;
 
-  const description = `DAG visualization: ${dag.length} nodes, ${cycles.length} cycle${
-    cycles.length !== 1 ? "s" : ""
-  }, ${criticalPathIds.length} on critical path`;
+  const description = `Peta DAG: ${dag.length} halaman, ${cycles.length} putaran buntu, ${criticalPathIds.length} di jalur Boss`;
 
   return (
     <div className="obs-workgraph-view" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <Panel
-        title={`WorkGraph Dependency Map — ${plan.planId} (${tasks.length} tasks)`}
+        title={`Peta Garis & Dependensi — ${plan.planId} (${tasks.length} tugas)`}
         description={description}
         surface="default"
         frame="scuffed"

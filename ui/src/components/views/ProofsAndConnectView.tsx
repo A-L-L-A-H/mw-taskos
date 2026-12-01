@@ -14,13 +14,13 @@ interface Props {
 function ProofList({ proofs }: Pick<Props, "proofs">) {
   return (
     <Panel
-      title={`DAG-Merkle Proofs (${proofs.length})`}
-      description="Cryptographic task completion ledger"
+      title={`Stempel Bintang 100 (${proofs.length})`}
+      description="Catatan kelulusan kriptografis DAG-Merkle"
       surface="default"
     >
       <div className="obs-list">
         {proofs.length === 0 ? (
-          <span className="obs-card-meta">No proof envelopes sealed yet.</span>
+          <span className="obs-card-meta">Belum ada amplop stempel yang disegel.</span>
         ) : (
           proofs.map((proof) => (
             <div key={proof.envelope_sha256} className="obs-row">
@@ -45,13 +45,13 @@ function ProofList({ proofs }: Pick<Props, "proofs">) {
 function EpisodeList({ episodes }: Pick<Props, "episodes">) {
   return (
     <Panel
-      title={`Episodic Memory & Pitfalls (${episodes.length})`}
-      description="Failure reasons & fixes stored in SQLite Brain"
+      title={`Laci Pelajaran & Jebakan (${episodes.length})`}
+      description="Catatan salah coret & cara benerinnya di SQLite Brain"
       surface="default"
     >
       <div className="obs-list">
         {episodes.length === 0 ? (
-          <span className="obs-card-meta">No failure or fix episodes recorded.</span>
+          <span className="obs-card-meta">Belum ada catatan pelajaran yang tersimpan.</span>
         ) : (
           episodes.map((episode, idx) => (
             <div key={`${episode.recorded_at}-${idx}`} className="obs-row">
@@ -116,24 +116,24 @@ export function ProofsAndConnectView({ proofs, episodes, repoRoot, serverUrl }: 
         <EpisodeList episodes={episodes} />
       </div>
       <Panel
-        title="Universal Swarm, Skill Templates & Agent Connect (Any Vendor)"
+        title="Colokan Swarm, Buku Skill & Sambung 24 Agen (Lintas Vendor)"
         description={
-          "Auto-provisions detected agents (~/.agents, ~/.gemini, ~/.claude, ~/.codex, " +
-          "~/.kiro, ~/.xkcode, ~/.qoder, etc.) via `plan-taskos setup`"
+          "Otomatis ngenalin agen (~/.agents, ~/.gemini, ~/.claude, ~/.codex, " +
+          "~/.kiro, ~/.xkcode, ~/.qoder, dll) lewat `plan-taskos setup`"
         }
         surface="default"
         frame="scuffed"
       >
         <div className="obs-grid-2">
           <ConfigBlock
-            title="Standard MCP Config (Any Compatible Client)"
+            title="Config MCP Standar (Cocok Semua IDE/Agen)"
             value={mcpSnippet}
-            label="Copy MCP"
+            label="Salin MCP"
           />
           <ConfigBlock
-            title={`Universal Swarm & Setup CLI (${serverUrl})`}
+            title={`Perintah Kelas Swarm & Setup (${serverUrl})`}
             value={swarmCmd}
-            label="Copy Swarm"
+            label="Salin Swarm"
           />
         </div>
         <pre className="obs-pre">{setupCmd}</pre>

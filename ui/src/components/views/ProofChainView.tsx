@@ -20,8 +20,8 @@ export function ProofChainView({ proofs, plans, selectedPlan }: Props) {
   return (
     <div className="obs-proof-chain" style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
       <Panel
-        title={`Proof Chain Explorer (${rows.length} shown)`}
-        description="Read-only DAG-Merkle proof detail from /api/proofs. Select a plan to load verified envelopes."
+        title={`Rantai Stempel Bintang 100 (${rows.length} tampil)`}
+        description="Detail bukti DAG-Merkle baca-saja dari /api/proofs. Pilih buku gambar untuk cek segel sah."
         surface="default"
         frame="scuffed"
       >
@@ -37,13 +37,13 @@ export function ProofChainView({ proofs, plans, selectedPlan }: Props) {
           onPlanChange={chain.setPlanFilter}
           onTaskChange={chain.setTaskFilter}
         />
-        {error && <ErrorState title="Proof detail failed" description={error} />}
+        {error && <ErrorState title="Gagal buka detail stempel" description={error} />}
         <ProofChainTable rows={rows} freshProofKeys={chain.freshProofKeys} />
       </Panel>
       {data && (
         <Panel
-          title="Envelope detail"
-          description="Allowlisted fields only. Raw evidence is redacted server-side before it reaches this view."
+          title="Isi Amplop Stempel"
+          description="Cuma field resmi yang boleh tampil. Data sensitif sudah disaring server sebelum sampai ke sini."
           surface="default"
           frame="line"
         >

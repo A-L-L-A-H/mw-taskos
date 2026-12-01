@@ -13,8 +13,8 @@ interface Props {
 export function MemoryEpisodesPanel({ data, episodes }: Props) {
   return (
     <Panel
-      title={`Memory and Pitfall Explorer (${data.visible.length}/${episodes.length})`}
-      description="Read-only episode metadata from the live snapshot. Detail requests never increment access_count."
+      title={`Laci Ingatan & Jebakan (${data.visible.length}/${episodes.length})`}
+      description="Metadata catatan baca-saja dari snapshot live. Ngintip detail gak bakal ngubah hitungan akses."
       surface="default"
       frame="scuffed"
     >
@@ -28,8 +28,8 @@ export function MemoryEpisodesPanel({ data, episodes }: Props) {
       />
       {data.visible.length === 0 ? (
         <EmptyState
-          title="No episodes match the filters"
-          description="Recorded failure and fix episodes appear here when the Brain has entries for this workspace."
+          title="Belum ada catatan pelajaran yang cocok"
+          description="Catatan salah coret & cara benerinnya muncul di sini kalau Brain punya histori untuk kelas ini."
           headingLevel={3}
         />
       ) : (

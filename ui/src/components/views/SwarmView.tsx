@@ -58,13 +58,13 @@ export function SwarmView({ swarm, plan, onRefresh }: Props) {
     void postAction("Kill worker", "/api/swarm/kill", { name });
   };
 
-  const description = `Session: ${swarm.session?.swarm_id ?? "default"} · Head #${swarm.head
-    } · Threads: ${swarm.threads.length} · Stalled: ${swarm.stalledMembers.length}`;
+  const description = `Kelas: ${swarm.session?.swarm_id ?? "default"} · Papan #${swarm.head
+    } · Thread: ${swarm.threads.length} · Bengong: ${swarm.stalledMembers.length}`;
 
   return (
     <div className="obs-swarm-view" style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
       <Panel
-        title={swarm.session?.title ?? "Universal WorkGraph Swarm"}
+        title={swarm.session?.title ?? "Kelas Swarm 24 Crayon"}
         description={description}
         surface="default"
         frame="scuffed"
@@ -74,9 +74,9 @@ export function SwarmView({ swarm, plan, onRefresh }: Props) {
               size="xs"
               variant="outline"
               disabled={busy}
-              onClick={() => void postAction("Stall monitor", "/api/swarm/monitor")}
+              onClick={() => void postAction("Cek crayon bengong", "/api/swarm/monitor")}
             >
-              Run Stall Monitor
+              Cek Anak Bengong
             </Button>
             {!swarm.session && plan && (
               <Button

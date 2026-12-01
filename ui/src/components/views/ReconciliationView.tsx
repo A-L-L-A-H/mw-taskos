@@ -40,8 +40,8 @@ export function ReconciliationView({ planId }: Props) {
       <ReconciliationSummary report={rec.report} statuses={statuses} />
 
       <Panel
-        title={`Findings (${rec.visible.length}/${rec.findings.length})`}
-        description={`Targets: ${rec.report.targets.join(", ")}`}
+        title={`Temuan Cek Ulang (${rec.visible.length}/${rec.findings.length})`}
+        description={`Target buku: ${rec.report.targets.join(", ")}`}
         surface="default"
       >
         <ReconciliationFilters
@@ -57,8 +57,8 @@ export function ReconciliationView({ planId }: Props) {
 
         {rec.visible.length === 0 ? (
           <EmptyState
-            title="No findings match the filters"
-            description="Adjust status, plane, or task filters to inspect other findings."
+            title="Gak ada temuan yang cocok sama filter"
+            description="Coba ubah filter status, plane, atau kode tugas."
             headingLevel={3}
           />
         ) : (
