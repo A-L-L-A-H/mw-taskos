@@ -16,7 +16,12 @@ function sendRawHttp(options: {
   path: string;
   headers?: Record<string, string>;
   body?: string;
-}): Promise<{ status: number; json: Record<string, unknown> }> {
+}): Promise<{
+  status: number;
+  headers: Record<string, string | string[] | undefined>;
+  rawText: string;
+  json: Record<string, unknown>;
+}> {
   return new Promise((resolve, reject) => {
     const req = httpRequest(
       {
@@ -30,10 +35,16 @@ function sendRawHttp(options: {
         const chunks: Buffer[] = [];
         res.on("data", (chunk: Buffer) => chunks.push(chunk));
         res.on("end", () => {
-          const text = Buffer.concat(chunks).toString("utf8");
+          const rawText = Buffer.concat(chunks).toString("utf8");
+          const contentType = String(res.headers["content-type"] ?? "");
+          const json = contentType.includes("application/json")
+            ? (JSON.parse(rawText) as Record<string, unknown>)
+            : {};
           resolve({
             status: res.statusCode ?? 0,
-            json: JSON.parse(text) as Record<string, unknown>,
+            headers: res.headers as Record<string, string | string[] | undefined>,
+            rawText,
+            json,
           });
         });
       },
@@ -313,5 +324,22 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
     });
     expect(dup.status).toBe(409);
     expect(dup.json.error).toBe("PLAN_ALREADY_EXISTS");
+  });
+
+  it("sets OWASP security headers on both static UI and JSON API responses", async () => {
+    const uiRes = await sendRawHttp({ port, method: "GET", path: "/" });
+    expect(uiRes.status).toBe(200);
+    expect(uiRes.headers["x-content-type-options"]).toBe("nosniff");
+    expect(uiRes.headers["x-frame-options"]).toBe("DENY");
+    expect(uiRes.headers["referrer-policy"]).toBe("no-referrer");
+    expect(String(uiRes.headers["content-security-policy"] ?? "")).toContain("frame-ancestors 'none'");
+    expect(String(uiRes.headers["content-security-policy"] ?? "")).toContain("base-uri 'self'");
+
+    const apiRes = await sendRawHttp({ port, method: "GET", path: "/healthz" });
+    expect(apiRes.status).toBe(200);
+    expect(apiRes.headers["x-content-type-options"]).toBe("nosniff");
+    expect(apiRes.headers["x-frame-options"]).toBe("DENY");
+    expect(apiRes.headers["referrer-policy"]).toBe("no-referrer");
+    expect(apiRes.headers["cache-control"]).toBe("no-store");
   });
 });

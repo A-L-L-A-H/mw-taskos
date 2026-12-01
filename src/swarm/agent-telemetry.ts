@@ -405,7 +405,11 @@ export function correlateHeartbeatAndLeaseSessions(opts: {
   return [...byKey.values()];
 }
 
-async function listRawProcesses(): Promise<RawProcessEntry[]> {
+const RAW_PROCESS_CACHE_TTL_MS = 5000;
+let cachedRawProcesses: { expiresAt: number; data: RawProcessEntry[] } | null = null;
+let inFlightRawProcesses: Promise<RawProcessEntry[]> | null = null;
+
+async function fetchRawProcesses(): Promise<RawProcessEntry[]> {
   try {
     if (process.platform === "win32") {
       const { stdout } = await execFileAsync(
@@ -447,6 +451,24 @@ async function listRawProcesses(): Promise<RawProcessEntry[]> {
   } catch {
     return [];
   }
+}
+
+async function listRawProcesses(): Promise<RawProcessEntry[]> {
+  if (cachedRawProcesses && Date.now() < cachedRawProcesses.expiresAt) {
+    return cachedRawProcesses.data;
+  }
+  if (inFlightRawProcesses) {
+    return inFlightRawProcesses;
+  }
+  inFlightRawProcesses = fetchRawProcesses()
+    .then((data) => {
+      cachedRawProcesses = { expiresAt: Date.now() + RAW_PROCESS_CACHE_TTL_MS, data };
+      return data;
+    })
+    .finally(() => {
+      inFlightRawProcesses = null;
+    });
+  return inFlightRawProcesses;
 }
 
 function findMatchingAdapter(

@@ -58,7 +58,11 @@ export function discoverDynamicAgentAdapters(home: string, known: readonly Agent
   return [...known, ...loadCustomAdapters(home), ...autoDiscoverHomeAdapters(home, knownRoots)];
 }
 
-export async function detectRunningAgents(): Promise<DetectedProcessAgent[]> {
+const RUNNING_AGENTS_CACHE_TTL_MS = 5000;
+let cachedRunningAgents: { expiresAt: number; data: DetectedProcessAgent[] } | null = null;
+let inFlightRunningAgents: Promise<DetectedProcessAgent[]> | null = null;
+
+async function fetchRunningAgents(): Promise<DetectedProcessAgent[]> {
   try {
     const isWin = process.platform === "win32";
     const { stdout } = isWin
@@ -77,6 +81,24 @@ export async function detectRunningAgents(): Promise<DetectedProcessAgent[]> {
   } catch {
     return [];
   }
+}
+
+export async function detectRunningAgents(): Promise<DetectedProcessAgent[]> {
+  if (cachedRunningAgents && Date.now() < cachedRunningAgents.expiresAt) {
+    return cachedRunningAgents.data;
+  }
+  if (inFlightRunningAgents) {
+    return inFlightRunningAgents;
+  }
+  inFlightRunningAgents = fetchRunningAgents()
+    .then((data) => {
+      cachedRunningAgents = { expiresAt: Date.now() + RUNNING_AGENTS_CACHE_TTL_MS, data };
+      return data;
+    })
+    .finally(() => {
+      inFlightRunningAgents = null;
+    });
+  return inFlightRunningAgents;
 }
 
 function fileMentionsTaskos(path: string): boolean {

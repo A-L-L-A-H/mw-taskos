@@ -88,13 +88,24 @@ const CSP_HEADER =
   "img-src 'self' data:; " +
   "style-src 'self' 'unsafe-inline'; " +
   "font-src 'self' data:; " +
-  "connect-src 'self'";
+  "connect-src 'self'; " +
+  "frame-ancestors 'none'; " +
+  "base-uri 'self'";
+
+const STATIC_SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  "content-security-policy": CSP_HEADER,
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "no-referrer",
+};
 
 export function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "referrer-policy": "no-referrer",
   });
   res.end(JSON.stringify(payload));
 }
@@ -136,7 +147,7 @@ function serveFromDisk(normalized: string, res: ServerResponse, uiDistDir: strin
     return false;
   }
   const mime = MIME_BY_EXT[extname(filePath).toLowerCase()] ?? "application/octet-stream";
-  res.writeHead(200, { "content-type": mime, "content-security-policy": CSP_HEADER });
+  res.writeHead(200, { "content-type": mime, ...STATIC_SECURITY_HEADERS });
   res.end(readFileSync(filePath));
   return true;
 }
@@ -151,13 +162,13 @@ export function serveStaticUi(pathname: string, res: ServerResponse, uiDistDir?:
 
   const asset = EMBEDDED_UI_ASSETS[normalized] ?? EMBEDDED_UI_ASSETS["/index.html"];
   if (asset) {
-    res.writeHead(200, { "content-type": asset.mime, "content-security-policy": CSP_HEADER });
+    res.writeHead(200, { "content-type": asset.mime, ...STATIC_SECURITY_HEADERS });
     res.end(Buffer.from(asset.base64, "base64"));
     return;
   }
   const fallback =
     "<!doctype html><html><body><h1>TaskOS Observatory</h1>" +
     "<p>API active at /api/snapshot</p></body></html>";
-  res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": CSP_HEADER });
+  res.writeHead(200, { "content-type": "text/html; charset=utf-8", ...STATIC_SECURITY_HEADERS });
   res.end(fallback);
 }
