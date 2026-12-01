@@ -2,6 +2,13 @@
 
 All notable changes to **TaskOS: Buku Gambar 24 Crayon (`@moonwitness/plan-taskos`)** are documented in this file.
 
+## [1.1.2](https://github.com/A-L-L-A-H/mw-taskos/compare/v1.1.1...v1.1.2) (2026-12-01)
+
+
+### Releases
+
+* promote dev to main ([#22](https://github.com/A-L-L-A-H/mw-taskos/issues/22)) ([24e58bc](https://github.com/A-L-L-A-H/mw-taskos/commit/24e58bc6ebd71d729e09402cd143b9ae60948652))
+
 ## [1.1.1](https://github.com/A-L-L-A-H/mw-taskos/compare/v1.1.0...v1.1.1) (2026-12-01)
 
 
