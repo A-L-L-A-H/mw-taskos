@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "observatory-live-visual-v1",
+  "title": "Observatory Live Visual Upgrade",
+  "repo": {
+    "org": "local",
+    "name": "repo",
+    "target_branch": "main"
+  },
+  "adr_file": ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md",
+  "execution_policy": {
+    "max_attempts_per_task": 3,
+    "default_model_tier": "fast",
+    "escalation_chain": [
+      "fast",
+      "standard",
+      "deep",
+      "human"
+    ],
+    "require_clean_scope": true,
+    "auto_commit": false
+  },
+  "projections": {
+    "github_fold_mode": "wave",
+    "taskos_project": "observatory-live-visual-v1",
+    "orm_project_code": "observatory-live-visual-v1"
+  },
+  "waves": [
+    {
+      "id": "W0",
+      "title": "Wave 0: Build Unblock",
+      "wave_file": ".plan/observatory-live-visual-v1/waves/W0.json",
+      "spec_file": ".plan/observatory-live-visual-v1/specs/W0.md",
+      "depends_on": []
+    },
+    {
+      "id": "W1",
+      "title": "Wave 1: Signal Layer",
+      "wave_file": ".plan/observatory-live-visual-v1/waves/W1.json",
+      "spec_file": ".plan/observatory-live-visual-v1/specs/W1.md",
+      "depends_on": [
+        "W0"
+      ]
+    },
+    {
+      "id": "W2",
+      "title": "Wave 2: Flow Layer",
+      "wave_file": ".plan/observatory-live-visual-v1/waves/W2.json",
+      "spec_file": ".plan/observatory-live-visual-v1/specs/W2.md",
+      "depends_on": [
+        "W1"
+      ]
+    },
+    {
+      "id": "W3",
+      "title": "Wave 3: Depth Layer",
+      "wave_file": ".plan/observatory-live-visual-v1/waves/W3.json",
+      "spec_file": ".plan/observatory-live-visual-v1/specs/W3.md",
+      "depends_on": [
+        "W2"
+      ]
+    }
+  ],
+  "documents": []
+}

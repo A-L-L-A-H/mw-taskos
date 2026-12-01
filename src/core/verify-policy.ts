@@ -24,14 +24,31 @@ const SHELL_NOOP_RE =
 
 const PRINT_ONLY_RE = /^(?:echo|printf|write-output|write-host)(?:\s+.*)?$/i;
 
-const VERSION_OR_HELP_RE =
-  /^(?:bun|node|npm|pnpm|yarn|npx|python3?|pip3?|git|tsc|tsx|vitest|jest|cargo|rustc|go|deno|docker|gh|jq|curl|pwsh|powershell|bash|sh)\s+(?:--version|-v|-V|version|--help|-h)$/;
+const TOOL_VERSION_NAMES =
+  "bun|node|npm|pnpm|yarn|npx|python3?|pip3?|git|tsc|tsx|vitest|jest|" +
+  "cargo|rustc|go|deno|docker|gh|jq|curl|pwsh|powershell|bash|sh";
+const VERSION_OR_HELP_RE = new RegExp(
+  `^(?:${TOOL_VERSION_NAMES})\\s+(?:--version|-v|-V|version|--help|-h)$`
+);
 
 const ENV_INFO_ONLY_RE = /^(?:pwd|whoami|date|uname)(?:\s+-[a-zA-Z0-9-]+)*$/;
 
 const PLACEHOLDER_LITERAL_RE = /^(?:todo|tbd|fixme|placeholder|n\/a|none)$/i;
 
 const PASSTHROUGH_PIPE_SINK_RE = /^(?:cat|tee(?:\s+\S+)?|true|:)$/i;
+
+/**
+ * Returns true when the character at `i` starts a segment delimiter.
+ */
+function isDelimiterAt(input: string, i: number, operator: "compound" | "pipe"): boolean {
+  const ch = input[i];
+  if (operator === "compound") {
+    if (ch === "&" && input[i + 1] === "&") return true;
+    if (ch === "|" && input[i + 1] === "|") return true;
+    return ch === ";";
+  }
+  return ch === "|" && input[i + 1] !== "|" && input[i - 1] !== "|";
+}
 
 /**
  * Splits a shell command string by a delimiter pattern outside single/double quotes.
@@ -65,24 +82,11 @@ function splitUnquoted(input: string, operator: "compound" | "pipe"): string[] {
       continue;
     }
 
-    if (operator === "compound") {
-      if ((ch === "&" && input[i + 1] === "&") || (ch === "|" && input[i + 1] === "|")) {
-        parts.push(current);
-        current = "";
-        i++;
-        continue;
-      }
-      if (ch === ";") {
-        parts.push(current);
-        current = "";
-        continue;
-      }
-    } else if (operator === "pipe") {
-      if (ch === "|" && input[i + 1] !== "|" && input[i - 1] !== "|") {
-        parts.push(current);
-        current = "";
-        continue;
-      }
+    if (isDelimiterAt(input, i, operator)) {
+      parts.push(current);
+      current = "";
+      if (operator === "compound" && ch !== ";") i++;
+      continue;
     }
 
     current += ch;

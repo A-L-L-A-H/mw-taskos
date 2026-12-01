@@ -126,9 +126,17 @@ function computeDepths(
   return depthCache;
 }
 
-function computeCriticalPath(nodes: readonly DagNode[]): string[] {
-  // Longest remaining pending dependency chain starting from any
-  // ready/active node.
+function isPendingNode(code: string, nodeByCode: Map<string, DagNode>): boolean {
+  const node = nodeByCode.get(code);
+  if (!node) return false;
+  return node.state !== "done" && node.state !== "skipped";
+}
+
+function computeCriticalPath(
+  nodes: readonly DagNode[],
+  adjacency: ReadonlyMap<string, readonly string[]>
+): string[] {
+  // Longest remaining pending downstream chain starting from any ready/active node.
   const nodeByCode = new Map(nodes.map((n) => [n.code, n]));
   const memo = new Map<string, string[]>();
 
@@ -136,17 +144,13 @@ function computeCriticalPath(nodes: readonly DagNode[]): string[] {
     if (memo.has(code)) return memo.get(code)!;
     if (visiting.has(code)) return [code];
     visiting.add(code);
-    const node = nodeByCode.get(code);
+    const dependents = adjacency.get(code) ?? [];
     let best: string[] = [];
-    if (node) {
-      for (const dep of node.dependsOn) {
-        const depNode = nodeByCode.get(dep);
-        if (!depNode) continue;
-        if (depNode.state === "done" || depNode.state === "skipped") continue;
-        const chain = longestChainFrom(dep, visiting);
-        if (chain.length > best.length) {
-          best = chain;
-        }
+    for (const dep of dependents) {
+      if (!isPendingNode(dep, nodeByCode)) continue;
+      const chain = longestChainFrom(dep, visiting);
+      if (chain.length > best.length) {
+        best = chain;
       }
     }
     visiting.delete(code);
@@ -203,14 +207,15 @@ export function buildWorkGraphDag(
       state,
       depth: depths.get(task.code) ?? 0,
       dependsOn: task.graph.depends_on,
-      ownerFiles: task.governance.owner_files,
+      ownerFiles: [...task.governance.owner_files, ...(task.governance.owner_globs ?? [])],
       onCriticalPath: false,
       priority: task.projections.taskos_code ? "p1" : "p2",
       waveOrder: depths.get(task.code) ?? 0,
     });
   }
 
-  const criticalPathIds = computeCriticalPath(nodes);
+  const adjacency = buildAdjacency(tasks);
+  const criticalPathIds = computeCriticalPath(nodes, adjacency);
   const criticalSet = new Set(criticalPathIds);
   const withCritical = nodes.map((node) => ({
     ...node,
@@ -221,7 +226,7 @@ export function buildWorkGraphDag(
     nodes: withCritical,
     cycles: Object.freeze(cycles.map((c) => Object.freeze(c))),
     criticalPathIds,
-    adjacency: buildAdjacency(tasks),
+    adjacency,
   };
 }
 

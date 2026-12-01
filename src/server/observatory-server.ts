@@ -6,32 +6,57 @@
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { dirname, extname, join, resolve } from "node:path";
-import { openBrainStore, type BrainStorageDriver } from "../brain/storage.js";
-import { initializeBrainSchema } from "../brain/schema.js";
-import { reindexBrainFromRepo } from "../brain/reindex.js";
-import { recordAgentHeartbeat } from "../cli-ops.js";
-import { reapExpiredLeases } from "../runner/lease-manager.js";
+import { dirname, join } from "node:path";
+import type { BrainStorageDriver } from "../brain/storage.js";
 import { collectObservatorySnapshot } from "./discovery.js";
+import { buildDelta } from "./observatory-delta.js";
+import { createObservatoryEventBus } from "./observatory-events.js";
+import type { ObservatorySnapshot } from "./discovery-types.js";
 import {
-  handleProofs,
-  handleGraph,
-  handleImpact,
-  handleMemoryPitfalls,
-} from "./detail-endpoints.js";
-import { EMBEDDED_UI_ASSETS } from "./embedded-ui.js";
-import { loadOrScanRegistry, scanOsWorkspaces, saveRegistry, type WorkspaceRegistry } from "./workspace-registry.js";
-import { analyzeWorkspaceWithAi, probeAiProvider, type AnalysisMode } from "./ai-advisor.js";
-import { reconcilePlan } from "../reconciliation/index.js";
+  HttpRequestError,
+  isLoopbackHostHeader,
+  isSameOriginRequest,
+  sendJson,
+  serveStaticUi,
+  type MutableServerState,
+  type RouteContext,
+  type RouteHandler,
+} from "./observatory-http.js";
 import {
-  addSwarmWorker,
-  getSwarmSnapshot,
-  initOrTitleSwarm,
-  killSwarmMember,
-  monitorSwarmStalls,
-  postSwarmMessage,
-  type SwarmRole,
-} from "../swarm/swarm-engine.js";
+  handleArtifacts,
+  handleAutomationRun,
+  handleAutomationStatus,
+  handleCapabilities,
+  handleHealth,
+  handlePolicy,
+  handleReconciliation,
+  handleSnapshot,
+  handleStream,
+} from "./observatory-routes-core.js";
+import { createWatchdog } from "./watchdog.js";
+import {
+  handleGetRegistry,
+  handleScanRegistry,
+  handleSelectRegistry,
+  loadInitialRegistry,
+} from "./observatory-routes-registry.js";
+import {
+  handleAgentsSync,
+  handleAiAnalyze,
+  handleAiStatus,
+  handleHeartbeat,
+  handleLeasesReap,
+} from "./observatory-routes-agent.js";
+import { handleDetailRoute, handlePlanInit, handlePlanReindex } from "./observatory-routes-detail.js";
+import {
+  handleSwarmAdd,
+  handleSwarmKill,
+  handleSwarmMonitor,
+  handleSwarmPost,
+  handleSwarmSnapshot,
+  handleSwarmTitle,
+} from "./observatory-routes-swarm.js";
+import type { WorkspaceRegistry } from "./workspace-registry.js";
 
 export interface ObservatoryServerOptions {
   readonly repoRoot: string;
@@ -51,429 +76,267 @@ export interface ObservatoryServerHandle {
   readonly close: () => Promise<void>;
 }
 
-interface MutableServerState {
-  repoRoot: string;
-  store: BrainStorageDriver;
-  ownsStore: boolean;
-  registry: WorkspaceRegistry;
-}
+/** Exact `METHOD /path` routes; anything else falls through to detail routes, the UI, or 405. */
+const ROUTES: ReadonlyMap<string, RouteHandler> = new Map<string, RouteHandler>([
+  ["GET /healthz", (_req, res, _url, ctx) => handleHealth(res, ctx.state)],
+  ["GET /.well-known/mw-capabilities", (_req, res, _url, _ctx) => handleCapabilities(res)],
+  ["GET /api/policy", (_req, res, _url, ctx) => handlePolicy(res, ctx.state)],
+  ["GET /api/automation/status", (_req, res, _url, ctx) => handleAutomationStatus(res, ctx)],
+  ["POST /api/automation/run", async (_req, res, _url, ctx) => handleAutomationRun(res, ctx)],
+  ["GET /api/snapshot", async (_req, res, _url, ctx) => handleSnapshot(res, ctx.state)],
+  ["GET /api/artifacts", async (_req, res, url, ctx) => handleArtifacts(url, res, ctx.state)],
+  ["GET /api/reconciliation", async (_req, res, url, ctx) => handleReconciliation(url, res, ctx.state)],
+  ["GET /api/stream", async (req, res, _url, ctx) => handleStream(req, res, ctx.state, ctx.sseClients)],
+  ["GET /api/registry", (_req, res, _url, ctx) => handleGetRegistry(res, ctx.state)],
+  ["POST /api/registry/scan", async (_req, res, _url, ctx) =>
+    handleScanRegistry(res, ctx.state, ctx.registryPath, ctx.broadcast)],
+  ["POST /api/registry/select", async (req, res, _url, ctx) =>
+    handleSelectRegistry(req, res, ctx.state, ctx.registryPath, async () => {
+      ctx.resetDelta?.();
+      await ctx.broadcast();
+    })],
+  ["GET /api/ai/status", async (_req, res) => handleAiStatus(res)],
+  ["POST /api/ai/analyze", async (req, res, _url, ctx) => handleAiAnalyze(req, res, ctx.state)],
+  ["POST /api/heartbeat", async (req, res, _url, ctx) => handleHeartbeat(req, res, ctx.state, ctx.broadcast)],
+  ["POST /api/leases/reap", async (req, res, _url, ctx) => handleLeasesReap(req, res, ctx.state, ctx.broadcast)],
+  ["POST /api/agents/sync", async (req, res, _url, ctx) => handleAgentsSync(req, res, ctx.state, ctx.broadcast)],
+  ["GET /api/swarm", (_req, res, _url, ctx) => handleSwarmSnapshot(res, ctx.state)],
+  ["POST /api/swarm/title", async (req, res, _url, ctx) => handleSwarmTitle(req, res, ctx.state, ctx.broadcast)],
+  ["POST /api/swarm/add", async (req, res, _url, ctx) => handleSwarmAdd(req, res, ctx.state, ctx.broadcast)],
+  ["POST /api/swarm/post", async (req, res, _url, ctx) => handleSwarmPost(req, res, ctx.state, ctx.broadcast)],
+  ["POST /api/swarm/monitor", async (_req, res, _url, ctx) => handleSwarmMonitor(res, ctx.state, ctx.broadcast)],
+  ["POST /api/swarm/kill", async (req, res, _url, ctx) => handleSwarmKill(req, res, ctx.state, ctx.broadcast)],
+  ["POST /api/plans/init", async (req, res, _url, ctx) => handlePlanInit(req, res, ctx.state, ctx.broadcast)],
+]);
 
-const MIME_BY_EXT: Readonly<Record<string, string>> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "application/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".woff2": "font/woff2",
-  ".json": "application/json; charset=utf-8",
-};
+const REINDEX_PREFIX = "/api/plans/";
+const REINDEX_SUFFIX = "/reindex";
 
-const CSP_HEADER =
-  "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'";
-
-function sendJson(res: ServerResponse, status: number, payload: unknown): void {
-  res.writeHead(status, {
-    "content-type": "application/json; charset=utf-8",
-    "cache-control": "no-store",
-    "x-content-type-options": "nosniff",
-  });
-  res.end(JSON.stringify(payload));
-}
-
-async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
-    if (chunks.reduce((acc, b) => acc + b.length, 0) > 256 * 1024) {
-      throw new Error("REQUEST_TOO_LARGE");
-    }
-  }
-  const raw = Buffer.concat(chunks).toString("utf8").trim();
-  if (!raw) return {};
-  return JSON.parse(raw) as Record<string, unknown>;
-}
-
-function serveStaticUi(pathname: string, res: ServerResponse, uiDistDir?: string): void {
-  const normalized = pathname === "/" ? "/index.html" : pathname;
-  if (normalized.includes("..")) {
-    sendJson(res, 400, { error: "INVALID_PATH" });
-    return;
-  }
-
-  if (uiDistDir && existsSync(uiDistDir)) {
-    const filePath = resolve(uiDistDir, `.${normalized}`);
-    if (filePath.startsWith(resolve(uiDistDir)) && existsSync(filePath)) {
-      const mime = MIME_BY_EXT[extname(filePath).toLowerCase()] ?? "application/octet-stream";
-      res.writeHead(200, { "content-type": mime, "content-security-policy": CSP_HEADER });
-      res.end(readFileSync(filePath));
-      return;
-    }
-  }
-
-  const asset = EMBEDDED_UI_ASSETS[normalized] ?? EMBEDDED_UI_ASSETS["/index.html"];
-  if (asset) {
-    res.writeHead(200, { "content-type": asset.mime, "content-security-policy": CSP_HEADER });
-    res.end(Buffer.from(asset.base64, "base64"));
-    return;
-  }
-
-  const fallback = "<!doctype html><html><body><h1>TaskOS Observatory</h1><p>API active at /api/snapshot</p></body></html>";
-  res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": CSP_HEADER });
-  res.end(fallback);
-}
-
-export async function startObservatoryServer(options: ObservatoryServerOptions): Promise<ObservatoryServerHandle> {
-  const host = options.host ?? "127.0.0.1";
-  const requestedPort = options.port ?? 4550;
-  const uiDistDir = options.uiDistDir ?? join(process.cwd(), "ui", "dist");
-  const sseClients = new Set<ServerResponse>();
-  const state: MutableServerState = {
+function buildState(options: ObservatoryServerOptions): MutableServerState {
+  return {
     repoRoot: options.repoRoot,
     store: options.store,
     ownsStore: false,
     registry:
       options.registry ??
-      loadOrScanRegistry({
-        registryPath: options.registryPath,
-        roots: options.registryPath ? [options.repoRoot] : undefined,
-      }),
+      loadInitialRegistry({ registryPath: options.registryPath, repoRoot: options.repoRoot }),
   };
+}
+
+function safeWriteSse(sseClients: Set<ServerResponse>, frame: string): void {
+  for (const client of [...sseClients]) {
+    if (client.writableEnded || client.destroyed) {
+      sseClients.delete(client);
+      continue;
+    }
+    try {
+      client.write(frame);
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}
+
+function buildBroadcast(
+  state: MutableServerState,
+  sseClients: Set<ServerResponse>
+): { broadcast: () => Promise<void>; resetDelta: () => void } {
+  let lastSnapshot: ObservatorySnapshot | null = null;
+  let tick = 0;
+  let inFlight = false;
+  const SNAPSHOT_EVERY_TICKS = 15;
 
   const broadcast = async (): Promise<void> => {
-    if (sseClients.size === 0) return;
-    const snap = await collectObservatorySnapshot(state.store, state.repoRoot);
-    const frame = `event: snapshot\ndata: ${JSON.stringify(snap)}\n\n`;
-    for (const client of sseClients) {
-      if (!client.writableEnded) client.write(frame);
+    if (sseClients.size === 0 || inFlight) return;
+    inFlight = true;
+    try {
+      const snap = await collectObservatorySnapshot(state.store, state.repoRoot);
+      tick += 1;
+
+      const delta = buildDelta(lastSnapshot, snap);
+      if (delta) {
+        safeWriteSse(sseClients, `event: task.update\ndata: ${JSON.stringify(delta)}\n\n`);
+      }
+
+      if (lastSnapshot === null || tick % SNAPSHOT_EVERY_TICKS === 0) {
+        safeWriteSse(sseClients, `event: snapshot\ndata: ${JSON.stringify(snap)}\n\n`);
+      }
+
+      lastSnapshot = snap;
+    } finally {
+      inFlight = false;
     }
   };
 
+  return {
+    broadcast,
+    resetDelta: () => {
+      lastSnapshot = null;
+      tick = 0;
+    },
+  };
+}
+
+const SAFE_PLAN_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
+
+async function handleReindexRequest(
+  method: string,
+  path: string,
+  res: ServerResponse,
+  ctx: RouteContext
+): Promise<boolean> {
+  if (method !== "POST" || !path.startsWith(REINDEX_PREFIX) || !path.endsWith(REINDEX_SUFFIX)) {
+    return false;
+  }
+  const rawPlanId = path.slice(REINDEX_PREFIX.length, -REINDEX_SUFFIX.length);
+  let planId = rawPlanId;
+  try {
+    planId = decodeURIComponent(rawPlanId);
+  } catch {
+    sendJson(res, 400, { ok: false, error: "INVALID_PLAN_ID" });
+    return true;
+  }
+  if (!planId) {
+    sendJson(res, 400, { ok: false, error: "PLAN_ID_REQUIRED" });
+    return true;
+  }
+  if (!SAFE_PLAN_ID_RE.test(planId)) {
+    sendJson(res, 400, { ok: false, error: "INVALID_PLAN_ID" });
+    return true;
+  }
+  await handlePlanReindex(planId, res, ctx.state, ctx.broadcast);
+  return true;
+}
+
+async function dispatchRequest(req: IncomingMessage, res: ServerResponse, ctx: RouteContext): Promise<void> {
+  if (!isLoopbackHostHeader(req.headers.host)) {
+    sendJson(res, 403, { error: "FORBIDDEN_HOST" });
+    return;
+  }
+
+  const url = new URL(req.url ?? "/", "http://127.0.0.1");
+  const path = url.pathname;
+  const method = (req.method ?? "GET").toUpperCase();
+
+  if (method === "POST") {
+    if (!isSameOriginRequest(req)) {
+      sendJson(res, 403, { error: "CROSS_ORIGIN_FORBIDDEN" });
+      return;
+    }
+    const contentType = String(req.headers["content-type"] ?? "").toLowerCase();
+    const contentLength = Number(req.headers["content-length"] ?? "0");
+    const hasBody = contentLength > 0 || req.headers["transfer-encoding"] !== undefined;
+    if (hasBody && contentType && !contentType.includes("application/json")) {
+      sendJson(res, 415, { error: "UNSUPPORTED_MEDIA_TYPE" });
+      return;
+    }
+  }
+
+  const handler = ROUTES.get(`${method} ${path}`);
+  if (handler) return handler(req, res, url, ctx);
+
+  if (await handleReindexRequest(method, path, res, ctx)) return;
+
+  if (method === "GET" && (await handleDetailRoute(path, req, res, ctx.state))) return;
+  if (method === "GET") {
+    serveStaticUi(path, res, ctx.uiDistDir);
+    return;
+  }
+
+  sendJson(res, 405, { error: "METHOD_NOT_ALLOWED" });
+}
+
+function listen(server: ReturnType<typeof createServer>, port: number, host: string): Promise<void> {
+  return new Promise<void>((resolveListen, rejectListen) => {
+    server.once("error", rejectListen);
+    server.listen(port, host, () => resolveListen());
+  });
+}
+
+function writePidFile(
+  pidFilePath: string,
+  port: number,
+  host: string,
+  repoRoot: string
+): void {
+  mkdirSync(dirname(pidFilePath), { recursive: true });
+  const payload = { pid: process.pid, port, host, repoRoot, startedAt: new Date().toISOString() };
+  writeFileSync(pidFilePath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
+}
+
+function removeOwnPidFile(pidFilePath: string): void {
+  if (!existsSync(pidFilePath)) return;
+  try {
+    const parsed = JSON.parse(readFileSync(pidFilePath, "utf8")) as { pid?: number };
+    if (parsed.pid === process.pid) unlinkSync(pidFilePath);
+  } catch {
+    // Ignore stale PID cleanup errors.
+  }
+}
+
+export async function startObservatoryServer(
+  options: ObservatoryServerOptions
+): Promise<ObservatoryServerHandle> {
+  const host = options.host ?? "127.0.0.1";
+  const requestedPort = options.port ?? 4550;
+  const uiDistDir = options.uiDistDir ?? join(process.cwd(), "ui", "dist");
+  const sseClients = new Set<ServerResponse>();
+  const state = buildState(options);
+  const { broadcast, resetDelta } = buildBroadcast(state, sseClients);
+  const watchdog = createWatchdog({
+    getStore: () => state.store,
+    getRepoRoot: () => state.repoRoot,
+    onMutated: broadcast,
+  });
+  const ctx: RouteContext = {
+    state,
+    sseClients,
+    broadcast,
+    resetDelta,
+    registryPath: options.registryPath,
+    uiDistDir,
+    getWatchdogStatus: watchdog.getStatus,
+    runWatchdogNow: () => watchdog.runOnce(),
+  };
+
   const server = createServer((req, res) => {
-    void handleRequest(req, res, state, options.registryPath, uiDistDir, sseClients, broadcast).catch((err: Error) => {
-      if (!res.headersSent) sendJson(res, 500, { error: err.message });
+    void dispatchRequest(req, res, ctx).catch((err: Error) => {
+      const status = err instanceof HttpRequestError ? err.status : 500;
+      if (!res.headersSent) sendJson(res, status, { error: err.message });
     });
   });
 
-  await new Promise<void>((resolveListen, rejectListen) => {
-    server.once("error", rejectListen);
-    server.listen(requestedPort, host, () => resolveListen());
-  });
+  await listen(server, requestedPort, host);
 
   const addr = server.address();
   const port = typeof addr === "object" && addr ? addr.port : requestedPort;
+  if (options.pidFilePath) writePidFile(options.pidFilePath, port, host, state.repoRoot);
 
-  if (options.pidFilePath) {
-    mkdirSync(dirname(options.pidFilePath), { recursive: true });
-    writeFileSync(
-      options.pidFilePath,
-      `${JSON.stringify({ pid: process.pid, port, host, repoRoot: state.repoRoot, startedAt: new Date().toISOString() }, null, 2)}\n`,
-      "utf8"
-    );
-  }
+  const eventBus = createObservatoryEventBus(state.repoRoot, () => {
+    void broadcast().catch(() => {
+      // Prevent transient collection failures from crashing the Observatory server.
+    });
+  });
 
   const pollTimer = setInterval(() => {
-    void broadcast();
-  }, 2000);
+    void broadcast().catch(() => {
+      // Prevent transient collection failures from crashing the Observatory server.
+    });
+  }, 10_000);
 
   return {
     port,
     url: `http://${host}:${port}`,
     broadcast,
     close: async () => {
+      watchdog.stop();
+      eventBus.close();
       clearInterval(pollTimer);
       for (const client of sseClients) client.end();
       sseClients.clear();
       if (state.ownsStore) state.store.close();
-      if (options.pidFilePath && existsSync(options.pidFilePath)) {
-        try {
-          const parsed = JSON.parse(readFileSync(options.pidFilePath, "utf8")) as { pid?: number };
-          if (parsed.pid === process.pid) unlinkSync(options.pidFilePath);
-        } catch {
-          // Ignore stale PID cleanup errors.
-        }
-      }
+      if (options.pidFilePath) removeOwnPidFile(options.pidFilePath);
       await new Promise<void>((resClose) => server.close(() => resClose()));
     },
   };
-}
-
-async function handleRequest(
-  req: IncomingMessage,
-  res: ServerResponse,
-  state: MutableServerState,
-  registryPath: string | undefined,
-  uiDistDir: string,
-  sseClients: Set<ServerResponse>,
-  broadcast: () => Promise<void>
-): Promise<void> {
-  const url = new URL(req.url ?? "/", "http://127.0.0.1");
-  const path = url.pathname;
-  const method = (req.method ?? "GET").toUpperCase();
-
-  if (method === "GET" && path === "/healthz") {
-    sendJson(res, 200, { ok: true, service: "plan-taskos-observatory", version: "1.0.0-rc.1", repoRoot: state.repoRoot });
-    return;
-  }
-
-  if (method === "GET" && path === "/.well-known/mw-capabilities") {
-    sendJson(res, 200, {
-      service: "mw-taskos",
-      protocol: "1.1",
-      endpoints: [
-        "/healthz",
-        "/api/snapshot",
-        "/api/artifacts",
-        "/api/stream",
-        "/api/heartbeat",
-        "/api/leases/reap",
-        "/api/registry",
-        "/api/reconciliation",
-        "/api/ai/status",
-        "/api/ai/analyze",
-        "/api/proofs",
-        "/api/graph",
-        "/api/impact",
-        "/api/memory/pitfalls",
-      ],
-      capabilities: [
-        "workgraph-dag",
-        "auto-discovery-radar",
-        "sse-stream",
-        "agent-heartbeat",
-        "workspace-registry",
-        "reconciliation-reader",
-        "local-ai-gateway",
-        "mcp-stdio",
-        "proof-chain",
-        "graph-export",
-        "blast-radius",
-        "memory-pitfalls",
-      ],
-    });
-    return;
-  }
-
-  if (method === "GET" && path === "/api/snapshot") {
-    sendJson(res, 200, await collectObservatorySnapshot(state.store, state.repoRoot));
-    return;
-  }
-
-  if (method === "GET" && path === "/api/artifacts") {
-    const snapshot = await collectObservatorySnapshot(state.store, state.repoRoot);
-    const planId = url.searchParams.get("plan_id");
-    const taskCode = url.searchParams.get("task_code");
-    const artifacts = snapshot.artifacts.filter((artifact) =>
-      (!planId || artifact.planId === planId) && (!taskCode || artifact.taskCode === taskCode)
-    );
-    sendJson(res, 200, { repoRoot: state.repoRoot, artifacts });
-    return;
-  }
-
-  if (method === "GET" && path === "/api/reconciliation") {
-    const planId = url.searchParams.get("plan_id");
-    if (!planId) {
-      sendJson(res, 400, { ok: false, error: "plan_id is required" });
-      return;
-    }
-    const targetParam = url.searchParams.get("targets");
-    const targets = targetParam ? targetParam.split(",").map((value) => value.trim()).filter(Boolean) : undefined;
-    sendJson(res, 200, await reconcilePlan(state.repoRoot, planId, { targets }));
-    return;
-  }
-
-  if (method === "GET" && path === "/api/stream") {
-    res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache", connection: "keep-alive" });
-    sseClients.add(res);
-    req.on("close", () => sseClients.delete(res));
-    const snap = await collectObservatorySnapshot(state.store, state.repoRoot);
-    res.write(`event: snapshot\ndata: ${JSON.stringify(snap)}\n\n`);
-    return;
-  }
-
-  if (method === "GET" && path === "/api/registry") {
-    sendJson(res, 200, { activeWorkspace: state.repoRoot, registry: state.registry });
-    return;
-  }
-
-  if (method === "POST" && path === "/api/registry/scan") {
-    state.registry = scanOsWorkspaces();
-    saveRegistry(state.registry, registryPath);
-    await broadcast();
-    sendJson(res, 200, { ok: true, activeWorkspace: state.repoRoot, registry: state.registry });
-    return;
-  }
-
-  if (method === "POST" && path === "/api/registry/select") {
-    const body = await readJsonBody(req);
-    const nextPath = typeof body.path === "string" ? resolve(body.path) : "";
-    if (!nextPath || !existsSync(nextPath)) {
-      sendJson(res, 400, { ok: false, error: "WORKSPACE_NOT_FOUND" });
-      return;
-    }
-    const nextDbPath = join(nextPath, ".plan", ".brain", "taskos.sqlite");
-    const nextStore = await openBrainStore({ dbPath: nextDbPath });
-    initializeBrainSchema(nextStore);
-    if (state.ownsStore) state.store.close();
-    state.store = nextStore;
-    state.ownsStore = true;
-    state.repoRoot = nextPath;
-    await broadcast();
-    sendJson(res, 200, { ok: true, activeWorkspace: state.repoRoot });
-    return;
-  }
-
-  if (method === "GET" && path === "/api/ai/status") {
-    sendJson(res, 200, await probeAiProvider());
-    return;
-  }
-
-  if (method === "POST" && path === "/api/ai/analyze") {
-    const body = await readJsonBody(req);
-    const snap = await collectObservatorySnapshot(state.store, state.repoRoot);
-    const result = await analyzeWorkspaceWithAi(snap, {
-      mode: (typeof body.mode === "string" ? body.mode : "ask") as AnalysisMode,
-      prompt: typeof body.prompt === "string" ? body.prompt : undefined,
-      planId: typeof body.planId === "string" ? body.planId : undefined,
-    });
-    sendJson(res, 200, result);
-    return;
-  }
-
-  if (method === "POST" && path === "/api/heartbeat") {
-    const body = await readJsonBody(req);
-    const record = recordAgentHeartbeat(state.store, {
-      agentRuntime: String(body.agentRuntime ?? body.agent_runtime ?? "universal-agent"),
-      sessionId: String(body.sessionId ?? body.session_id ?? `hb-${Date.now()}`),
-      taskUrn: typeof body.taskUrn === "string" ? body.taskUrn : typeof body.task_urn === "string" ? body.task_urn : "",
-      status: typeof body.status === "string" ? body.status : "working",
-      note: typeof body.note === "string" ? body.note : "",
-      modelTier: typeof body.modelTier === "string" ? body.modelTier : "fast",
-    });
-    await broadcast();
-    sendJson(res, 200, { ok: true, heartbeat: record });
-    return;
-  }
-
-  if (method === "POST" && path === "/api/leases/reap") {
-    const body = await readJsonBody(req);
-    let reaped = await reapExpiredLeases(state.store);
-    if (body.force === true && typeof body.taskUrn === "string" && body.taskUrn) {
-      state.store.transactionImmediate((tx) => {
-        reaped += tx.run("UPDATE leases SET released = 1 WHERE task_urn = ? AND released = 0;", body.taskUrn).changes;
-      });
-    }
-    await broadcast();
-    sendJson(res, 200, { ok: true, reaped });
-    return;
-  }
-
-  if (method === "GET" && path === "/api/swarm") {
-    sendJson(res, 200, getSwarmSnapshot(state.store));
-    return;
-  }
-
-  if (method === "POST" && path === "/api/swarm/title") {
-    const body = await readJsonBody(req);
-    const session = await initOrTitleSwarm(state.store, state.repoRoot, {
-      title: typeof body.title === "string" && body.title.trim() ? body.title.trim() : "WorkGraph Universal Swarm",
-      planId: typeof body.planId === "string" ? body.planId : undefined,
-      coordinatorRuntime: typeof body.coordinatorRuntime === "string" ? body.coordinatorRuntime : "observatory",
-    });
-    await broadcast();
-    sendJson(res, 200, { ok: true, session });
-    return;
-  }
-
-  if (method === "POST" && path === "/api/swarm/add") {
-    const body = await readJsonBody(req);
-    const name = typeof body.name === "string" ? body.name.trim() : "";
-    if (!name) {
-      sendJson(res, 400, { ok: false, error: "NAME_REQUIRED" });
-      return;
-    }
-    const added = await addSwarmWorker(state.store, state.repoRoot, {
-      name,
-      planId: typeof body.planId === "string" ? body.planId : undefined,
-      taskCode: typeof body.taskCode === "string" && body.taskCode.trim() ? body.taskCode.trim() : undefined,
-      role: (typeof body.role === "string" ? body.role : "worker") as SwarmRole,
-      runtime: typeof body.runtime === "string" ? body.runtime : "auto",
-      workspaceMode: body.workspaceMode === "worktree" ? "worktree" : "inherit",
-      brief: typeof body.brief === "string" ? body.brief : undefined,
-      spawn: body.spawn === true,
-    });
-    await broadcast();
-    sendJson(res, 200, { ok: true, ...added });
-    return;
-  }
-
-  if (method === "POST" && path === "/api/swarm/post") {
-    const body = await readJsonBody(req);
-    const text = typeof body.text === "string" ? body.text.trim() : "";
-    if (!text) {
-      sendJson(res, 400, { ok: false, error: "TEXT_REQUIRED" });
-      return;
-    }
-    const message = postSwarmMessage(state.store, state.repoRoot, {
-      agent: typeof body.agent === "string" && body.agent.trim() ? body.agent.trim() : "owner",
-      text,
-      taskCode: typeof body.taskCode === "string" ? body.taskCode : undefined,
-    });
-    await broadcast();
-    sendJson(res, 200, { ok: true, message });
-    return;
-  }
-
-  if (method === "POST" && path === "/api/swarm/monitor") {
-    const report = monitorSwarmStalls(state.store, state.repoRoot);
-    await broadcast();
-    sendJson(res, 200, { ok: true, ...report });
-    return;
-  }
-
-  if (method === "POST" && path === "/api/swarm/kill") {
-    const body = await readJsonBody(req);
-    const name = typeof body.name === "string" ? body.name.trim() : "";
-    if (!name) {
-      sendJson(res, 400, { ok: false, error: "NAME_REQUIRED" });
-      return;
-    }
-    const resKill = await killSwarmMember(state.store, state.repoRoot, { name });
-    await broadcast();
-    sendJson(res, 200, { ok: true, ...resKill });
-    return;
-  }
-
-  if (method === "POST" && path.startsWith("/api/plans/") && path.endsWith("/reindex")) {
-    const result = await reindexBrainFromRepo(state.store, state.repoRoot);
-    await broadcast();
-    sendJson(res, 200, { ok: true, result });
-    return;
-  }
-
-  if (method === "GET" && path === "/api/proofs") {
-    await handleProofs(req, res, state);
-    return;
-  }
-
-  if (method === "GET" && path === "/api/graph") {
-    await handleGraph(req, res, state);
-    return;
-  }
-
-  if (method === "GET" && path === "/api/impact") {
-    await handleImpact(req, res, state);
-    return;
-  }
-
-  if (method === "GET" && path === "/api/memory/pitfalls") {
-    await handleMemoryPitfalls(req, res, state);
-    return;
-  }
-
-  if (method === "GET") {
-    serveStaticUi(path, res, uiDistDir);
-    return;
-  }
-
-  sendJson(res, 405, { error: "METHOD_NOT_ALLOWED" });
 }

@@ -13,7 +13,7 @@
 }
 
 .obs-monitor-tile[data-attention="true"] {
-  outline: 1px solid var(--mw-ui-warning, #eab308);
+  outline: 1px solid var(--mw-warning-readable, var(--mw-warning));
   outline-offset: 1px;
 }
 

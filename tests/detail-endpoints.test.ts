@@ -101,7 +101,12 @@ describe("detail endpoints: proofs, graph, impact, memory pitfalls", () => {
   it("GET /api/proofs returns 200 for valid plan_id and 400 when missing", async () => {
     const okRes = await fetch(`${srv.url}/api/proofs?plan_id=detail-plan`);
     expect(okRes.status).toBe(200);
-    const okJson = (await okRes.json()) as { planId: string; proofs: unknown[]; verification: { valid: boolean; merkleRoot: string }; counts: { total: number } };
+    const okJson = (await okRes.json()) as {
+      planId: string;
+      proofs: unknown[];
+      verification: { valid: boolean; merkleRoot: string };
+      counts: { total: number };
+    };
     expect(okJson.planId).toBe("detail-plan");
     expect(okJson.verification).toBeDefined();
     expect(okJson.counts.total).toBeGreaterThanOrEqual(0);
@@ -122,7 +127,13 @@ describe("detail endpoints: proofs, graph, impact, memory pitfalls", () => {
   it("GET /api/graph returns 200 for valid plan_id with subgraph and 400 when missing", async () => {
     const okRes = await fetch(`${srv.url}/api/graph?plan_id=detail-plan`);
     expect(okRes.status).toBe(200);
-    const okJson = (await okRes.json()) as { planId: string; nodes: unknown[]; edges: unknown[]; cycles: string[][]; criticalPathIds: string[] };
+    const okJson = (await okRes.json()) as {
+      planId: string;
+      nodes: unknown[];
+      edges: unknown[];
+      cycles: string[][];
+      criticalPathIds: string[];
+    };
     expect(okJson.planId).toBe("detail-plan");
     expect(Array.isArray(okJson.nodes)).toBe(true);
     expect(Array.isArray(okJson.edges)).toBe(true);
@@ -135,7 +146,10 @@ describe("detail endpoints: proofs, graph, impact, memory pitfalls", () => {
   });
 
   it("GET /api/graph with center_urn and max_hops returns focused subgraph", async () => {
-    const res = await fetch(`${srv.url}/api/graph?plan_id=detail-plan&center_urn=urn:mw:work:org/repo:detail-plan:W0/T01&max_hops=1`);
+    const url =
+      `${srv.url}/api/graph?plan_id=detail-plan` +
+      `&center_urn=urn:mw:work:org/repo:detail-plan:W0/T01&max_hops=1`;
+    const res = await fetch(url);
     expect(res.status).toBe(200);
     const json = (await res.json()) as { centerUrn: string; maxHops: number };
     expect(json.centerUrn).toBe("urn:mw:work:org/repo:detail-plan:W0/T01");
@@ -145,7 +159,12 @@ describe("detail endpoints: proofs, graph, impact, memory pitfalls", () => {
   it("GET /api/impact returns 200 for valid target and 400 when missing", async () => {
     const okRes = await fetch(`${srv.url}/api/impact?target=T01`);
     expect(okRes.status).toBe(200);
-    const okJson = (await okRes.json()) as { target: string; upstream: string[]; downstream: unknown[]; totalAffected: number };
+    const okJson = (await okRes.json()) as {
+      target: string;
+      upstream: string[];
+      downstream: unknown[];
+      totalAffected: number;
+    };
     expect(okJson.target).toBe("T01");
     expect(Array.isArray(okJson.upstream)).toBe(true);
     expect(Array.isArray(okJson.downstream)).toBe(true);

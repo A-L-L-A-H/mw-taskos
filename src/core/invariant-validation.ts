@@ -29,12 +29,11 @@ function buildRuleList(lines: string[]): RepoInvariantRule[] {
   const rules: RepoInvariantRule[] = [];
   let current: RuleBuilder = { id: "", rule: "", globPatterns: [] };
   for (const line of lines) {
-    current = parseInvariantLine(line, current);
-    if (line.trim().startsWith("### INV-") && current.id && current !== rules[rules.length - 1]) {
-      if (rules.length > 0 && rules[rules.length - 1].id !== current.id) {
-        rules.push({ ...current });
-      }
+    const trimmed = line.trim();
+    if (trimmed.startsWith("### INV-") && current.id) {
+      rules.push({ ...current });
     }
+    current = parseInvariantLine(line, current);
   }
   if (current.id) rules.push({ ...current });
   return rules;

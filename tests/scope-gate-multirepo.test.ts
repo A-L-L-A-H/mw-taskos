@@ -181,7 +181,11 @@ describe("multi-repo scope-gate, lease baseline, vendor-agnostic routing & autho
 
     const cliPath = join(__dirname, "..", "dist", "cli.js");
     const run = (args: string[]) =>
-      spawnSync(process.execPath, [cliPath, ...args, "--repo", root, "--json"], { encoding: "utf8", windowsHide: true });
+      spawnSync(
+        process.execPath,
+        [cliPath, ...args, "--repo", root, "--json"],
+        { encoding: "utf8", windowsHide: true }
+      );
 
     const compiled = run(["compile-spec", "--from", "blueprint.json"]);
     expect(compiled.status).toBe(0);

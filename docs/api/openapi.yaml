@@ -1,0 +1,263 @@
+openapi: 3.1.0
+info:
+  title: TaskOS — Buku Gambar 24 Crayon Observatory API
+  version: 1.0.0
+  description: Local loopback HTTP + SSE API for `@moonwitness/plan-taskos`.
+servers:
+  - url: http://127.0.0.1:4550
+    description: Local Loopback Observatory Daemon
+paths:
+  /healthz:
+    get:
+      summary: Service health probe
+      responses:
+        "200":
+          description: Healthy daemon metadata
+  /.well-known/mw-capabilities:
+    get:
+      summary: Machine capabilities discovery
+      responses:
+        "200":
+          description: Supported protocol endpoints & features
+  /api/policy:
+    get:
+      summary: Resolved centralized workspace policy (.plan/policy.json)
+      responses:
+        "200":
+          description: Merged policy, source files, and clamping warnings
+  /api/automation/status:
+    get:
+      summary: Guarded watchdog telemetry status
+      responses:
+        "200":
+          description: Current watchdog status & active policy
+  /api/automation/run:
+    post:
+      summary: Trigger one guarded watchdog tick (reap + optional sleep)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Watchdog tick report
+        "503":
+          description: Watchdog unavailable
+  /api/snapshot:
+    get:
+      summary: Full Observatory snapshot
+      responses:
+        "200":
+          description: Plans, DAG, leases, proofs, services, ecosystem, swarm
+  /api/stream:
+    get:
+      summary: SSE realtime stream (task.update & snapshot events)
+      responses:
+        "200":
+          description: text/event-stream
+  /api/artifacts:
+    get:
+      summary: Artifacts under .plan/
+      parameters:
+        - name: plan_id
+          in: query
+          schema: { type: string }
+        - name: task_code
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Matching artifacts list
+  /api/reconciliation:
+    get:
+      summary: Read-only split-authority reconciliation report
+      parameters:
+        - name: plan_id
+          in: query
+          required: true
+          schema: { type: string }
+        - name: targets
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Reconciliation findings
+        "400":
+          description: Missing plan_id
+  /api/plans/init:
+    post:
+      summary: Scaffold a new canonical .plan bundle and reindex SQLite Brain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [planId, title]
+              properties:
+                planId:
+                  type: string
+                  pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+                title:
+                  type: string
+                  maxLength: 120
+      responses:
+        "201": { description: Plan scaffolded & reindexed }
+        "400": { description: INVALID_PLAN_ID or TITLE_REQUIRED }
+        "409": { description: PLAN_ALREADY_EXISTS }
+  /api/plans/{id}/reindex:
+    post:
+      summary: Reindex SQLite Brain for a specific plan
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+      responses:
+        "200": { description: Reindex result }
+        "400": { description: INVALID_PLAN_ID or PLAN_ID_REQUIRED }
+        "404": { description: Plan not found }
+  /api/heartbeat:
+    post:
+      summary: Record agent runtime heartbeat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                agentRuntime: { type: string }
+                sessionId: { type: string }
+                taskUrn: { type: string }
+                status:
+                  type: string
+                  enum: [working, active, idle, waiting, blocked, done]
+                note: { type: string, maxLength: 500 }
+                modelTier: { type: string }
+      responses:
+        "200": { description: Recorded heartbeat }
+        "400": { description: INVALID_HEARTBEAT_STATUS or INVALID_JSON }
+  /api/leases/reap:
+    post:
+      summary: Reap expired (or forced) SQLite task leases
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                force: { type: boolean }
+                taskUrn: { type: string }
+      responses:
+        "200": { description: Reap count }
+  /api/agents/sync:
+    post:
+      summary: Sync universal skills, steering & MCP config across detected agents
+      responses:
+        "200": { description: Sync summary }
+  /api/ai/status:
+    get:
+      summary: Probe optional local AI gateway
+      responses:
+        "200": { description: Provider reachability & active model }
+  /api/ai/analyze:
+    post:
+      summary: Run local AI diagnostic analysis
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mode:
+                  type: string
+                  enum: [ask, diagnose, dispatch, health]
+                prompt: { type: string }
+                planId: { type: string }
+      responses:
+        "200": { description: AI analysis result }
+        "400": { description: INVALID_ANALYSIS_MODE }
+  /api/registry:
+    get:
+      summary: Active workspace & OS repository registry
+      responses:
+        "200": { description: Registry entries }
+  /api/registry/scan:
+    post:
+      summary: Rescan OS repositories into registry.json
+      responses:
+        "200": { description: Updated registry }
+  /api/registry/select:
+    post:
+      summary: Switch active repository workspace & SQLite store
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: { type: string }
+      responses:
+        "200": { description: Switched workspace }
+        "400": { description: WORKSPACE_NOT_FOUND or WORKSPACE_NOT_REGISTERED }
+  /api/proofs:
+    get:
+      summary: Redacted DAG-Merkle proof envelopes
+      responses:
+        "200": { description: Proof chain verification & rows }
+  /api/graph:
+    get:
+      summary: WorkGraph subgraph export
+      responses:
+        "200": { description: Nodes & edges }
+  /api/impact:
+    get:
+      summary: 2-hop blast radius impact query
+      responses:
+        "200": { description: Impacted & critical-path tasks }
+  /api/memory/pitfalls:
+    get:
+      summary: Read-only episodic memory pitfalls
+      responses:
+        "200": { description: Filtered pitfalls }
+  /api/swarm:
+    get:
+      summary: Live swarm board snapshot
+      responses:
+        "200": { description: Session, members, messages & threads }
+  /api/swarm/title:
+    post:
+      summary: Initialize or title swarm session
+      responses:
+        "200": { description: Session record }
+  /api/swarm/add:
+    post:
+      summary: Add worker to swarm board
+      responses:
+        "200": { description: Member + brief sequence }
+        "400": { description: NAME_REQUIRED }
+  /api/swarm/post:
+    post:
+      summary: Post message onto swarm blackboard
+      responses:
+        "200": { description: Posted message }
+        "400": { description: TEXT_REQUIRED }
+  /api/swarm/monitor:
+    post:
+      summary: Run swarm stall detector
+      responses:
+        "200": { description: Stalled members & alert sequences }
+  /api/swarm/kill:
+    post:
+      summary: Terminate swarm member
+      responses:
+        "200": { description: Kill result }

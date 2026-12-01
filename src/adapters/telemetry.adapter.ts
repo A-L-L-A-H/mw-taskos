@@ -58,7 +58,7 @@ export const EVENT_DEFAULT_SEVERITY: Readonly<
  * Events that should surface to a human operator (WhatsApp / orm-notification
  * pagers). Everything else stays telemetry-only.
  */
-export const OPERATOR_ALERT_EVENTS: ReadonlySet<PlanLifecycleEventName> = new Set<PlanLifecycleEventName>([
+export const OPERATOR_ALERT_EVENTS: ReadonlySet<PlanLifecycleEventName> = new Set([
   "task.retry_escalated",
   "task.blocked",
   "sleep.invariant_proposed",
@@ -69,6 +69,23 @@ export const OPERATOR_ALERT_EVENTS: ReadonlySet<PlanLifecycleEventName> = new Se
  */
 export type OperatorAlertSink = (event: PlanLifecycleEvent, message: string) => void;
 
+function formatRetryEscalated(subject: string, event: PlanLifecycleEvent): string {
+  const tier = event.modelTier ?? "next tier";
+  return `⚠️ ${subject}: retry #${event.attempts ?? 1} escalated to '${tier}' — ${event.reason ?? "verify failed"}`;
+}
+
+function formatTaskBlocked(subject: string, event: PlanLifecycleEvent): string {
+  return `⛔ ${subject}: blocked after ${event.attempts ?? 0} attempts — ${event.reason ?? "circuit breaker tripped"}`;
+}
+
+function formatSleepInvariant(subject: string, reason: string | undefined): string {
+  return `🧠 ${subject}: sleep consolidation proposed invariant — ${reason ?? "review required"}`;
+}
+
+function formatDefault(name: string, subject: string, reason: string | undefined): string {
+  return `${name}: ${subject} — ${reason ?? ""}`.trim();
+}
+
 /**
  * Deterministic one-line human message for an operator-facing event.
  */
@@ -76,13 +93,13 @@ export function renderOperatorAlertMessage(event: PlanLifecycleEvent): string {
   const subject = event.taskCode ?? event.waveId ?? event.planId;
   switch (event.name) {
     case "task.retry_escalated":
-      return `⚠️ ${subject}: retry #${event.attempts ?? 1} escalated to '${event.modelTier ?? "next tier"}' — ${event.reason ?? "verify failed"}`;
+      return formatRetryEscalated(subject, event);
     case "task.blocked":
-      return `⛔ ${subject}: blocked after ${event.attempts ?? 0} attempts — ${event.reason ?? "circuit breaker tripped"}`;
+      return formatTaskBlocked(subject, event);
     case "sleep.invariant_proposed":
-      return `🧠 ${subject}: sleep consolidation proposed invariant — ${event.reason ?? "review required"}`;
+      return formatSleepInvariant(subject, event.reason);
     default:
-      return `${event.name}: ${subject} — ${event.reason ?? ""}`.trim();
+      return formatDefault(event.name, subject, event.reason);
   }
 }
 

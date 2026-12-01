@@ -121,7 +121,10 @@ describe("universal swarm engine, sibling scope exemption, MCP swarm tools & xki
     if (dbRoot) rmSync(dbRoot, { recursive: true, force: true, maxRetries: 30, retryDelay: 200 });
   });
 
-  it("runs full universal swarm lifecycle with pluggable runtime, overview sync, wait, stall monitor & kill", async () => {
+  it(
+    "runs full universal swarm lifecycle with pluggable runtime, " +
+      "overview sync, wait, stall monitor & kill",
+    async () => {
     const sess = await initOrTitleSwarm(store, root, { title: "Cross-Agent Swarm", planId: "swarm-plan" });
     expect(sess.title).toBe("Cross-Agent Swarm");
 
@@ -208,7 +211,11 @@ describe("universal swarm engine, sibling scope exemption, MCP swarm tools & xki
     const readOnlyAdd = await callTool("swarm_add", { name: "w1" }, { store, repoRoot: root, allowWrite: false });
     expect(readOnlyAdd.ok).toBe(false);
 
-    const writeTitle = await callTool("swarm_title", { title: "MCP Swarm", plan_id: "swarm-plan" }, { store, repoRoot: root, allowWrite: true });
+    const writeTitle = await callTool(
+      "swarm_title",
+      { title: "MCP Swarm", plan_id: "swarm-plan" },
+      { store, repoRoot: root, allowWrite: true }
+    );
     expect(writeTitle.ok).toBe(true);
 
     const eco = detectAgentEcosystem([]);

@@ -1,12 +1,13 @@
 {
   "name": "mw-taskos-observatory",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "build": "tsc -p tsconfig.json --noEmit && vite build"
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "preview": "vite --config preview/vite.config.ts"
   },
   "dependencies": {
     "@moonwitness/assets": "file:../../mw-design/packages/assets",

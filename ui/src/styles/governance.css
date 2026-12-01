@@ -39,7 +39,7 @@
 .obs-gate-lists section {
   min-width: 0;
   padding: 0.55rem;
-  border: 1px solid var(--mw-ui-border, #d1d5db);
+  border: 1px solid var(--mw-border-subtle);
 }
 
 .obs-gate-lists h4 {

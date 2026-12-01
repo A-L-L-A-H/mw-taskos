@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { BrainStorageDriver } from "../src/brain/storage.js";
@@ -7,157 +7,182 @@ import { openBrainStore } from "../src/brain/storage.js";
 import { initializeBrainSchema } from "../src/brain/schema.js";
 import { reindexBrainFromRepo } from "../src/brain/reindex.js";
 import { compileCognitiveMicroBrief } from "../src/runner/brief-compiler.js";
+import { discoverPlans } from "../src/core/loader.js";
+import { recordEpisode } from "../src/brain/episodic-memory.js";
 
-const REPO_ROOT = join(__dirname, "..", "..", "..");
+async function seedFixtureRepo(repoRoot: string): Promise<void> {
+  const planDir = join(repoRoot, ".plan", "fixture-plan");
+  await mkdir(join(planDir, "waves"), { recursive: true });
+  await mkdir(join(planDir, "specs"), { recursive: true });
+  await mkdir(join(repoRoot, ".agents", "rules"), { recursive: true });
 
-async function createTempDb(): Promise<{ store: BrainStorageDriver; path: string }> {
-  const dir = await mkdtemp(join(tmpdir(), "plan-taskos-brief-"));
-  const dbPath = join(dir, "taskos.sqlite");
-  const store = await openBrainStore({ dbPath, mode: "sqlite" });
-  initializeBrainSchema(store);
-  return { store, path: dbPath };
+  await writeFile(
+    join(planDir, "ADR-001-fixture.md"),
+    "# ADR-001 Fixture\n\nKeep modules deterministic.\n",
+    "utf8"
+  );
+  await writeFile(
+    join(repoRoot, ".agents", "rules", "learned-invariants.md"),
+    "# Learned Invariants\n\n### INV-001\n**Pattern:** src/**\nKeep exports pure.\n",
+    "utf8"
+  );
+  await writeFile(
+    join(planDir, "manifest.json"),
+    JSON.stringify({
+      schema_version: "1.0.0",
+      plan_id: "fixture-plan",
+      title: "Fixture Plan",
+      repo: { org: "moonwitness", name: "fixture", target_branch: "main" },
+      adr_file: ".plan/fixture-plan/ADR-001-fixture.md",
+      execution_policy: {
+        max_attempts_per_task: 2,
+        default_model_tier: "fast",
+        escalation_chain: ["fast", "standard", "deep", "human"],
+        require_clean_scope: true,
+        auto_commit: false,
+      },
+      projections: { github_fold_mode: "wave", taskos_project: "fixture-plan", orm_project_code: "FIX" },
+      waves: [
+        {
+          id: "W1",
+          title: "Wave 1",
+          wave_file: "waves/W1.json",
+          spec_file: "specs/W1.md",
+          depends_on: [],
+        },
+      ],
+      documents: [],
+    }),
+    "utf8"
+  );
+  await writeFile(
+    join(planDir, "specs", "W1.md"),
+    [
+      "# Wave 1 Spec",
+      "",
+      "## T01 — Seed Engine",
+      "Build the core seed engine cleanly.",
+      "DO NOT bypass validation.",
+      "",
+      "## T02 — Consumer Layer",
+      "Connect consumer to seed engine.",
+      "",
+    ].join("\n"),
+    "utf8"
+  );
+  await writeFile(
+    join(planDir, "waves", "W1.json"),
+    JSON.stringify({
+      schema_version: "1.0.0",
+      plan_id: "fixture-plan",
+      wave_id: "W1",
+      title: "Wave 1",
+      tasks: [
+        {
+          urn: "urn:mw:work:moonwitness/fixture:fixture-plan:W1/T01",
+          code: "T01",
+          kind: "task",
+          title: "Seed Engine",
+          lifecycle: { status: "done", delivery_stage: "verified_dev", model_tier: "fast", attempts: 1 },
+          governance: {
+            owner_files: ["src/seed.ts"],
+            invariants: [{ id: "INV-001", rule: "Keep exports pure." }],
+            do_not: ["Do not mutate globals"],
+          },
+          graph: { depends_on: [] },
+          knowledge: { spec_files: ["specs/W1.md#T01"], adr_files: [".plan/fixture-plan/ADR-001-fixture.md"] },
+          verification: { commands: [{ cmd: "node -e \"process.exit(0)\"" }], acceptance_criteria: ["seed passes"] },
+          projections: { taskos_code: "T01" },
+        },
+        {
+          urn: "urn:mw:work:moonwitness/fixture:fixture-plan:W1/T02",
+          code: "T02",
+          kind: "task",
+          title: "Consumer Layer",
+          lifecycle: { status: "todo", delivery_stage: "local", model_tier: "standard", attempts: 0 },
+          governance: { owner_files: ["src/seed.ts", "src/consumer.ts"] },
+          graph: { depends_on: ["T01"] },
+          knowledge: { spec_files: ["specs/W1.md#T02"] },
+          verification: { commands: [{ cmd: "node -e \"process.exit(0)\"" }], acceptance_criteria: ["consumer passes"] },
+          projections: { taskos_code: "T02" },
+        },
+      ],
+    }),
+    "utf8"
+  );
 }
 
-describe("brief-compiler: O(1) bounded char budget, spec slicing, 2-hop context, INV-* injection, top-3 pitfalls", () => {
-  let store: BrainStorageDriver;
-  let dbPath: string;
+describe(
+  "brief-compiler: O(1) bounded char budget, spec slicing, 2-hop context, INV-* injection, top-3 pitfalls",
+  () => {
+    let store: BrainStorageDriver;
+    let repoRoot: string;
+    let dbDir: string;
 
-  beforeEach(async () => {
-    const created = await createTempDb();
-    store = created.store;
-    dbPath = created.path;
-    await reindexBrainFromRepo(store, REPO_ROOT);
-  });
+    beforeEach(async () => {
+      repoRoot = await mkdtemp(join(tmpdir(), "plan-taskos-brief-repo-"));
+      dbDir = await mkdtemp(join(tmpdir(), "plan-taskos-brief-db-"));
+      const dbPath = join(dbDir, "taskos.sqlite");
+      store = await openBrainStore({ dbPath, mode: "sqlite" });
+      initializeBrainSchema(store);
+      await seedFixtureRepo(repoRoot);
+      await recordEpisode(store, repoRoot, {
+        summary: "Watch out for unvalidated input in src/seed.ts",
+        kind: "failure",
+        failure_pattern: "verify_failed",
+        owner_files: ["src/seed.ts"],
+        task_urn: "urn:mw:work:moonwitness/fixture:fixture-plan:W1/T01",
+        plan_id: "fixture-plan",
+      });
+      await reindexBrainFromRepo(store, repoRoot);
+    });
 
-  afterEach(async () => {
-    store.close();
-    try { await rm(dbPath, { force: true }); } catch (e) { void e; }
-    try { await rm(join(dbPath, ".."), { recursive: true, force: true }); } catch (e) { void e; }
-  });
+    afterEach(async () => {
+      store.close();
+      await rm(repoRoot, { recursive: true, force: true }).catch(() => {});
+      await rm(dbDir, { recursive: true, force: true }).catch(() => {});
+    });
 
-  it("compileCognitiveMicroBrief returns structured brief with identity, owner_files, spec, acceptance_criteria, verify, commit_template, cognitive context", async () => {
-    const tasks = store.all("SELECT code, urn FROM nodes WHERE kind='task' LIMIT 1;") as Array<{ code: string; urn: string }>;
-    if (tasks.length === 0) return;
-    const taskCode = tasks[0].code;
+    it("compileCognitiveMicroBrief returns structured brief with all 6 planes", async () => {
+      const bundles = await discoverPlans(repoRoot);
+      expect(bundles).toHaveLength(1);
+      const bundle = bundles[0]!;
 
-    const bundles = await (await import("../src/core/loader.js")).discoverPlans(REPO_ROOT);
-    const bundle = bundles.find((b) => b.waves.some((w) => w.tasks.some((t) => t.code === taskCode)));
-    if (!bundle) return;
+      const brief = await compileCognitiveMicroBrief(store, bundle, "T02", { maxChars: 3200, repoRoot });
 
-    const brief = await compileCognitiveMicroBrief(store, bundle, taskCode, { maxChars: 3200 });
+      expect(brief.identity.code).toBe("T02");
+      expect(brief.identity.wave).toBe("W1");
+      expect(brief.scope.ownerFiles).toContain("src/seed.ts");
+      expect(brief.spec.exactSpecExcerpt).toContain("Connect consumer to seed engine.");
+      expect(brief.spec.acceptanceCriteria).toEqual(["consumer passes"]);
+      expect(brief.spec.verifyCommands.length).toBeGreaterThan(0);
+      expect(brief.cognitiveContext.siblingProofs.length).toBeLessThanOrEqual(2);
+      expect(brief.cognitiveContext.pitfalls.length).toBeLessThanOrEqual(3);
+    });
 
-    // 1. Identity
-    expect(brief.identity).toHaveProperty("urn");
-    expect(brief.identity).toHaveProperty("code");
-    expect(brief.identity).toHaveProperty("wave");
-    expect(brief.identity).toHaveProperty("modelTier");
-    expect(brief.identity).toHaveProperty("riskTier");
-    expect(brief.identity).toHaveProperty("attempts");
-    expect(brief.identity).toHaveProperty("maxAttempts");
+    it("output stays O(1) bounded by maxChars regardless of plan size", async () => {
+      const [bundle] = await discoverPlans(repoRoot);
+      expect(bundle).toBeDefined();
 
-    // 2. Strict owner_files write allowlist + read_only_refs (under scope)
-    expect(brief.scope).toHaveProperty("ownerFiles");
-    expect(Array.isArray(brief.scope.ownerFiles)).toBe(true);
-    expect(brief.scope).toHaveProperty("readOnlyRefs");
-    expect(Array.isArray(brief.scope.readOnlyRefs)).toBe(true);
+      for (const code of ["T01", "T02"]) {
+        const brief = await compileCognitiveMicroBrief(store, bundle!, code, { maxChars: 3200 });
+        expect(brief.renderedMarkdown.length).toBeLessThanOrEqual(3200);
+      }
+    });
 
-    // 3. Exact Spec & DO/DO-NOT excerpt (under spec)
-    expect(brief.spec).toHaveProperty("exactSpecExcerpt");
-    expect(typeof brief.spec.exactSpecExcerpt).toBe("string");
-    expect(brief.spec).toHaveProperty("doNotExcerpt");
-    expect(typeof brief.spec.doNotExcerpt).toBe("string");
+    it("exact spec slicing loads only the target task section", async () => {
+      const [bundle] = await discoverPlans(repoRoot);
+      const brief = await compileCognitiveMicroBrief(store, bundle!, "T02", { repoRoot });
+      expect(brief.spec.exactSpecExcerpt).toContain("Connect consumer to seed engine.");
+      expect(brief.spec.exactSpecExcerpt).not.toContain("Build the core seed engine");
+    });
 
-    // 4. Binary acceptance_criteria[] + verify[] commands + commit_template (under spec)
-    expect(brief.spec).toHaveProperty("acceptanceCriteria");
-    expect(Array.isArray(brief.spec.acceptanceCriteria)).toBe(true);
-    expect(brief.spec).toHaveProperty("verifyCommands");
-    expect(Array.isArray(brief.spec.verifyCommands)).toBe(true);
-    expect(brief.spec).toHaveProperty("commitTemplate");
-    expect(typeof brief.spec.commitTemplate).toBe("string");
-
-    // 5. Cognitive Context: last 2 sibling proofs, path-matched INV-* rules, linked ADR decision refs, top-3 redacted episodic pitfalls
-    expect(brief.cognitiveContext).toHaveProperty("siblingProofs");
-    expect(Array.isArray(brief.cognitiveContext.siblingProofs)).toBe(true);
-    expect(brief.cognitiveContext.siblingProofs.length).toBeLessThanOrEqual(2);
-    expect(brief.cognitiveContext).toHaveProperty("matchedInvariants");
-    expect(Array.isArray(brief.cognitiveContext.matchedInvariants)).toBe(true);
-    expect(brief.cognitiveContext).toHaveProperty("linkedAdrs");
-    expect(Array.isArray(brief.cognitiveContext.linkedAdrs)).toBe(true);
-    expect(brief.cognitiveContext).toHaveProperty("pitfalls");
-    expect(Array.isArray(brief.cognitiveContext.pitfalls)).toBe(true);
-    expect(brief.cognitiveContext.pitfalls.length).toBeLessThanOrEqual(3);
-  });
-
-  it("output stays O(1) bounded by maxChars regardless of plan size", async () => {
-    const tasks = store.all("SELECT code FROM nodes WHERE kind='task' LIMIT 3;") as Array<{ code: string }>;
-    if (tasks.length === 0) return;
-
-    const bundles = await (await import("../src/core/loader.js")).discoverPlans(REPO_ROOT);
-    const bundle = bundles[0];
-
-    for (const { code } of tasks) {
-      const brief = await compileCognitiveMicroBrief(store, bundle, code, { maxChars: 3200 });
-      const markdown = brief.renderedMarkdown;
-      expect(markdown.length).toBeLessThanOrEqual(3200);
-    }
-  });
-
-  it("exact spec slicing - only loads target task's specs/W{n}.md section", async () => {
-    const tasks = store.all("SELECT code FROM nodes WHERE kind='task' LIMIT 1;") as Array<{ code: string }>;
-    if (tasks.length === 0) return;
-    const taskCode = tasks[0].code;
-
-    const bundles = await (await import("../src/core/loader.js")).discoverPlans(REPO_ROOT);
-    const bundle = bundles.find((b) => b.waves.some((w) => w.tasks.some((t) => t.code === taskCode)));
-    if (!bundle) return;
-
-    const brief = await compileCognitiveMicroBrief(store, bundle, taskCode);
-    // Spec excerpt should be non-empty and relevant
-    expect(brief.spec.exactSpecExcerpt.length).toBeGreaterThan(0);
-    // Should NOT contain unrelated wave content
-    expect(brief.spec.exactSpecExcerpt).not.toContain("T99"); // non-existent task
-  });
-
-  it("2-hop sibling proof inclusion - queries queryTwoHopContext", async () => {
-    const tasks = store.all("SELECT code FROM nodes WHERE kind='task' LIMIT 1;") as Array<{ code: string }>;
-    if (tasks.length === 0) return;
-    const taskCode = tasks[0].code;
-
-    const bundles = await (await import("../src/core/loader.js")).discoverPlans(REPO_ROOT);
-    const bundle = bundles.find((b) => b.waves.some((w) => w.tasks.some((t) => t.code === taskCode)));
-    if (!bundle) return;
-
-    const brief = await compileCognitiveMicroBrief(store, bundle, taskCode);
-    expect(brief.cognitiveContext.siblingProofs).toBeDefined();
-    expect(Array.isArray(brief.cognitiveContext.siblingProofs)).toBe(true);
-  });
-
-  it("matched INV-* rules injection via path-matched invariants", async () => {
-    const tasks = store.all("SELECT code FROM nodes WHERE kind='task' LIMIT 1;") as Array<{ code: string }>;
-    if (tasks.length === 0) return;
-    const taskCode = tasks[0].code;
-
-    const bundles = await (await import("../src/core/loader.js")).discoverPlans(REPO_ROOT);
-    const bundle = bundles.find((b) => b.waves.some((w) => w.tasks.some((t) => t.code === taskCode)));
-    if (!bundle) return;
-
-    const brief = await compileCognitiveMicroBrief(store, bundle, taskCode);
-    expect(brief.cognitiveContext.matchedInvariants).toBeDefined();
-    expect(Array.isArray(brief.cognitiveContext.matchedInvariants)).toBe(true);
-  });
-
-  it("top-3 redacted episodic pitfalls recall", async () => {
-    const tasks = store.all("SELECT code FROM nodes WHERE kind='task' LIMIT 1;") as Array<{ code: string }>;
-    if (tasks.length === 0) return;
-    const taskCode = tasks[0].code;
-
-    const bundles = await (await import("../src/core/loader.js")).discoverPlans(REPO_ROOT);
-    const bundle = bundles.find((b) => b.waves.some((w) => w.tasks.some((t) => t.code === taskCode)));
-    if (!bundle) return;
-
-    const brief = await compileCognitiveMicroBrief(store, bundle, taskCode);
-    expect(brief.cognitiveContext.pitfalls).toBeDefined();
-    expect(Array.isArray(brief.cognitiveContext.pitfalls)).toBe(true);
-    expect(brief.cognitiveContext.pitfalls.length).toBeLessThanOrEqual(3);
-  });
-});
+    it("includes top-3 redacted episodic pitfalls for shared owner files", async () => {
+      const [bundle] = await discoverPlans(repoRoot);
+      const brief = await compileCognitiveMicroBrief(store, bundle!, "T02", { repoRoot });
+      expect(brief.cognitiveContext.pitfalls.length).toBeGreaterThan(0);
+      expect(brief.cognitiveContext.pitfalls.length).toBeLessThanOrEqual(3);
+      expect(brief.cognitiveContext.pitfalls[0]?.summary).toContain("src/seed.ts");
+    });
+  }
+);

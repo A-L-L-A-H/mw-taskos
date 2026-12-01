@@ -1,3 +1,7 @@
+export type SwarmRole = "worker" | "verifier" | "monitor" | "coordinator";
+export type SwarmMemberState = "waiting" | "working" | "stopped" | "killed" | "errored";
+export type SwarmMessageKind = "brief" | "post" | "done" | "stall" | "system";
+
 export interface DiscoveredService {
   readonly id: string;
   readonly name: string;
@@ -13,6 +17,24 @@ export interface DetectedProcessAgent {
   readonly processCount: number;
 }
 
+export interface AgentSessionTelemetry {
+  readonly id: string;
+  readonly agentId: string;
+  readonly agentName: string;
+  readonly category: "ide" | "cli" | "orchestrator";
+  readonly sessionId: string;
+  readonly status: "working" | "active" | "idle" | "waiting" | "offline";
+  readonly model?: string;
+  readonly projectName?: string;
+  readonly projectPath?: string;
+  readonly pid?: number;
+  readonly processCount?: number;
+  readonly taskCode?: string;
+  readonly source: "process" | "session-file" | "heartbeat" | "lease";
+  readonly startedAt?: string;
+  readonly lastSeenAt: string;
+}
+
 export interface AgentEcosystemEntry {
   readonly id: string;
   readonly name: string;
@@ -24,6 +46,10 @@ export interface AgentEcosystemEntry {
   readonly steeringSynced: boolean;
   readonly mcpConfigured: boolean;
   readonly homePaths: readonly string[];
+  readonly activeSessions?: readonly AgentSessionTelemetry[];
+  readonly activeModel?: string;
+  readonly activeProjects?: readonly string[];
+  readonly lastActivityAt?: string;
 }
 
 export interface SwarmSessionRow {
@@ -40,11 +66,11 @@ export interface SwarmSessionRow {
 export interface SwarmMemberRow {
   readonly name: string;
   readonly swarm_id: string;
-  readonly role: string;
+  readonly role: SwarmRole;
   readonly runtime: string;
   readonly model: string;
   readonly model_tier: string;
-  readonly state: string;
+  readonly state: SwarmMemberState;
   readonly workspace_mode: string;
   readonly workspace_path: string;
   readonly task_code: string;
@@ -53,13 +79,14 @@ export interface SwarmMemberRow {
   readonly last_read_seq: number;
   readonly last_post_seq: number;
   readonly last_active_at: string;
+  readonly meta_json: string;
 }
 
 export interface SwarmMessageRow {
   readonly seq: number;
   readonly swarm_id: string;
   readonly agent: string;
-  readonly kind: string;
+  readonly kind: SwarmMessageKind;
   readonly text: string;
   readonly mentions_json: string;
   readonly task_code: string;
@@ -109,7 +136,11 @@ export interface ObservatoryTaskRow {
   readonly ownerGlobs: readonly string[];
   readonly invariants: readonly { readonly id: string; readonly rule: string }[];
   readonly doNot: readonly string[];
-  readonly verifyCommands: readonly { readonly cmd: string; readonly expectedExitCode?: number; readonly expectedOutput?: string }[];
+  readonly verifyCommands: readonly {
+    readonly cmd: string;
+    readonly expectedExitCode?: number;
+    readonly expectedOutput?: string;
+  }[];
   readonly acceptanceCriteria: readonly string[];
   readonly depth: number;
   readonly onCriticalPath: boolean;
@@ -219,6 +250,7 @@ export interface ObservatorySnapshot {
   readonly services: readonly DiscoveredService[];
   readonly detectedAgents: readonly DetectedProcessAgent[];
   readonly agentEcosystem: readonly AgentEcosystemEntry[];
+  readonly agentSessions?: readonly AgentSessionTelemetry[];
   readonly swarm: SwarmSnapshot;
   readonly repos: readonly WorkspaceRepoState[];
   readonly dag: readonly DagSnapshot[];
@@ -251,7 +283,15 @@ export interface AiProviderStatus {
   readonly latencyMs: number;
 }
 
-export type ReconciliationStatus = "in_sync" | "missing" | "added" | "changed" | "stale" | "conflict" | "unreadable" | "unauthorized";
+export type ReconciliationStatus =
+  | "in_sync"
+  | "missing"
+  | "added"
+  | "changed"
+  | "stale"
+  | "conflict"
+  | "unreadable"
+  | "unauthorized";
 
 export interface ReconciliationFinding {
   readonly status: ReconciliationStatus;

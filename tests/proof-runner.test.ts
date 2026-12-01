@@ -11,6 +11,141 @@ import { discoverPlans } from "../src/core/loader.js";
 import { verifyProofChain } from "../src/brain/merkle-dag.js";
 
 const REPO_ROOT = join(__dirname, "..", "..", "..");
+const PLAN_ID = "test-plan";
+
+const W1_TASKS: any[] = [
+  {
+    code: "T01",
+    urn: "urn:mw:work:test-org/test-repo:test-plan:W1/T01",
+    kind: "task",
+    title: "First task",
+    lifecycle: { status: "done", delivery_stage: "verified", attempts: 0, model_tier: "flash" },
+    graph: { depends_on: [] },
+    governance: {
+      owner_files: ["packages/foo.ts"],
+      owner_globs: [],
+      invariants: [],
+      do_not: [],
+      risk_tier: "low",
+    },
+    knowledge: { spec_files: [], adr_files: [], invariant_urns: [], doc_urns: [] },
+    verification: {
+      acceptance_criteria: ["AC-1: Works"],
+      commands: [{ cmd: "echo ok", expected_exit_code: 0 }],
+      commit_template: "chore(T01): First task",
+    },
+    projections: {
+      taskos_code: "T01",
+      github_issue_number: null,
+      orm_task_code: "",
+      external_ref: "",
+    },
+  },
+  {
+    code: "T02",
+    urn: "urn:mw:work:test-org/test-repo:test-plan:W1/T02",
+    kind: "task",
+    title: "Second task",
+    lifecycle: {
+      status: "in_progress",
+      delivery_stage: "assigned",
+      attempts: 0,
+      model_tier: "flash",
+    },
+    graph: { depends_on: ["T01"] },
+    governance: {
+      owner_files: ["packages/bar.ts"],
+      owner_globs: [],
+      invariants: [],
+      do_not: [],
+      risk_tier: "low",
+    },
+    knowledge: { spec_files: [], adr_files: [], invariant_urns: [], doc_urns: [] },
+    verification: {
+      acceptance_criteria: ["AC-1: Works"],
+      commands: [{ cmd: "echo ok", expected_exit_code: 0 }],
+      commit_template: "chore(T02): Second task",
+    },
+    projections: {
+      taskos_code: "T02",
+      github_issue_number: null,
+      orm_task_code: "",
+      external_ref: "",
+    },
+  },
+];
+
+async function initGitRepo(repoPath: string) {
+  const { execSync } = await import("node:child_process");
+  execSync("git init", { cwd: repoPath, encoding: "utf8" });
+  execSync("git config user.name 'Test User'", { cwd: repoPath, encoding: "utf8" });
+  execSync("git config user.email 'test@example.com'", { cwd: repoPath, encoding: "utf8" });
+}
+
+async function writePlanBase(repoPath: string) {
+  const planDir = join(repoPath, ".plan", PLAN_ID);
+  await mkdir(join(planDir, "waves"), { recursive: true });
+  await mkdir(join(planDir, "evidence"), { recursive: true });
+  await mkdir(join(planDir, "specs"), { recursive: true });
+  const manifest = {
+    plan_id: PLAN_ID,
+    schema_version: "1.0.0",
+    title: "Test Plan",
+    execution_policy: {
+      default_model_tier: "flash",
+      max_attempts_per_task: 3,
+      escalation_chain: ["flash", "neon", "argon"],
+    },
+    waves: ["W1"],
+  };
+  await writeFile(join(planDir, "manifest.json"), JSON.stringify(manifest, null, 2), "utf8");
+}
+
+async function writeWaveFile(repoPath: string) {
+  const wave = {
+    wave_id: "W1",
+    plan_id: PLAN_ID,
+    title: "Wave 1",
+    schema_version: "1.0.0",
+    tasks: W1_TASKS,
+  };
+  const wavePath = join(repoPath, ".plan", PLAN_ID, "waves", "W1.json");
+  await writeFile(wavePath, JSON.stringify(wave, null, 2), "utf8");
+}
+
+async function writeSpecAndSources(repoPath: string) {
+  const planDir = join(repoPath, ".plan", PLAN_ID);
+  const spec = "# W1 Spec\n\n## T01\nFirst task spec\n\n## T02\nSecond task spec\n";
+  await writeFile(join(planDir, "specs", "W1.md"), spec, "utf8");
+  await mkdir(join(repoPath, "packages"), { recursive: true });
+  await writeFile(join(repoPath, "packages", "foo.ts"), "export const foo = 1;\n", "utf8");
+  await writeFile(join(repoPath, "packages", "bar.ts"), "export const bar = 2;\n", "utf8");
+}
+
+async function commitAll(repoPath: string, message: string) {
+  const { execSync } = await import("node:child_process");
+  execSync("git add -A", { cwd: repoPath, encoding: "utf8" });
+  execSync('git config core.hooksPath /dev/null', { cwd: repoPath, encoding: "utf8" });
+  execSync(`git commit -m "${message}"`, { cwd: repoPath, encoding: "utf8" });
+}
+
+async function initializeTestRepo(repoPath: string) {
+  await initGitRepo(repoPath);
+  await writePlanBase(repoPath);
+  await writeWaveFile(repoPath);
+  await writeSpecAndSources(repoPath);
+  await commitAll(repoPath, "initial");
+}
+
+// Update one field of a task's lifecycle in the wave JSON, preserving everything else.
+async function patchTaskLifecycle(repoRoot: string, code: string, patch: Record<string, unknown>) {
+  const wavePath = join(repoRoot, ".plan", PLAN_ID, "waves", "W1.json");
+  const wave = JSON.parse(await readFile(wavePath, "utf8"));
+  wave.tasks = wave.tasks.map((t: any) =>
+    t.code === code ? { ...t, lifecycle: { ...t.lifecycle, ...patch } } : t
+  );
+  await writeFile(wavePath, JSON.stringify(wave, null, 2), "utf8");
+}
 
 async function createTempDb(): Promise<{ store: BrainStorageDriver; path: string }> {
   const dir = await mkdtemp(join(tmpdir(), "plan-taskos-proof-"));
@@ -30,7 +165,6 @@ describe("proof-runner: out-of-scope rejection, verify failure escalation, circu
   let dbPath: string;
   let tempRepoRoot: string;
   const T01_PROOF_HASH = generateTestHash("test-proof-t01");
-  const PLAN_ID = "test-plan";
 
   beforeEach(async () => {
     const created = await createTempDb();
@@ -48,92 +182,6 @@ describe("proof-runner: out-of-scope rejection, verify failure escalation, circu
     try { await rm(join(dbPath, ".."), { recursive: true, force: true }); } catch (e) { void e; }
     try { await rm(tempRepoRoot, { recursive: true, force: true }); } catch (e) { void e; }
   });
-
-  async function initializeTestRepo(repoPath: string) {
-    // Initialize git repo
-    const { execSync } = await import("node:child_process");
-    execSync("git init", { cwd: repoPath, encoding: "utf8" });
-    execSync("git config user.name 'Test User'", { cwd: repoPath, encoding: "utf8" });
-    execSync("git config user.email 'test@example.com'", { cwd: repoPath, encoding: "utf8" });
-
-    // Create minimal plan structure
-    const planDir = join(repoPath, ".plan", PLAN_ID);
-    await mkdir(join(planDir, "waves"), { recursive: true });
-    await mkdir(join(planDir, "evidence"), { recursive: true });
-    await mkdir(join(planDir, "specs"), { recursive: true });
-
-    // Create manifest.json
-    const manifest = {
-      plan_id: PLAN_ID,
-      schema_version: "1.0.0",
-      title: "Test Plan",
-      execution_policy: {
-        default_model_tier: "flash",
-        max_attempts_per_task: 3,
-        escalation_chain: ["flash", "neon", "argon"],
-      },
-      waves: ["W1"],
-    };
-    await writeFile(join(planDir, "manifest.json"), JSON.stringify(manifest, null, 2), "utf8");
-
-    // Create wave JSON
-    const wave = {
-      wave_id: "W1",
-      plan_id: PLAN_ID,
-      title: "Wave 1",
-      schema_version: "1.0.0",
-      tasks: [
-        {
-          code: "T01",
-          urn: "urn:mw:work:test-org/test-repo:test-plan:W1/T01",
-          kind: "task",
-          title: "First task",
-          lifecycle: { status: "done", delivery_stage: "verified", attempts: 0, model_tier: "flash" },
-          graph: { depends_on: [] },
-          governance: { owner_files: ["packages/foo.ts"], owner_globs: [], invariants: [], do_not: [], risk_tier: "low" },
-          knowledge: { spec_files: [], adr_files: [], invariant_urns: [], doc_urns: [] },
-          verification: {
-            acceptance_criteria: ["AC-1: Works"],
-            commands: [{ cmd: "echo ok", expected_exit_code: 0 }],
-            commit_template: "chore(T01): First task",
-          },
-          projections: { taskos_code: "T01", github_issue_number: null, orm_task_code: "", external_ref: "" },
-        },
-        {
-          code: "T02",
-          urn: "urn:mw:work:test-org/test-repo:test-plan:W1/T02",
-          kind: "task",
-          title: "Second task",
-          lifecycle: { status: "in_progress", delivery_stage: "assigned", attempts: 0, model_tier: "flash" },
-          graph: { depends_on: ["T01"] },
-          governance: { owner_files: ["packages/bar.ts"], owner_globs: [], invariants: [], do_not: [], risk_tier: "low" },
-          knowledge: { spec_files: [], adr_files: [], invariant_urns: [], doc_urns: [] },
-          verification: {
-            acceptance_criteria: ["AC-1: Works"],
-            commands: [{ cmd: "echo ok", expected_exit_code: 0 }],
-            commit_template: "chore(T02): Second task",
-          },
-          projections: { taskos_code: "T02", github_issue_number: null, orm_task_code: "", external_ref: "" },
-        },
-      ],
-    };
-    await writeFile(join(planDir, "waves", "W1.json"), JSON.stringify(wave, null, 2), "utf8");
-
-    // Create spec file
-    await writeFile(join(planDir, "specs", "W1.md"), "# W1 Spec\n\n## T01\nFirst task spec\n\n## T02\nSecond task spec\n", "utf8");
-
-    // Create source files
-    await mkdir(join(repoPath, "packages"), { recursive: true });
-    await writeFile(join(repoPath, "packages", "foo.ts"), "export const foo = 1;\n", "utf8");
-    await writeFile(join(repoPath, "packages", "bar.ts"), "export const bar = 2;\n", "utf8");
-
-    // Initial commit (git identity + disable inherited global hooks)
-    execSync("git add -A", { cwd: repoPath, encoding: "utf8" });
-    execSync('git config user.name "Test User"', { cwd: repoPath, encoding: "utf8" });
-    execSync('git config user.email "test@example.com"', { cwd: repoPath, encoding: "utf8" });
-    execSync('git config core.hooksPath /dev/null', { cwd: repoPath, encoding: "utf8" });
-    execSync('git commit -m "initial"', { cwd: repoPath, encoding: "utf8" });
-  }
 
   // Helper to create injectable runners for os.tmpdir() testing
   function createMockRunners(repoRoot: string, failVerify = false, failScope = false) {
@@ -157,10 +205,13 @@ describe("proof-runner: out-of-scope rejection, verify failure escalation, circu
 
   // Helper to seed T01 proof in ledger and mark T01 as done in wave JSON
   async function seedT01Done() {
+    const insertSql =
+      `INSERT INTO proof_ledger (envelope_sha256, task_urn, task_code, plan_id, wave_id, ` +
+      `verify_exit_code, parent_proof_hashes, merkle_root, evidence_json) ` +
+      `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`;
     store.transactionImmediate((tx) => {
       tx.run(
-        `INSERT INTO proof_ledger (envelope_sha256, task_urn, task_code, plan_id, wave_id, verify_exit_code, parent_proof_hashes, merkle_root, evidence_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        insertSql,
         T01_PROOF_HASH,
         "urn:mw:work:test-org/test-repo:test-plan:W1/T01",
         "T01",
@@ -176,8 +227,18 @@ describe("proof-runner: out-of-scope rejection, verify failure escalation, circu
     const wavePath = join(tempRepoRoot, ".plan", PLAN_ID, "waves", "W1.json");
     const waveContent = await readFile(wavePath, "utf8");
     const wave = JSON.parse(waveContent);
-    wave.tasks = wave.tasks.map((t: any) => t.code === "T01" ? { ...t, lifecycle: { ...t.lifecycle, status: "done" } } : t);
+    wave.tasks = wave.tasks.map(updateTaskStatus("T01", { status: "done" }));
     await writeFile(wavePath, JSON.stringify(wave, null, 2), "utf8");
+  }
+
+  function updateTaskStatus(
+    code: string,
+    patch: Record<string, unknown>
+  ): (t: any) => any {
+    return (t: any) =>
+      t.code === code
+        ? { ...t, lifecycle: { ...t.lifecycle, ...patch } }
+        : t;
   }
 
   it("out-of-scope file mutation -> rejected (status stays in_progress, zero proof file written)", async () => {
@@ -225,7 +286,10 @@ describe("proof-runner: out-of-scope rejection, verify failure escalation, circu
     expect(result.blocked).toBeFalsy();
   });
 
-  it("failing verify attempt #2 with max_attempts=2 -> trips circuit breaker to blocked + releases lease + exposes next ready task", async () => {
+  it(
+    "failing verify attempt #2 with max_attempts=2 -> trips circuit breaker " +
+      "to blocked + releases lease + exposes next ready task",
+    async () => {
     // Create a plan with max_attempts_per_task = 2
     const planDir = join(tempRepoRoot, ".plan", PLAN_ID);
     const manifest = {
@@ -247,7 +311,7 @@ describe("proof-runner: out-of-scope rejection, verify failure escalation, circu
     const wavePath = join(tempRepoRoot, ".plan", PLAN_ID, "waves", "W1.json");
     const waveContent = await readFile(wavePath, "utf8");
     const wave = JSON.parse(waveContent);
-    wave.tasks = wave.tasks.map((t: any) => t.code === "T02" ? { ...t, lifecycle: { ...t.lifecycle, attempts: 1 } } : t);
+    wave.tasks = wave.tasks.map(updateTaskStatus("T02", { attempts: 1 }));
     await writeFile(wavePath, JSON.stringify(wave, null, 2), "utf8");
 
     const { gitRunner, commandRunner } = createMockRunners(tempRepoRoot, true, false);
@@ -268,7 +332,10 @@ describe("proof-runner: out-of-scope rejection, verify failure escalation, circu
     expect(result.nextReadyFrontier).toEqual([]);
   });
 
-  it("passing verify -> seals DAG-Merkle evidence/T02.proof.json containing T01 parent hash + passes verifyProofChain", async () => {
+  it(
+    "passing verify -> seals DAG-Merkle evidence/T02.proof.json " +
+      "containing T01 parent hash + passes verifyProofChain",
+    async () => {
     await seedT01Done();
 
     const { gitRunner, commandRunner } = createMockRunners(tempRepoRoot, false, false);

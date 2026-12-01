@@ -11,7 +11,7 @@
 }
 
 .obs-proof-hash {
-  font-family: var(--mw-ui-font-mono, ui-monospace, monospace);
+  font-family: var(--mw-font-mono, ui-monospace, monospace);
   font-size: 0.78rem;
   overflow-wrap: anywhere;
   word-break: break-all;
@@ -32,7 +32,7 @@
 }
 
 .obs-proof-details summary:focus-visible {
-  outline: 2px solid var(--mw-ui-focus, #eab308);
+  outline: 2px solid var(--mw-focus);
   outline-offset: 2px;
 }
 
@@ -46,7 +46,7 @@
 
 .obs-proof-detail-grid dt {
   font-weight: 600;
-  color: var(--mw-ui-text-muted, #6b7280);
+  color: var(--mw-ink-soft);
 }
 
 .obs-proof-detail-grid dd {
@@ -84,5 +84,25 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* A proof row announces itself once, the first time it is rendered. */
+.obs-proof-chain tr[data-sealed='true'] {
+  border-left: 3px solid var(--mw-success);
+}
+
+.obs-proof-chain tr[data-fresh='true'] {
+  animation: obs-link-seal 480ms var(--obs-motion-ease, ease-out) 1;
+}
+
+@keyframes obs-link-seal {
+  0% {
+    transform: scale(0.985);
+    background: color-mix(in srgb, var(--mw-success) 22%, transparent);
+  }
+  100% {
+    transform: scale(1);
+    background: transparent;
   }
 }

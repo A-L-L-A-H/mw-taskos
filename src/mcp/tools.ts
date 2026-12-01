@@ -16,6 +16,7 @@ import { compileCognitiveMicroBrief } from "../runner/brief-compiler.js";
 import { hybridRecall } from "../brain/hybrid-recall.js";
 import { queryBlastRadiusImpact, exportSubgraph } from "../brain/knowledge-graph.js";
 import { claimTaskLease, releaseTaskLease } from "../runner/lease-manager.js";
+import { captureBaselineDirtyFiles } from "../runner/scope-gate.js";
 import { completeMicroTask, recordMicroTaskFailure } from "../runner/proof-runner.js";
 import { executeVerifyCommands } from "../runner/scope-gate.js";
 import { runNonRemSleepConsolidation } from "../brain/episodic-memory.js";
@@ -130,7 +131,7 @@ export const MCP_TOOLS: readonly McpToolSchema[] = [
   },
   {
     name: "plan_verify",
-    description: "Run the verify commands of a task and report results (controlled write; requires --allow-write).",
+    description: "Run the verify commands of a task and report results.",
     inputSchema: {
       type: "object",
       properties: { task_id: { type: "string" }, plan_id: { type: "string" } },
@@ -166,7 +167,8 @@ export const MCP_TOOLS: readonly McpToolSchema[] = [
   },
   {
     name: "plan_sync",
-    description: "Run Non-REM sleep consolidation and report invariant proposals (controlled write; requires --allow-write).",
+    description:
+      "Run Non-REM sleep consolidation and report invariant proposals (controlled write; requires --allow-write).",
     inputSchema: { type: "object", properties: {}, required: [] },
     requiresWrite: true,
   },
@@ -285,10 +287,15 @@ export const TOOL_HANDLERS: Readonly<Record<string, ToolHandler>> = {
     if (!bundle) throw new Error(`Plan not found: ${args.plan_id ?? "(none discovered)"}`);
     const task = allTasks(bundle).find((t) => t.code === args.task_id);
     if (!task) throw new Error(`Task not found: ${args.task_id}`);
+    const targetPaths = [...task.governance.owner_files, ...(task.governance.owner_globs ?? [])];
+    const baselineDirtyFiles = await captureBaselineDirtyFiles(ctx.repoRoot, { targetPaths });
     return claimTaskLease(ctx.store, {
       taskUrn: task.urn,
       agentRuntime: (args.agent_runtime as string | undefined) ?? "mcp",
       sessionId: (args.session_id as string | undefined) ?? `mcp-${Date.now()}`,
+      modelTier: task.lifecycle.model_tier ?? bundle.manifest.execution_policy.default_model_tier,
+      repoRoot: ctx.repoRoot,
+      baselineDirtyFiles,
     });
   },
 
@@ -338,6 +345,7 @@ export const TOOL_HANDLERS: Readonly<Record<string, ToolHandler>> = {
       verifyResults: [],
       scopeCheck: { ok: false, ownedChanged: [], outOfScopeFiles: [] },
       attemptNumber: task.lifecycle.attempts + 1,
+      reason: typeof args.reason === "string" ? args.reason : undefined,
     });
     return { ok: true, task_id: task.code };
   },
@@ -362,7 +370,10 @@ export async function callTool(
     return { ok: false, error: `Unknown tool: ${name}` };
   }
   if (schema.requiresWrite && !ctx.allowWrite) {
-    return { ok: false, error: `Tool '${name}' is a controlled write tool; restart the server with --allow-write to enable it` };
+    return {
+      ok: false,
+      error: `Tool '${name}' is a controlled write tool; restart the server with --allow-write to enable it`,
+    };
   }
   const handler = TOOL_HANDLERS[name];
   if (!handler) {

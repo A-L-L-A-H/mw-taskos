@@ -1,0 +1,22 @@
+/**
+ * Motion tokens.
+ *
+ * Components consume the custom properties, never a hard-coded duration.
+ * The reduced-motion block collapses every token to zero so state still
+ * updates, just without travel.
+ */
+
+:root {
+  --obs-motion-micro: 120ms;
+  --obs-motion-standard: 240ms;
+  --obs-motion-emphasis: 480ms;
+  --obs-motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --obs-motion-micro: 0ms;
+    --obs-motion-standard: 0ms;
+    --obs-motion-emphasis: 0ms;
+  }
+}

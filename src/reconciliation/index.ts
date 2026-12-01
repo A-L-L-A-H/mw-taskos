@@ -95,9 +95,140 @@ function compareTask(expected: PlanTaskIR, observed: TaskosV2Task, planId: strin
 
 export interface ReconciliationReaders {
   readonly markdownPlanRoot?: string;
-  readonly github?: { readonly transport: GitHubTransport; readonly repoId: string; readonly issues?: readonly GitHubIssue[] };
+  readonly github?: {
+    readonly transport: GitHubTransport;
+    readonly repoId: string;
+    readonly issues?: readonly GitHubIssue[];
+  };
   readonly ormSnapshot?: OrmPlanSyncPayload;
-  readonly swarm?: { readonly store: BrainStorageDriver; readonly waveId?: string; readonly maxParallel?: number };
+  readonly swarm?: {
+    readonly store: BrainStorageDriver;
+    readonly waveId?: string;
+    readonly maxParallel?: number;
+  };
+}
+
+function diffPlaneFinding(
+  plane: ReconciliationFinding["plane"],
+  planId: string,
+  changed: readonly string[],
+  sourcePath: string,
+  contentHash: string,
+  changedMsg: string,
+): ReconciliationFinding {
+  return {
+    status: changed.length ? "changed" : "in_sync",
+    plane,
+    plan_id: planId,
+    authority: "git_spec",
+    needs_triage: false,
+    safe_action: changed.length ? "refresh" : "none",
+    source: String(changed[0] ?? sourcePath),
+    expected_hash: contentHash,
+    message: changed.length ? changedMsg : `${plane} snapshot matches canonical plan`,
+  };
+}
+
+async function reconcileMarkdown(
+  bundle: LoadedPlanBundle,
+  planId: string,
+  readers: ReconciliationReaders | undefined,
+  repoRoot: string,
+): Promise<ReconciliationFinding> {
+  const planRoot = readers?.markdownPlanRoot ?? repoRoot;
+  const diff = await planMarkdownAdapter.planSync(bundle, { planRoot, checkOnly: true });
+  return diffPlaneFinding(
+    "markdown",
+    planId,
+    diff.changed.map((item) => String(item)),
+    planRoot,
+    diff.content_hash,
+    "Markdown projection differs from canonical plan",
+  );
+}
+
+function missingReaderFinding(
+  plane: ReconciliationFinding["plane"],
+  planId: string,
+  message: string,
+): ReconciliationFinding {
+  return {
+    status: "unreadable",
+    plane,
+    plan_id: planId,
+    authority: "git_spec",
+    needs_triage: true,
+    safe_action: "triage",
+    message,
+  };
+}
+
+async function reconcileGithub(
+  bundle: LoadedPlanBundle,
+  planId: string,
+  reader: NonNullable<ReconciliationReaders["github"]>,
+): Promise<ReconciliationFinding[]> {
+  const issues = reader.issues ?? await reader.transport.listIssues({ labels: ["plan-taskos"] });
+  const ops = planGitHubOperations({
+    bundle,
+    context: { repoId: reader.repoId, foldMode: "task" },
+    remoteIssues: issues,
+  });
+  const findings: ReconciliationFinding[] = [];
+  for (const op of ops) {
+    const conflicting = op.operation === "conflict" || op.operation === "needs-triage";
+    const noop = op.operation === "noop";
+    findings.push({
+      status: noop ? "in_sync" : conflicting ? "conflict" : "changed",
+      plane: "github",
+      plan_id: planId,
+      task_code: op.key,
+      authority: "git_spec",
+      needs_triage: conflicting,
+      safe_action: noop ? "none" : "refresh",
+      message: `GitHub operation: ${op.operation}`,
+    });
+  }
+  return findings;
+}
+
+function reconcileOrmPresent(
+  bundle: LoadedPlanBundle,
+  planId: string,
+  observed: OrmPlanSyncPayload,
+): ReconciliationFinding {
+  const expected = buildPlanSyncPayload(bundle);
+  const same = hash(expected) === hash(observed);
+  return {
+    status: same ? "in_sync" : "changed",
+    plane: "orm",
+    plan_id: planId,
+    authority: "git_spec",
+    needs_triage: false,
+    safe_action: same ? "none" : "refresh",
+    expected_hash: hash(expected),
+    observed_hash: hash(observed),
+    message: same ? "ORM snapshot matches canonical plan" : "ORM snapshot differs from canonical plan",
+  };
+}
+
+function reconcileSwarmPresent(
+  bundle: LoadedPlanBundle,
+  planId: string,
+  reader: NonNullable<ReconciliationReaders["swarm"]>,
+): ReconciliationFinding {
+  const snapshot: SwarmWaveManifest = exportSwarmWaveManifest(reader.store, bundle, reader);
+  return {
+    status: "in_sync",
+    plane: "swarm",
+    plan_id: planId,
+    authority: "git_spec",
+    needs_triage: false,
+    safe_action: "none",
+    observed: snapshot,
+    observed_hash: hash(snapshot),
+    message: "Swarm frontier snapshot loaded",
+  };
 }
 
 export async function reconcilePlan(
@@ -113,8 +244,12 @@ export async function reconcilePlan(
     bundle = loaded;
   } catch (error) {
     const finding: ReconciliationFinding = {
-      status: "unreadable", plane: "git_spec", plan_id: planId,
-      authority: "git_spec", needs_triage: true, safe_action: "triage",
+      status: "unreadable",
+      plane: "git_spec",
+      plan_id: planId,
+      authority: "git_spec",
+      needs_triage: true,
+      safe_action: "triage",
       message: (error as Error).message,
     };
     return makeReport(planId, repoRoot, targets, [finding]);
@@ -122,38 +257,51 @@ export async function reconcilePlan(
 
   const tasks = bundle.waves.flatMap((wave) => wave.tasks);
   const findings: ReconciliationFinding[] = [];
+
   if (targets.includes("local")) {
     findings.push({
-      status: "in_sync", plane: "git_spec", plan_id: planId, authority: "git_spec",
-      needs_triage: false, safe_action: "none", source: bundle.source_path,
+      status: "in_sync",
+      plane: "git_spec",
+      plan_id: planId,
+      authority: "git_spec",
+      needs_triage: false,
+      safe_action: "none",
+      source: bundle.source_path,
       message: `Loaded ${tasks.length} canonical tasks from ${bundle.source_path}`,
     });
   }
+
   if (targets.includes("markdown")) {
-    const diff = await planMarkdownAdapter.planSync(bundle, { planRoot: options.readers?.markdownPlanRoot ?? repoRoot, checkOnly: true });
-    findings.push({ status: diff.changed.length ? "changed" : "in_sync", plane: "markdown", plan_id: planId,
-      authority: "git_spec", needs_triage: false, safe_action: diff.changed.length ? "refresh" : "none", source: String(diff.changed[0] ?? bundle.source_path),
-      expected_hash: diff.content_hash, message: diff.changed.length ? "Markdown projection differs from canonical plan" : "Markdown projection matches canonical plan" });
+    findings.push(await reconcileMarkdown(bundle, planId, options.readers, repoRoot));
   }
+
   if (targets.includes("github")) {
     const reader = options.readers?.github;
-    if (!reader) findings.push({ status: "unreadable", plane: "github", plan_id: planId, authority: "git_spec", needs_triage: true, safe_action: "triage", message: "GitHub snapshot reader requires an injected transport" });
-    else {
-      const issues = reader.issues ?? await reader.transport.listIssues({ labels: ["plan-taskos"] });
-      const ops = planGitHubOperations({ bundle, context: { repoId: reader.repoId, foldMode: "task" }, remoteIssues: issues });
-      for (const op of ops) findings.push({ status: op.operation === "noop" ? "in_sync" : op.operation === "conflict" || op.operation === "needs-triage" ? "conflict" : "changed", plane: "github", plan_id: planId, task_code: op.key, authority: "git_spec", needs_triage: op.operation === "conflict" || op.operation === "needs-triage", safe_action: op.operation === "noop" ? "none" : "refresh", message: `GitHub operation: ${op.operation}` });
+    if (!reader) {
+      findings.push(missingReaderFinding("github", planId, "GitHub snapshot reader requires an injected transport"));
+    } else {
+      findings.push(...(await reconcileGithub(bundle, planId, reader)));
     }
   }
+
   if (targets.includes("orm")) {
     const observed = options.readers?.ormSnapshot;
-    if (!observed) findings.push({ status: "unreadable", plane: "orm", plan_id: planId, authority: "git_spec", needs_triage: true, safe_action: "triage", message: "ORM snapshot reader requires an injected snapshot" });
-    else { const expected = buildPlanSyncPayload(bundle); const same = hash(expected) === hash(observed); findings.push({ status: same ? "in_sync" : "changed", plane: "orm", plan_id: planId, authority: "git_spec", needs_triage: false, safe_action: same ? "none" : "refresh", expected_hash: hash(expected), observed_hash: hash(observed), message: same ? "ORM snapshot matches canonical plan" : "ORM snapshot differs from canonical plan" }); }
+    if (!observed) {
+      findings.push(missingReaderFinding("orm", planId, "ORM snapshot reader requires an injected snapshot"));
+    } else {
+      findings.push(reconcileOrmPresent(bundle, planId, observed));
+    }
   }
+
   if (targets.includes("swarm")) {
     const reader = options.readers?.swarm;
-    if (!reader) findings.push({ status: "unreadable", plane: "swarm", plan_id: planId, authority: "git_spec", needs_triage: true, safe_action: "triage", message: "Swarm snapshot reader requires an injected store" });
-    else { const snapshot: SwarmWaveManifest = exportSwarmWaveManifest(reader.store, bundle, reader); findings.push({ status: "in_sync", plane: "swarm", plan_id: planId, authority: "git_spec", needs_triage: false, safe_action: "none", observed: snapshot, observed_hash: hash(snapshot), message: "Swarm frontier snapshot loaded" }); }
+    if (!reader) {
+      findings.push(missingReaderFinding("swarm", planId, "Swarm snapshot reader requires an injected store"));
+    } else {
+      findings.push(reconcileSwarmPresent(bundle, planId, reader));
+    }
   }
+
   if (targets.includes("taskos")) {
     const projected = projectBundleToTaskosV2(bundle, { foldMode: "task" });
     const expected = taskMap(tasks);
@@ -161,22 +309,79 @@ export async function reconcilePlan(
     for (const task of tasks) {
       const projection = observed.get(task.urn);
       if (!projection) {
-        findings.push({ status: "missing", plane: "taskos_v2", plan_id: planId, task_urn: task.urn, task_code: task.code,
-          authority: "git_spec", needs_triage: false, safe_action: "refresh", message: "Canonical task has no TaskOS v2 projection" });
-      } else findings.push(compareTask(task, projection, planId));
+        findings.push({
+          status: "missing",
+          plane: "taskos_v2",
+          plan_id: planId,
+          task_urn: task.urn,
+          task_code: task.code,
+          authority: "git_spec",
+          needs_triage: false,
+          safe_action: "refresh",
+          message: "Canonical task has no TaskOS v2 projection",
+        });
+      } else {
+        findings.push(compareTask(task, projection, planId));
+      }
     }
     for (const [urn, projection] of observed) {
-      if (!expected.has(urn)) findings.push({ status: "added", plane: "taskos_v2", plan_id: planId, task_urn: urn, task_code: projection.code,
-        observed: projection, authority: "git_spec", needs_triage: true, safe_action: "triage", message: "TaskOS v2 contains an unknown task projection" });
+      if (!expected.has(urn)) {
+        findings.push({
+          status: "added",
+          plane: "taskos_v2",
+          plan_id: planId,
+          task_urn: urn,
+          task_code: projection.code,
+          observed: projection,
+          authority: "git_spec",
+          needs_triage: true,
+          safe_action: "triage",
+          message: "TaskOS v2 contains an unknown task projection",
+        });
+      }
     }
   }
+
   return makeReport(planId, bundle.source_path, targets, findings);
 }
 
-function makeReport(planId: string, sourcePath: string, targets: readonly string[], findings: readonly ReconciliationFinding[]): ReconciliationReport {
-  const summary = Object.fromEntries(["in_sync", "missing", "added", "changed", "stale", "conflict", "unreadable", "unauthorized"].map((status) => [status, findings.filter((finding) => finding.status === status).length])) as Record<ReconciliationStatus, number>;
+function summaryByStatus(
+  findings: readonly ReconciliationFinding[],
+): Readonly<Record<ReconciliationStatus, number>> {
+  const statuses: ReconciliationStatus[] = [
+    "in_sync",
+    "missing",
+    "added",
+    "changed",
+    "stale",
+    "conflict",
+    "unreadable",
+    "unauthorized",
+  ];
+  const counts = Object.fromEntries(statuses.map((status) => [status, 0])) as Record<ReconciliationStatus, number>;
+  for (const finding of findings) counts[finding.status] += 1;
+  return counts as Readonly<Record<ReconciliationStatus, number>>;
+}
+
+function makeReport(
+  planId: string,
+  sourcePath: string,
+  targets: readonly string[],
+  findings: readonly ReconciliationFinding[],
+): ReconciliationReport {
+  const summary = summaryByStatus(findings);
   const clean = findings.every((finding) => finding.status === "in_sync");
-  return { schema_version: "1.0.0", plan_id: planId, source_path: sourcePath, generated_at: new Date().toISOString(), targets, findings, summary, clean, noop: clean };
+  return {
+    schema_version: "1.0.0",
+    plan_id: planId,
+    source_path: sourcePath,
+    generated_at: new Date().toISOString(),
+    targets,
+    findings,
+    summary,
+    clean,
+    noop: clean,
+  };
 }
 
 export async function readTaskosSnapshot(path: string): Promise<TaskosV2Projection> {

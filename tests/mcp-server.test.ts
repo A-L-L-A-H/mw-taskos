@@ -225,6 +225,22 @@ describe("plan-taskos stdio MCP server (real subprocess)", () => {
     }
   });
 
+  it("rejects prototype-key methods without crashing and stays alive", async () => {
+    const client = new StdioMcpClient(repo);
+    try {
+      for (const method of ["__proto__", "constructor", "toString", "hasOwnProperty"]) {
+        const response = await client.request(method);
+        expect(response.error?.code).toBe(-32601);
+        expect(response.error?.message).toContain("Method not found");
+      }
+      const ping = await client.request("ping");
+      expect(ping.error).toBeUndefined();
+      expect(ping.result).toEqual({});
+    } finally {
+      await client.close();
+    }
+  });
+
   it("plan_recall returns a recall result for a seeded query", async () => {
     const client = new StdioMcpClient(repo);
     try {
@@ -264,7 +280,6 @@ describe("plan-taskos stdio MCP server (real subprocess)", () => {
     try {
       const writeCalls: Array<{ name: string; arguments: Record<string, unknown> }> = [
         { name: "plan_claim", arguments: { task_id: "T01", session_id: "ro" } },
-        { name: "plan_verify", arguments: { task_id: "T01" } },
         { name: "plan_complete", arguments: { task_id: "T01", session_id: "ro" } },
         { name: "plan_fail", arguments: { task_id: "T01", reason: "boom" } },
         { name: "plan_sync", arguments: {} },

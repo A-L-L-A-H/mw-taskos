@@ -2,19 +2,19 @@
 .obs-swarm-action-result {
   margin-bottom: 0.75rem;
   padding: 0.55rem 0.7rem;
-  border: 1px solid var(--mw-ui-border, #d1d5db);
+  border: 1px solid var(--mw-border-subtle);
   border-left-width: 4px;
   font-size: 0.85rem;
 }
 
 .obs-swarm-action-error {
-  border-left-color: var(--mw-ui-danger, #b91c1c);
-  color: var(--mw-ui-danger, #b91c1c);
+  border-left-color: var(--mw-destructive);
+  color: var(--mw-destructive);
 }
 
 .obs-swarm-action-result {
-  border-left-color: var(--mw-ui-success, #15803d);
-  color: var(--mw-ui-success, #15803d);
+  border-left-color: var(--mw-success-readable, var(--mw-success));
+  color: var(--mw-success-readable, var(--mw-success));
 }
 
 .obs-swarm-threads {
@@ -41,7 +41,7 @@
 }
 
 .obs-swarm-thread-detail dt {
-  color: var(--mw-ui-text-muted, #6b7280);
+  color: var(--mw-ink-soft);
   font-weight: 600;
 }
 
@@ -58,6 +58,48 @@
 .obs-swarm-threads .mw-ui-log-console {
   max-width: 100%;
   overflow-x: auto;
+}
+
+@keyframes obs-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.obs-card-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.obs-agent-dot {
+  flex: 0 0 auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--mw-success-readable, var(--mw-success));
+}
+
+/* A member seen in the last minute breathes; warm is steady; stale fades out. */
+.obs-card[data-freshness="fresh"] .obs-agent-dot {
+  animation: obs-breathe 2s ease-in-out infinite;
+}
+
+.obs-card[data-freshness="warm"] .obs-agent-dot {
+  background: var(--mw-warning-readable, var(--mw-warning));
+  animation: none;
+}
+
+.obs-card[data-freshness="stale"] .obs-agent-dot {
+  background: var(--mw-ink-soft);
+  opacity: 0.4;
+  animation: none;
 }
 
 @media (max-width: 720px) {
@@ -78,5 +120,10 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .obs-agent-dot {
+    animation: none !important;
+    opacity: 1 !important;
   }
 }

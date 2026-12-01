@@ -1,0 +1,180 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "observatory-live-visual-v1",
+  "wave_id": "W3",
+  "title": "Wave 3: Depth Layer",
+  "tasks": [
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W3/W3-01",
+      "code": "W3-01",
+      "kind": "task",
+      "title": "Add zoom and critical path highlight to DAG map",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "human",
+        "risk_tier": "R2",
+        "attempts": 1
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/components/WorkGraphMap.tsx",
+          "ui/src/styles/workgraph.css",
+          "tests/obs-graph.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "W1-01"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W3.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bunx vitest run --config test/vitest.config.ts tests/obs-graph.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "WorkGraphMap handles wheel events to change zoom scale",
+          "workgraph.css declares obs-critical-path stroke rule",
+          "tests/obs-graph.test.ts exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W3-01",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W3-01.proof.json"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W3/W3-02",
+      "code": "W3-02",
+      "kind": "task",
+      "title": "Add seal animation to proof chain links",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "deep",
+        "risk_tier": "R1",
+        "attempts": 1
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/components/ProofChainView.tsx",
+          "ui/src/styles/proof-chain.css",
+          "tests/obs-proofchain.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "W0-04",
+          "W1-01"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W3.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bunx vitest run --config test/vitest.config.ts tests/obs-proofchain.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "ProofChainView sets data-sealed on each proof link",
+          "proof-chain.css declares obs-link-seal keyframes",
+          "tests/obs-proofchain.test.ts exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W3-02",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W3-02.proof.json"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W3/W3-03",
+      "code": "W3-03",
+      "kind": "task",
+      "title": "Add heartbeat freshness pulse to swarm view",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "deep",
+        "risk_tier": "R1",
+        "attempts": 1
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/components/swarm-view/helpers.tsx",
+          "ui/src/styles/swarm.css",
+          "tests/obs-heartbeat.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "W1-01"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W3.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bunx vitest run --config test/vitest.config.ts tests/obs-heartbeat.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "WorkerCard sets data-freshness on each member card",
+          "swarm.css declares obs-breathe keyframes",
+          "tests/obs-heartbeat.test.ts exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W3-03",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W3-03.proof.json"
+      }
+    }
+  ]
+}

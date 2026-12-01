@@ -115,6 +115,7 @@ export interface TaskLifecycle {
   readonly model_tier?: ModelTier;
   readonly risk_tier?: RiskTier;
   readonly attempts: number;
+  readonly blocked_reason?: string;
 }
 
 export interface GovernanceInvariant {

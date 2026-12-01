@@ -23,6 +23,17 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+      - name: Enable auto-merge on release-please PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          pr_num="$(gh pr list --repo "$GH_REPO" --base main --head release-please--branches--main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$pr_num" ]; then
+            gh pr merge "$pr_num" --repo "$GH_REPO" --auto --squash || true
+            echo "Auto-merge enabled for release-please PR #$pr_num"
+          fi
 
   container:
     needs: release-please
@@ -59,3 +70,39 @@ jobs:
         run: |
           set -euo pipefail
           gh release upload "${{ needs.release-please.outputs.tag_name }}" sbom.spdx.json --clobber
+
+  binaries:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - name: Install root dependencies
+        run: bun install
+      - name: Build cross-platform binaries and SHA256SUMS
+        run: |
+          set -euo pipefail
+          bun run build
+          bun run build:bin:win
+          bun run build:bin:linux
+          bun run build:bin:mac-arm64
+          bun run build:bin:mac-x64
+          node scripts/build/checksums.mjs
+      - name: Upload binaries & checksums to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release upload "${{ needs.release-please.outputs.tag_name }}" \
+            .bin/plan-taskos-win-x64.exe \
+            .bin/plan-taskos-linux-x64 \
+            .bin/plan-taskos-darwin-arm64 \
+            .bin/plan-taskos-darwin-x64 \
+            .bin/SHA256SUMS.txt \
+            --clobber

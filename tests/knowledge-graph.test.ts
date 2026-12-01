@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { BrainStorageDriver } from "../src/brain/storage.js";
@@ -7,132 +7,131 @@ import { openBrainStore } from "../src/brain/storage.js";
 import { initializeBrainSchema } from "../src/brain/schema.js";
 import { reindexBrainFromRepo } from "../src/brain/reindex.js";
 import { queryTwoHopContext, queryBlastRadiusImpact, exportSubgraph } from "../src/brain/knowledge-graph.js";
+import { recordEpisode } from "../src/brain/episodic-memory.js";
 
-const REPO_ROOT = join(__dirname, "..", "..", "..");
-
-async function createTempDb(): Promise<{ store: BrainStorageDriver; path: string }> {
-  const dir = await mkdtemp(join(tmpdir(), "plan-taskos-kg-"));
-  const dbPath = join(dir, "taskos.sqlite");
-  const store = await openBrainStore({ dbPath, mode: "sqlite" });
-  initializeBrainSchema(store);
-  return { store, path: dbPath };
+async function seedKgFixture(repoRoot: string): Promise<void> {
+  const planDir = join(repoRoot, ".plan", "kg-plan");
+  await mkdir(join(planDir, "waves"), { recursive: true });
+  await mkdir(join(planDir, "specs"), { recursive: true });
+  await writeFile(join(planDir, "ADR-001-kg.md"), "# ADR-001 KG\n", "utf8");
+  await writeFile(
+    join(planDir, "manifest.json"),
+    JSON.stringify({
+      schema_version: "1.0.0",
+      plan_id: "kg-plan",
+      title: "KG Fixture",
+      repo: { org: "moonwitness", name: "kg", target_branch: "main" },
+      adr_file: ".plan/kg-plan/ADR-001-kg.md",
+      execution_policy: {
+        max_attempts_per_task: 2,
+        default_model_tier: "fast",
+        escalation_chain: ["fast", "standard", "deep", "human"],
+        require_clean_scope: true,
+        auto_commit: false,
+      },
+      projections: { github_fold_mode: "wave", taskos_project: "kg-plan", orm_project_code: "KG" },
+      waves: [{ id: "W1", title: "Wave 1", wave_file: ".plan/kg-plan/waves/W1.json", depends_on: [] }],
+      documents: [],
+    }),
+    "utf8"
+  );
+  await writeFile(
+    join(planDir, "waves", "W1.json"),
+    JSON.stringify({
+      schema_version: "1.0.0",
+      plan_id: "kg-plan",
+      wave_id: "W1",
+      title: "Wave 1",
+      tasks: [
+        {
+          urn: "urn:mw:work:moonwitness/kg:kg-plan:W1/T01",
+          code: "T01",
+          kind: "task",
+          title: "Core Brain",
+          lifecycle: { status: "done", delivery_stage: "verified_dev", model_tier: "fast", attempts: 1 },
+          governance: { owner_files: ["src/brain/storage.ts"] },
+          graph: { depends_on: [] },
+          knowledge: { spec_files: [] },
+          verification: { commands: [{ cmd: "node -e \"process.exit(0)\"" }], acceptance_criteria: ["ok"] },
+          projections: { taskos_code: "T01" },
+        },
+        {
+          urn: "urn:mw:work:moonwitness/kg:kg-plan:W1/T02",
+          code: "T02",
+          kind: "task",
+          title: "Downstream Consumer",
+          lifecycle: { status: "todo", delivery_stage: "local", model_tier: "standard", attempts: 0 },
+          governance: { owner_files: ["src/brain/storage.ts", "src/consumer.ts"] },
+          graph: { depends_on: ["T01"] },
+          knowledge: { spec_files: [] },
+          verification: { commands: [{ cmd: "node -e \"process.exit(0)\"" }], acceptance_criteria: ["ok"] },
+          projections: { taskos_code: "T02" },
+        },
+      ],
+    }),
+    "utf8"
+  );
 }
 
 describe("knowledge-graph: 2-hop context, blast radius, export subgraph", () => {
   let store: BrainStorageDriver;
-  let dbPath: string;
+  let repoRoot: string;
+  let dbDir: string;
 
   beforeEach(async () => {
-    const created = await createTempDb();
-    store = created.store;
-    dbPath = created.path;
-    await reindexBrainFromRepo(store, REPO_ROOT);
+    repoRoot = await mkdtemp(join(tmpdir(), "plan-taskos-kg-repo-"));
+    dbDir = await mkdtemp(join(tmpdir(), "plan-taskos-kg-db-"));
+    store = await openBrainStore({ dbPath: join(dbDir, "taskos.sqlite"), mode: "sqlite" });
+    initializeBrainSchema(store);
+    await seedKgFixture(repoRoot);
+    await recordEpisode(store, repoRoot, {
+      summary: "Storage timeout on lock",
+      kind: "failure",
+      failure_pattern: "verify_failed",
+      owner_files: ["src/brain/storage.ts"],
+      task_urn: "urn:mw:work:moonwitness/kg:kg-plan:W1/T01",
+      plan_id: "kg-plan",
+    });
+    await reindexBrainFromRepo(store, repoRoot);
   });
 
   afterEach(async () => {
     store.close();
-    try { await rm(dbPath, { force: true }); } catch (e) { void e; }
-    try { await rm(join(dbPath, ".."), { recursive: true, force: true }); } catch (e) { void e; }
+    await rm(repoRoot, { recursive: true, force: true }).catch(() => {});
+    await rm(dbDir, { recursive: true, force: true }).catch(() => {});
   });
 
-  it("queryTwoHopContext returns file neighbors, linked ADRs, invariants, docs, and prior failures", () => {
-    // Pick a task URN from reindexed data
-    const tasks = store.all("SELECT urn FROM nodes WHERE kind='task' LIMIT 1;") as Array<{ urn: string }>;
-    if (tasks.length === 0) return; // skip if no tasks
-    const taskUrn = tasks[0].urn;
-    const result = queryTwoHopContext(store, taskUrn);
-    expect(result).toHaveProperty("siblingTasksOnSameFiles");
-    expect(result).toHaveProperty("linkedAdrs");
-    expect(result).toHaveProperty("matchedInvariants");
-    expect(result).toHaveProperty("linkedDocs");
-    expect(result).toHaveProperty("priorFailuresOnSameFiles");
-    expect(Array.isArray(result.siblingTasksOnSameFiles)).toBe(true);
+  it("queryTwoHopContext returns real sibling tasks, ADRs, and prior failures", () => {
+    const result = queryTwoHopContext(store, "urn:mw:work:moonwitness/kg:kg-plan:W1/T01");
+    expect(result.siblingTasksOnSameFiles.length).toBeGreaterThan(0);
     expect(Array.isArray(result.linkedAdrs)).toBe(true);
-    expect(Array.isArray(result.matchedInvariants)).toBe(true);
-    expect(Array.isArray(result.linkedDocs)).toBe(true);
-    expect(Array.isArray(result.priorFailuresOnSameFiles)).toBe(true);
+    expect(result.priorFailuresOnSameFiles.length).toBeGreaterThan(0);
   });
 
-  it("queryBlastRadiusImpact on a file path returns impacted tasks, ADRs, waves, and failure episodes", () => {
-    // Pick a file from owner_files
-    const files = store.all("SELECT owner_files FROM nodes WHERE kind='task' AND owner_files != '[]' LIMIT 1;") as Array<{ owner_files: string }>;
-    let targetPath = "packages/plan-taskos/src/brain/storage.ts";
-    if (files.length > 0) {
-      try {
-        const parsed = JSON.parse(files[0].owner_files);
-        if (Array.isArray(parsed) && parsed.length > 0) targetPath = parsed[0];
-      } catch (e) { void e; }
-    }
-    const result = queryBlastRadiusImpact(store, targetPath, 4);
-    expect(result).toHaveProperty("impactedTasks");
-    expect(result).toHaveProperty("criticalPathNodes");
-    expect(result).toHaveProperty("linkedAdrs");
-    expect(result).toHaveProperty("linkedWaves");
-    expect(result).toHaveProperty("docRegenerationFlags");
-    expect(result).toHaveProperty("failureEpisodes");
-    expect(Array.isArray(result.impactedTasks)).toBe(true);
-    expect(Array.isArray(result.criticalPathNodes)).toBe(true);
-    expect(Array.isArray(result.linkedAdrs)).toBe(true);
-    expect(Array.isArray(result.linkedWaves)).toBe(true);
-    expect(Array.isArray(result.docRegenerationFlags)).toBe(true);
-    expect(Array.isArray(result.failureEpisodes)).toBe(true);
+  it("queryBlastRadiusImpact on a file path finds both direct and downstream dependent tasks", () => {
+    const result = queryBlastRadiusImpact(store, "src/brain/storage.ts", 4);
+    const urns = result.impactedTasks.map((t) => t.urn);
+    expect(urns).toContain("urn:mw:work:moonwitness/kg:kg-plan:W1/T01");
+    expect(urns).toContain("urn:mw:work:moonwitness/kg:kg-plan:W1/T02");
+    expect(result.failureEpisodes.length).toBeGreaterThan(0);
   });
 
-  it("queryBlastRadiusImpact on a task URN works and is cycle-safe", () => {
-    const tasks = store.all("SELECT urn FROM nodes WHERE kind='task' LIMIT 1;") as Array<{ urn: string }>;
-    if (tasks.length === 0) return;
-    const taskUrn = tasks[0].urn;
-    const result = queryBlastRadiusImpact(store, taskUrn, 4);
-    expect(result.impactedTasks).toBeDefined();
-    // Verify no infinite recursion by ensuring it completes
-    expect(result).toBeDefined();
+  it("queryBlastRadiusImpact on a task URN traverses canonical depends_on edges", () => {
+    const result = queryBlastRadiusImpact(store, "urn:mw:work:moonwitness/kg:kg-plan:W1/T01", 4);
+    const urns = result.impactedTasks.map((t) => t.urn);
+    expect(urns).toContain("urn:mw:work:moonwitness/kg:kg-plan:W1/T02");
   });
 
-  it("exportSubgraph returns compact nodes and edges for observatory", () => {
-    const tasks = store.all("SELECT plan_id, urn FROM nodes WHERE kind='task' LIMIT 1;") as Array<{ plan_id: string; urn: string }>;
-    if (tasks.length === 0) return;
-    const { plan_id, urn } = tasks[0];
-    const subgraph = exportSubgraph(store, { planId: plan_id, centerUrn: urn, maxHops: 2 });
-    expect(subgraph).toHaveProperty("nodes");
-    expect(subgraph).toHaveProperty("edges");
-    expect(Array.isArray(subgraph.nodes)).toBe(true);
-    expect(Array.isArray(subgraph.edges)).toBe(true);
-    // Should include at least the center node
-    expect(subgraph.nodes.some(n => n.urn === urn)).toBe(true);
-    // All nodes should have required fields
-    for (const node of subgraph.nodes) {
-      expect(node).toHaveProperty("urn");
-      expect(node).toHaveProperty("kind");
-      expect(node).toHaveProperty("title");
-    }
-    // All edges should have required fields (using src/rel/dst not src_urn/dst_urn)
-    for (const edge of subgraph.edges) {
-      expect(edge).toHaveProperty("src");
-      expect(edge).toHaveProperty("rel");
-      expect(edge).toHaveProperty("dst");
-    }
+  it("exportSubgraph returns compact nodes and edges around centerUrn", () => {
+    const center = "urn:mw:work:moonwitness/kg:kg-plan:W1/T01";
+    const subgraph = exportSubgraph(store, { planId: "kg-plan", centerUrn: center, maxHops: 2 });
+    expect(subgraph.nodes.some((n) => n.urn === center)).toBe(true);
+    expect(subgraph.edges.length).toBeGreaterThan(0);
   });
 
   it("exportSubgraph with planId only exports full plan subgraph", () => {
-    const tasks = store.all("SELECT plan_id FROM nodes WHERE kind='task' LIMIT 1;") as Array<{ plan_id: string }>;
-    if (tasks.length === 0) return;
-    const { plan_id } = tasks[0];
-    const subgraph = exportSubgraph(store, { planId: plan_id });
+    const subgraph = exportSubgraph(store, { planId: "kg-plan" });
     expect(subgraph.nodes.length).toBeGreaterThan(0);
     expect(subgraph.edges.length).toBeGreaterThan(0);
-    // All nodes should belong to the plan
-    for (const node of subgraph.nodes) {
-      expect(node.plan_id === plan_id || node.plan_id === undefined).toBe(true);
-    }
-  });
-
-  it("recursive CTE depth limit prevents unbounded traversal", () => {
-    // Even with a high maxDepth, results should be bounded
-    const tasks = store.all("SELECT urn FROM nodes WHERE kind='task' LIMIT 1;") as Array<{ urn: string }>;
-    if (tasks.length === 0) return;
-    const taskUrn = tasks[0].urn;
-    const result = queryBlastRadiusImpact(store, taskUrn, 10); // high depth
-    expect(result).toBeDefined();
-    expect(result.impactedTasks.length).toBeLessThan(1000); // sanity bound
   });
 });

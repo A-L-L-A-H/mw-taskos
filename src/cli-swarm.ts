@@ -53,7 +53,8 @@ export async function cmdSwarm(
       planId,
       coordinatorRuntime: (args.flags.runtime as string | undefined) ?? "universal",
     });
-    writeOut(json ? session : `swarm [${session.swarm_id}] "${session.title}" (plan=${session.plan_id || "none"})`, json);
+    const label = `swarm [${session.swarm_id}] "${session.title}" (plan=${session.plan_id || "none"})`;
+    writeOut(json ? session : label, json);
     return;
   }
 
@@ -125,12 +126,12 @@ export async function cmdSwarm(
         })
       );
     }
-    writeOut(
-      json
-        ? results
-        : results.map((r) => `added @${r.member.name} [${r.member.runtime}] brief=#${r.briefSeq} task=${r.member.task_code || "-"}`).join("\n"),
-      json
-    );
+    const summary = results
+      .map((r) => {
+        const task = r.member.task_code || "-";
+        return `added @${r.member.name} [${r.member.runtime}] brief=#${r.briefSeq} task=${task}`;
+      });
+    writeOut(json ? results : summary.join("\n"), json);
     return;
   }
 
@@ -164,10 +165,10 @@ export async function cmdSwarm(
       limit: args.flags.limit ? Number(args.flags.limit) : undefined,
       readerAgent: args.flags.agent as string | undefined,
     });
-    writeOut(
-      json ? res : res.messages.map((m) => `#${m.seq} [${m.agent}] (${m.kind}) ${m.text}`).join("\n") || `(no messages; head=${res.head})`,
-      json
-    );
+    const messages = res.messages
+      .map((m) => `#${m.seq} [${m.agent}] (${m.kind}) ${m.text}`)
+      .join("\n") || `(no messages; head=${res.head})`;
+    writeOut(json ? res : messages, json);
     return;
   }
 
@@ -189,7 +190,12 @@ export async function cmdSwarm(
     const name = args.positional[1];
     const model = args.flags.model as string | undefined;
     if (!name || !model) throw new Error("swarm model requires <name> --model <id>");
-    const member = switchSwarmModel(store, repoRoot, { name, model, reason: args.flags.reason as string | undefined, swarmId });
+    const member = switchSwarmModel(store, repoRoot, {
+      name,
+      model,
+      reason: args.flags.reason as string | undefined,
+      swarmId,
+    });
     writeOut(json ? member : `@${member.name} switched to ${member.model}`, json);
     return;
   }
@@ -230,7 +236,10 @@ export async function cmdSwarm(
   if (sub === "runtimes") {
     const detected = detectAvailableSwarmRuntimes(repoRoot);
     const plans = await discoverPlans(repoRoot);
-    writeOut({ detected, plans: plans.map((p: { readonly manifest: { readonly plan_id: string } }) => p.manifest.plan_id) }, json);
+    const planIds = plans.map(
+      (p: { readonly manifest: { readonly plan_id: string } }) => p.manifest.plan_id
+    );
+    writeOut({ detected, plans: planIds }, json);
     return;
   }
 
@@ -239,11 +248,16 @@ export async function cmdSwarm(
     writeOut(snap, true);
     return;
   }
+  const id = snap.session?.swarm_id ?? swarmId;
+  const title = snap.session?.title ?? "(uninitialized)";
+  const header = `swarm=${id} | title="${title}" | head=#${snap.head}`;
   const lines = [
-    `swarm=${snap.session?.swarm_id ?? swarmId} | title="${snap.session?.title ?? "(uninitialized)"}" | head=#${snap.head}`,
-    ...snap.members.map(
-      (m) => `  @${m.name.padEnd(16)} ${m.state.padEnd(8)} [${m.runtime}] task=${m.task_code || "-"} read=#${m.last_read_seq} post=#${m.last_post_seq}`
-    ),
+    header,
+    ...snap.members.map((m) => {
+      const task = m.task_code || "-";
+      return `  @${m.name.padEnd(16)} ${m.state.padEnd(8)} [${m.runtime}]` +
+        ` task=${task} read=#${m.last_read_seq} post=#${m.last_post_seq}`;
+    }),
   ];
   process.stdout.write(`${lines.join("\n")}\n`);
 }

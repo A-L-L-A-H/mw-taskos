@@ -1,6 +1,12 @@
-import { useCallback, useState } from "react";
-import { Alert } from "@moonwitness/ui/components/alert";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@moonwitness/ui/components/alert";
 import { Button } from "@moonwitness/ui/components/button";
+import {
+  BoundaryRuleIcon,
+  ChalkboardIcon,
+  CrayonNibIcon,
+  StarStampIcon,
+} from "./CrayonIcons";
 
 interface ActionFeedbackProps {
   isOpen: boolean;
@@ -22,19 +28,14 @@ export function ActionFeedback({
   if (!isOpen) return null;
 
   return (
-    <Alert
-      variant={variant}
-      title="Action Feedback"
-      onDismiss={onClose}
-      action={
-        actionLabel && onAction ? (
-          <Button size="sm" variant="outline" onClick={onAction}>
-            {actionLabel}
-          </Button>
-        ) : null
-      }
-    >
-      {message}
+    <Alert variant={variant} onDismiss={onClose}>
+      <AlertTitle>Action Feedback</AlertTitle>
+      <AlertDescription>{message}</AlertDescription>
+      {actionLabel && onAction ? (
+        <Button size="sm" variant="outline" onClick={onAction}>
+          {actionLabel}
+        </Button>
+      ) : null}
     </Alert>
   );
 }
@@ -97,7 +98,7 @@ export function NextActionBar({
   return (
     <section className="obs-next-action-bar" aria-label="Next executable action">
       <div className="obs-next-action-content">
-        <span className="obs-eyebrow">NEXT ACTION</span>
+        <span className="obs-eyebrow">LANGKAH BERIKUTNYA</span>
         <strong>{nextAction.label}</strong>
         <span className="obs-card-meta">{nextAction.reason}</span>
       </div>
@@ -108,8 +109,10 @@ export function NextActionBar({
             size="sm"
             onClick={onRecover}
             aria-label={`Recover: ${nextAction.reason}`}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
           >
-            Recover
+            <ChalkboardIcon size={14} />
+            Bangunin Agen
           </Button>
         )}
         {isInspect && (
@@ -118,8 +121,10 @@ export function NextActionBar({
             size="sm"
             onClick={onInspect}
             aria-label={`Inspect: ${nextAction.reason}`}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
           >
-            Inspect
+            <BoundaryRuleIcon size={14} />
+            Intip Tugas
           </Button>
         )}
         {isClaim && (
@@ -128,8 +133,10 @@ export function NextActionBar({
             size="sm"
             onClick={onClaim}
             aria-label={`Claim: ${nextAction.reason}`}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
           >
-            Claim
+            <CrayonNibIcon size={14} />
+            Bagikan Crayon
           </Button>
         )}
         {isVerify && (
@@ -138,8 +145,10 @@ export function NextActionBar({
             size="sm"
             onClick={onVerify}
             aria-label={`Verify: ${nextAction.reason}`}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
           >
-            Verify
+            <StarStampIcon size={14} />
+            Cek Garis Batas
           </Button>
         )}
         {!isRecover && !isInspect && !isClaim && !isVerify && (
@@ -161,7 +170,13 @@ export function FetchStatus({
   lastSnapshotTime,
   onRetry,
 }: FetchStatusProps) {
-  const isStale = lastSnapshotTime && Date.now() - new Date(lastSnapshotTime).getTime() > 30000;
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 5000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const isStale = lastSnapshotTime ? nowMs - new Date(lastSnapshotTime).getTime() > 30000 : false;
 
   if (sseState === "live" && !isStale) return null;
 
@@ -174,14 +189,14 @@ export function FetchStatus({
         {isStale && "⚠"}
       </span>
       <span className="obs-fetch-status-text">
-        {sseState === "connecting" && "Connecting to Observatory..."}
-        {sseState === "reconnecting" && "Connection lost. Reconnecting..."}
-        {sseState === "offline" && "Offline. Data may be stale."}
-        {isStale && sseState === "live" && "Data is stale (older than 30s)."}
+        {sseState === "connecting" && "Lagi nyambung ke Papan Piket..."}
+        {sseState === "reconnecting" && "Sinyal kelas putus. Lagi nyambung ulang..."}
+        {sseState === "offline" && "Offline. Gambar terakhir mungkin belum update."}
+        {isStale && sseState === "live" && "Datanya agak lawas (lebih dari 30 detik)."}
       </span>
       {(sseState === "offline" || sseState === "reconnecting" || isStale) && (
         <Button size="xs" variant="outline" onClick={onRetry} aria-label="Retry connection">
-          Retry
+          Coba Lagi
         </Button>
       )}
     </div>
@@ -202,6 +217,21 @@ interface ErrorStateProps {
   onRetryAi?: () => void;
 }
 
+function canRetry(key: keyof GlobalErrorState): boolean {
+  return key === "snapshot" || key === "registry" || key === "ai";
+}
+
+function retryHandler(
+  key: keyof GlobalErrorState,
+  onRetrySnapshot?: () => void,
+  onRetryRegistry?: () => void,
+  onRetryAi?: () => void,
+): (() => void) | undefined {
+  if (key === "snapshot") return onRetrySnapshot;
+  if (key === "registry") return onRetryRegistry;
+  return onRetryAi;
+}
+
 export function ErrorState({
   errors,
   onDismiss,
@@ -215,43 +245,53 @@ export function ErrorState({
 
   return (
     <div className="obs-error-state" role="alert" aria-live="assertive">
-      {errorEntries.map(([key, error]) => (
-        <Alert
-          key={key}
-          variant="destructive"
-          title={`Error loading ${key}`}
-          onDismiss={() => onDismiss(key)}
-          action={
-            (key === "snapshot" && onRetrySnapshot) ||
-            (key === "registry" && onRetryRegistry) ||
-            (key === "ai" && onRetryAi)
-              ? (
-                  <Button size="sm" variant="outline" onClick={
-                    key === "snapshot" ? onRetrySnapshot! :
-                    key === "registry" ? onRetryRegistry! : onRetryAi!
-                  }>
-                    Retry
-                  </Button>
-                )
-              : null
-          }
-        >
-          <pre style={{ fontSize: "0.75rem", maxHeight: "120px", overflow: "auto" }}>{error.message}</pre>
-        </Alert>
-      ))}
+      {errorEntries.map(([key, error]) => {
+        const retry = retryHandler(key, onRetrySnapshot, onRetryRegistry, onRetryAi);
+        return (
+          <Alert
+            key={key}
+            variant="destructive"
+            onDismiss={() => onDismiss(key)}
+          >
+            <AlertTitle>{`Waduh, gagal memuat ${key}`}</AlertTitle>
+            <AlertDescription>
+              <pre style={{ fontSize: "0.75rem", maxHeight: "120px", overflow: "auto" }}>{error.message}</pre>
+            </AlertDescription>
+            {canRetry(key) && retry && (
+              <Button size="sm" variant="outline" onClick={retry}>
+                Coba Lagi
+              </Button>
+            )}
+          </Alert>
+        );
+      })}
     </div>
   );
 }
 
 export function useGlobalState() {
-  const [toasts, setToasts] = useState<Array<{
-    id: string;
-    message: string;
-    variant: "default" | "info" | "success" | "warning" | "destructive";
-    duration?: number;
-  }>>([]);
+  const toastsApi = useToasts();
+  const errorsApi = useErrors();
+  return {
+    toasts: toastsApi.toasts,
+    showToast: toastsApi.showToast,
+    dismissToast: toastsApi.dismissToast,
+    errors: errorsApi.errors,
+    setError: errorsApi.setError,
+    dismissError: errorsApi.dismissError,
+    clearErrors: errorsApi.clearErrors,
+  };
+}
 
-  const [errors, setErrors] = useState<GlobalErrorState>({});
+interface ToastRecord {
+  readonly id: string;
+  readonly message: string;
+  readonly variant: "default" | "info" | "success" | "warning" | "destructive";
+  readonly duration?: number;
+}
+
+function useToasts() {
+  const [toasts, setToasts] = useState<ToastRecord[]>([]);
 
   const showToast = useCallback((
     message: string,
@@ -263,13 +303,19 @@ export function useGlobalState() {
     if (duration !== 0) {
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, duration ?? 5000);
+      }, duration || 5000);
     }
   }, []);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  return { toasts, showToast, dismissToast };
+}
+
+function useErrors() {
+  const [errors, setErrors] = useState<GlobalErrorState>({});
 
   const setError = useCallback(<K extends keyof GlobalErrorState>(key: K, error: Error | null) => {
     setErrors((prev) => ({ ...prev, [key]: error ?? undefined }));
@@ -283,15 +329,7 @@ export function useGlobalState() {
     setErrors({});
   }, []);
 
-  return {
-    toasts,
-    showToast,
-    dismissToast,
-    errors,
-    setError,
-    dismissError,
-    clearErrors,
-  };
+  return { errors, setError, dismissError, clearErrors };
 }
 
 export function useFocusMode() {

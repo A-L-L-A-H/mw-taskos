@@ -1,97 +1,62 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { AppearanceMenu } from "@moonwitness/ui/components/appearance-menu";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
-import { FilterFacetBar, type FilterFacet } from "@moonwitness/ui/components/filter-facet-bar";
-import { MetricTile } from "@moonwitness/ui/components/metric-tile";
 import { PageHeader } from "@moonwitness/ui/components/page-header";
 import { Progress } from "@moonwitness/ui/components/progress";
-import { StatusPill } from "@moonwitness/ui/components/status-pill";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@moonwitness/ui/components/tabs";
-import lockupUrl from "@moonwitness/assets/brand/moonwitness-lockup-dark.svg";
+import crayonLockupDarkUrl from "@moonwitness/assets/illustrations/crayon-pack/brand/crayon-lockup-dark.webp";
+import crayonLockupLightUrl from "@moonwitness/assets/illustrations/crayon-pack/brand/crayon-lockup-light.webp";
+import emptySketchbookUrl from "@moonwitness/assets/illustrations/crayon-pack/states/state-empty-sketchbook.webp";
+import { CrayonMark } from "./CrayonIcons";
+import { CrayonTour } from "./CrayonTour";
+import { QuickPlanInitForm } from "./QuickPlanInitForm";
 import type {
   AiProviderStatus,
+  DagNodeSnapshot,
   ObservatoryPlanSnapshot,
   ObservatorySnapshot,
   WorkspaceRegistryEntry,
-  WorkspaceRegistry,
-  SwarmSnapshot,
-  EpisodeMetadata,
-  ProofRow,
-  DagNodeSnapshot,
 } from "../types";
 import { ActionFeedback, ErrorState, FetchStatus, NextActionBar, useFocusMode, useGlobalState } from "./ActionFeedback";
-import { CommandView } from "./CommandView";
-import { TimelineView } from "./TimelineView";
-import { IntelligenceView } from "./IntelligenceView";
-import { ProofsAndConnectView } from "./ProofsAndConnectView";
-import { SwarmView } from "./SwarmView";
-import { RadarView } from "./RadarView";
-import { WorkGraphView } from "./WorkGraphView";
-import { OperationsView } from "./OperationsView";
-import { ReconciliationView } from "./ReconciliationView";
-import { ProofChainView } from "./ProofChainView";
-import { WorkspaceAtlasView } from "./WorkspaceAtlasView";
-import { MemoryExplorerView } from "./MemoryExplorerView";
-import { GovernanceView } from "./GovernanceView";
-import { FocusModeView } from "./FocusModeView";
-
-const ALL_VALUE = "__all__";
-
-type TabId =
-  | "command"
-  | "timeline"
-  | "swarm"
-  | "radar"
-  | "intel"
-  | "connect"
-  | "reconciliation"
-  | "workgraph"
-  | "operations"
-  | "proof-chain"
-  | "workspace-atlas"
-  | "memory"
-  | "governance"
-  | "focus";
-
-type ThemeMode = "light" | "dark" | "high-contrast";
-type SkinDensity = "comfortable" | "compact";
-
-interface ObservatoryShellProps {
-  snapshot: ObservatorySnapshot | null;
-  workspaces: readonly WorkspaceRegistryEntry[];
-  aiStatus: AiProviderStatus | null;
-  selectedWorkspace: string;
-  selectedPlan: string;
-  tab: TabId;
-  busy: boolean;
-  mode: ThemeMode;
-  density: SkinDensity;
-  sseState: "connecting" | "live" | "reconnecting" | "offline";
-  lastSnapshotTime: string | null;
-  onWorkspaceChange: (value: string) => void;
-  onPlanChange: (value: string) => void;
-  onTabChange: (value: TabId) => void;
-  onModeChange: (mode: ThemeMode) => void;
-  onDensityChange: (density: SkinDensity) => void;
-  onScanOs: () => void;
-  onReindex: () => void;
-  onReap: (taskUrn?: string) => void;
-  onRetrySnapshot: () => void;
-  onRetryRegistry: () => void;
-  onRetryAi: () => void;
-  onInspect: () => void;
-  onClaim: () => void;
-  onVerify: () => void;
-  onRecover: () => void;
-  focusMode: boolean;
-  onToggleFocusMode: () => void;
-  errors: { snapshot?: Error; registry?: Error; ai?: Error };
-  onDismissError: (key: "snapshot" | "registry" | "ai") => void;
-  toasts: Array<{ id: string; message: string; variant: "default" | "info" | "success" | "warning" | "destructive"; duration?: number }>;
-  onDismissToast: (id: string) => void;
-  onRefreshSnapshot: () => void;
-  onRefreshRegistry: () => void;
-}
+import { CommandView } from "./views/CommandView";
+import { FlowBoard } from "./views/FlowBoard";
+import { LiveTicker } from "./views/LiveTicker";
+import { SkeletonRows } from "./ChangePulse";
+import { diffSnapshot, type SnapshotDiff } from "../lib/snapshotDiff";
+import "../styles/motion.css";
+import { TimelineView } from "./views/TimelineView";
+import { IntelligenceView } from "./views/IntelligenceView";
+import { ProofsAndConnectView } from "./views/ProofsAndConnectView";
+import { SwarmView } from "./views/SwarmView";
+import { RadarView } from "./views/RadarView";
+import { WorkGraphView } from "./views/WorkGraphView";
+import { OperationsView } from "./views/OperationsView";
+import { ReconciliationView } from "./views/ReconciliationView";
+import { ProofChainView } from "./views/ProofChainView";
+import { WorkspaceAtlasView } from "./views/WorkspaceAtlasView";
+import { MemoryExplorerView } from "./views/MemoryExplorerView";
+import { GovernanceView } from "./views/GovernanceView";
+import { FocusModeView } from "./views/FocusModeView";
+import {
+  aggregatePlans,
+  buildHeaderFacets,
+  flattenDag,
+  selectedPlanOf,
+} from "./observatory-shell/aggregate";
+import {
+  type TabId,
+  type ThemeMode,
+  type SkinDensity,
+  type SseState,
+  ALL_VALUE,
+} from "./observatory-shell/constants";
+import { CommandPalette } from "./CommandPalette";
+import { TaskDrawer } from "./command-view/TaskDrawer";
+import { ToastStack } from "./observatory-shell/ToastStack";
+import { HeaderControls } from "./observatory-shell/HeaderControls";
+import { HeaderFacets } from "./observatory-shell/HeaderFacets";
+import { HealthAndMetrics } from "./observatory-shell/HealthAndMetrics";
+import { TabNav } from "./observatory-shell/TabNav";
+import { TabPanels } from "./observatory-shell/TabPanels";
 
 function readInitialMode(): ThemeMode {
   const saved = typeof localStorage !== "undefined" ? localStorage.getItem("mw-obs-theme") : null;
@@ -118,7 +83,71 @@ function applyThemeDom(mode: ThemeMode, density: SkinDensity) {
   }
 }
 
-export function ObservatoryShell(props: ObservatoryShellProps) {
+interface Controls {
+  readonly workspaces: readonly WorkspaceRegistryEntry[];
+  readonly plans: readonly ObservatoryPlanSnapshot[];
+  readonly allPlansAggregate: ObservatoryPlanSnapshot | undefined;
+  readonly selectedWorkspace: string;
+  readonly selectedPlan: string;
+  readonly busy: boolean;
+  readonly sseState: SseState;
+  readonly aiStatus: AiProviderStatus | null;
+  readonly mode: ThemeMode;
+  readonly density: SkinDensity;
+}
+
+interface Actions {
+  readonly onWorkspaceChange: (value: string) => void;
+  readonly onPlanChange: (value: string) => void;
+  readonly onScanOs: () => void;
+  readonly onReindex: () => void;
+  readonly onModeChange: (mode: ThemeMode) => void;
+  readonly onDensityChange: (density: SkinDensity) => void;
+}
+
+export function ObservatoryShell(props: {
+  snapshot: ObservatorySnapshot | null;
+  workspaces: readonly WorkspaceRegistryEntry[];
+  aiStatus: AiProviderStatus | null;
+  selectedWorkspace: string;
+  selectedPlan: string;
+  tab: TabId;
+  inspectedTaskCode?: string | null;
+  busy: boolean;
+  mode: ThemeMode;
+  density: SkinDensity;
+  sseState: SseState;
+  lastSnapshotTime: string | null;
+  onWorkspaceChange: (value: string) => void;
+  onPlanChange: (value: string) => void;
+  onTabChange: (value: TabId) => void;
+  onInspectTaskCode?: (taskCode: string | null) => void;
+  onModeChange: (mode: ThemeMode) => void;
+  onDensityChange: (density: SkinDensity) => void;
+  onScanOs: () => void;
+  onReindex: () => void;
+  onReap: (taskUrn?: string) => void;
+  onRetrySnapshot: () => void;
+  onRetryRegistry: () => void;
+  onRetryAi: () => void;
+  onInspect: () => void;
+  onClaim: () => void;
+  onVerify: () => void;
+  onRecover: () => void;
+  focusMode: boolean;
+  onToggleFocusMode: () => void;
+  errors: { snapshot?: Error; registry?: Error; ai?: Error };
+  onDismissError: (key: "snapshot" | "registry" | "ai") => void;
+  toasts: Array<{
+    id: string;
+    message: string;
+    variant: "default" | "info" | "success" | "warning" | "destructive";
+    duration?: number;
+  }>;
+  onDismissToast: (id: string) => void;
+  onRefreshSnapshot: () => void;
+  onRefreshRegistry: () => void;
+}) {
   const {
     snapshot,
     workspaces,
@@ -126,6 +155,7 @@ export function ObservatoryShell(props: ObservatoryShellProps) {
     selectedWorkspace,
     selectedPlan,
     tab,
+    inspectedTaskCode: propInspectedTaskCode,
     busy,
     mode,
     density,
@@ -134,6 +164,7 @@ export function ObservatoryShell(props: ObservatoryShellProps) {
     onWorkspaceChange,
     onPlanChange,
     onTabChange,
+    onInspectTaskCode,
     onModeChange,
     onDensityChange,
     onScanOs,
@@ -157,105 +188,118 @@ export function ObservatoryShell(props: ObservatoryShellProps) {
   } = props;
 
   const plans = snapshot?.plans ?? [];
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(() => {
+    try {
+      return typeof localStorage !== "undefined" && !localStorage.getItem("mw-obs-onboarded");
+    } catch {
+      return false;
+    }
+  });
+  const [copiedInitCmd, setCopiedInitCmd] = useState(false);
+  const [localInspectedTaskCode, setLocalInspectedTaskCode] = useState<string | null>(null);
+  const inspectedTaskCode = propInspectedTaskCode !== undefined ? propInspectedTaskCode : localInspectedTaskCode;
+  const setInspectedTaskCode = onInspectTaskCode ?? setLocalInspectedTaskCode;
 
-  const dagNodes = useMemo(() => {
-    if (!snapshot?.dag) return [] as readonly DagNodeSnapshot[];
-    return snapshot.dag.flatMap((d) => d.nodes) as readonly DagNodeSnapshot[];
-  }, [snapshot?.dag]);
+  const initSampleCmd = 'plan-taskos init misi-pertama --title "Gambar Pertama"';
 
-  const cycles = useMemo(() => {
-    if (!snapshot?.dag) return [] as readonly (readonly string[])[];
-    return snapshot.dag.flatMap((d) => d.cycles) as readonly (readonly string[])[];
-  }, [snapshot?.dag]);
+  const dismissWelcome = () => {
+    try {
+      localStorage.setItem("mw-obs-onboarded", "1");
+    } catch {
+      // Ignore storage restriction errors.
+    }
+    setShowWelcome(false);
+  };
 
-  const criticalPathIds = useMemo(() => {
-    if (!snapshot?.dag) return [] as readonly string[];
-    return snapshot.dag.flatMap((d) => d.criticalPathIds) as readonly string[];
-  }, [snapshot?.dag]);
+  const handleCopyInitCmd = () => {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(initSampleCmd).catch(() => {});
+    }
+    setCopiedInitCmd(true);
+    window.setTimeout(() => setCopiedInitCmd(false), 2000);
+  };
 
-  const allPlansAggregate = useMemo<ObservatoryPlanSnapshot | undefined>(() => {
-    if (plans.length === 0) return undefined;
-    if (plans.length === 1) return plans[0];
-    const total = plans.reduce((acc, p) => acc + p.total, 0);
-    const done = plans.reduce((acc, p) => acc + p.done, 0);
-    const blocked = plans.reduce((acc, p) => acc + p.blocked, 0);
-    const inProgress = plans.reduce((acc, p) => acc + p.inProgress, 0);
-    const pct = total === 0 ? 0 : Math.round((done / total) * 100);
-    const frontier = plans.flatMap((p) => p.frontier);
-    const waves = plans.flatMap((p) =>
-      p.waves.map((w) => ({
-        id: `${p.planId}:${w.id}`,
-        title: `[${p.planId}] ${w.title}`,
-        done: w.done,
-        total: w.total,
-      }))
-    );
-    const tasks = plans.flatMap((p) =>
-      p.tasks.map((t) => ({
-        ...t,
-        waveId: `${p.planId}:${t.waveId}`,
-      }))
-    );
-    return {
-      planId: ALL_VALUE,
-      title: `ALL PLANS (${plans.length})`,
-      total,
-      done,
-      blocked,
-      inProgress,
-      pct,
-      frontier,
-      waves,
-      tasks,
-    };
-  }, [plans]);
+  const inspectedTask = useMemo(() => {
+    if (!inspectedTaskCode) return null;
+    if (selectedPlan !== ALL_VALUE) {
+      const scoped = plans.find((p) => p.planId === selectedPlan);
+      const hit = scoped?.tasks.find((t) => t.code === inspectedTaskCode || t.urn === inspectedTaskCode);
+      if (hit) return hit;
+    }
+    for (const plan of plans) {
+      const hit = plan.tasks.find((t) => t.code === inspectedTaskCode || t.urn === inspectedTaskCode);
+      if (hit) return hit;
+    }
+    return null;
+  }, [plans, inspectedTaskCode, selectedPlan]);
 
-  const activePlan =
-    selectedPlan === ALL_VALUE
-      ? allPlansAggregate
-      : plans.find((p) => p.planId === selectedPlan) ?? allPlansAggregate;
+  const { nodes: dagNodes, cycles, criticalPathIds } = useMemo(
+    () => flattenDag(snapshot),
+    [snapshot?.dag],
+  );
+
+  const allPlansAggregate = useMemo(
+    () => aggregatePlans(plans),
+    [plans],
+  );
+
+  const activePlan = useMemo(
+    () => selectedPlanOf(plans, selectedPlan, allPlansAggregate),
+    [plans, selectedPlan, allPlansAggregate],
+  );
 
   const onlineServices = snapshot?.services.filter((s) => s.online).length ?? 0;
   const activeSwarmMembers = snapshot?.swarm.members.filter((m) => m.state !== "killed").length ?? 0;
   const health = snapshot?.health;
   const nextAction = snapshot?.nextAction ?? null;
 
-  const activeHeaderFacets = useMemo<FilterFacet[]>(() => {
-    const list: FilterFacet[] = [];
-    if (selectedWorkspace !== ALL_VALUE) {
-      const found = workspaces.find((w) => w.path === selectedWorkspace);
-      list.push({ id: "workspace", label: "Workspace", value: found?.name ?? selectedWorkspace });
+  const previousSnapshotRef = useRef<ObservatorySnapshot | null>(null);
+  const diff = useMemo<SnapshotDiff | null>(() => {
+    if (!snapshot) return null;
+    return diffSnapshot(previousSnapshotRef.current, snapshot);
+  }, [snapshot]);
+
+  useEffect(() => {
+    if (snapshot) {
+      previousSnapshotRef.current = snapshot;
     }
-    if (selectedPlan !== ALL_VALUE) {
-      list.push({ id: "plan", label: "Plan", value: selectedPlan });
-    }
-    return list;
-  }, [selectedWorkspace, selectedPlan, workspaces]);
+  }, [snapshot]);
+
+  const activeHeaderFacets = useMemo(
+    () => buildHeaderFacets(workspaces, selectedWorkspace, selectedPlan),
+    [workspaces, selectedWorkspace, selectedPlan],
+  );
+
+  const controls: Controls = {
+    workspaces,
+    plans,
+    allPlansAggregate,
+    selectedWorkspace,
+    selectedPlan,
+    busy,
+    sseState,
+    aiStatus,
+    mode,
+    density,
+  };
+
+  const actions: Actions = {
+    onWorkspaceChange,
+    onPlanChange,
+    onScanOs,
+    onReindex,
+    onModeChange,
+    onDensityChange,
+  };
 
   return (
-    <div className="obs-shell">
-      {/* Toast notifications */}
-      <div className="obs-toast-container" role="region" aria-live="polite" aria-label="Notifications">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`obs-toast obs-toast-${toast.variant}`}
-            role="alert"
-            aria-live="polite"
-          >
-            <span>{toast.message}</span>
-            <button
-              className="obs-toast-close"
-              onClick={() => onDismissToast(toast.id)}
-              aria-label="Dismiss"
-            >
-              ✕
-            </button>
-          </div>
-        ))}
-      </div>
+    <div className="obs-shell" data-focus-mode={focusMode ? "on" : "off"}>
+      <a href="#obs-main-content" className="obs-skip-link" style={{ position: "absolute", left: "-9999px" }}>
+        Skip to main content
+      </a>
+      <ToastStack toasts={toasts} onDismiss={onDismissToast} />
 
-      {/* Global error state */}
       <ErrorState
         errors={errors}
         onDismiss={onDismissError}
@@ -264,185 +308,183 @@ export function ObservatoryShell(props: ObservatoryShellProps) {
         onRetryAi={onRetryAi}
       />
 
-      {/* SSE fetch status */}
       <FetchStatus
         sseState={sseState}
         lastSnapshotTime={lastSnapshotTime}
         onRetry={onRetrySnapshot}
       />
 
-      {/* Focus mode toggle */}
-      <div className="obs-focus-toggle" style={{ marginBottom: "0.5rem" }}>
-        <Button
-          size="sm"
-          variant={focusMode ? "default" : "outline"}
-          onClick={onToggleFocusMode}
-          aria-pressed={focusMode}
-        >
-          {focusMode ? "Focus Mode: ON" : "Focus Mode: OFF"}
-        </Button>
+      <div className="obs-focus-toggle obs-top-utility">
+        <div className="obs-top-utility-brand">
+          <CrayonMark size={18} />
+          <span className="obs-top-on-air">ON AIR</span>
+          <span>TASKOS // 24 CRAYON</span>
+          <span style={{ color: "var(--riot-cyan)" }}>
+            {plans.length} Buku · {workspaces.length} Kelas · {activeSwarmMembers} Swarm
+          </span>
+        </div>
+        <div className="obs-top-utility-actions">
+          <Button
+            size="sm"
+            variant={focusMode ? "default" : "outline"}
+            onClick={onToggleFocusMode}
+            aria-pressed={focusMode}
+          >
+            {focusMode ? "Mode Fokus: ON" : "Mode Fokus: OFF"}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setPaletteOpen(true)}
+            title="Buka Command Palette (Ctrl+K / Cmd+K)"
+          >
+            ⌘K Palette
+          </Button>
+          <Button
+            size="sm"
+            variant={tab === "riot" ? "magenta" : "outline"}
+            onClick={() => onTabChange(tab === "riot" ? "flow" : "riot")}
+            title="Buka Panggung Pameran Riot ala Persona-5"
+          >
+            {tab === "riot" ? "Pameran Riot: ON" : "Pameran Riot"}
+          </Button>
+        </div>
       </div>
 
-      <div className="obs-page-header-wrap">
-        <PageHeader
-          title="TASKOS"
-          accentTitle="OBSERVATORY"
-          accent="yellow"
-          treatment="display"
-          scale="hero"
-          breadcrumbs={
-            <div className="obs-brand-crumb">
-              <img src={lockupUrl} alt="MoonWitness" className="obs-lockup" />
+      {showWelcome && (
+        <CrayonTour
+          activeSwarmMembers={activeSwarmMembers}
+          workspaceCount={workspaces.length}
+          onOpenTab={onTabChange}
+          onDismiss={dismissWelcome}
+        />
+      )}
+
+      {!focusMode && tab !== "riot" && (
+        <>
+          <div className="obs-page-header-wrap">
+            <div className="obs-brand-strip">
+              <img
+                src={mode === "light" ? crayonLockupLightUrl : crayonLockupDarkUrl}
+                alt="TaskOS Buku Gambar 24 Crayon"
+                className="obs-lockup-banner"
+              />
               <span className="obs-subtitle">
-                {snapshot?.repoRoot ?? "discovering OS..."} ·{" "}
+                {snapshot?.repoRoot ?? "lagi ngabsen kelas..."} ·{" "}
                 {snapshot?.generatedAt ? snapshot.generatedAt.slice(11, 19) + "Z" : ""}
               </span>
             </div>
-          }
-          description={`Universal WorkGraph OS · ${plans.length} Plans · ${workspaces.length} Workspaces · ${activeSwarmMembers} Swarm Agents`}
-          actions={
-            <div className="obs-controls" role="group" aria-label="Observatory controls">
-              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginRight: "1rem", paddingRight: "1rem", borderRight: "2px dashed var(--mw-border-subtle)" }}>
-                <StatusPill variant={sseState === "live" ? "live" : sseState === "reconnecting" ? "reconnecting" : "offline"} size="sm" pulse={sseState === "live" || sseState === "reconnecting"}>
-                  {sseState === "live" ? "Connected" : sseState === "reconnecting" ? "Reconnecting" : "Offline"}
-                </StatusPill>
-                {aiStatus?.baseUrl?.includes("3425") && (
-                  <StatusPill variant="magpie" size="sm" pulse aria-live="polite">
-                    Local AI
-                  </StatusPill>
-                )}
-              </div>
-              <label htmlFor="workspace-select" className="obs-mono" style={{marginRight: "0.35rem"}}>
-                WORKSPACE
-              </label>
-              <select
-                id="workspace-select"
-                aria-label="Workspace selector"
-                className="obs-select"
-                value={selectedWorkspace}
-                onChange={(e) => void onWorkspaceChange(e.target.value)}
-              >
-                <option value={ALL_VALUE}>
-                  ALL WORKSPACES ({workspaces.length || 1})
-                </option>
-                {workspaces.map((w) => (
-                  <option key={w.path} value={w.path}>
-                    {w.name} ({w.kind}{w.planIds.length ? ` · ${w.planIds.length} plans` : ""})
-                  </option>
-                ))}
-              </select>
-              <label htmlFor="plan-select" className="obs-mono" style={{marginLeft: "0.75rem", marginRight: "0.35rem"}}>
-                PLAN
-              </label>
-              <select
-                id="plan-select"
-                aria-label="Plan selector"
-                className="obs-select"
-                value={selectedPlan}
-                onChange={(e) => onPlanChange(e.target.value)}
-              >
-                <option value={ALL_VALUE}>
-                  ALL PLANS ({allPlansAggregate ? `${allPlansAggregate.done}/${allPlansAggregate.total}` : "0/0"})
-                </option>
-                {plans.map((p) => (
-                  <option key={p.planId} value={p.planId}>
-                    {p.planId} ({p.done}/{p.total})
-                  </option>
-                ))}
-              </select>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void onScanOs()}>
-                Scan OS
-              </Button>
-              <Button size="sm" variant="default" disabled={busy} onClick={() => void onReindex()}>
-                Reindex
-              </Button>
-              <AppearanceMenu
-                mode={mode}
-                onModeChange={onModeChange}
-                density={density}
-                onDensityChange={onDensityChange}
-              />
-            </div>
-          }
-        />
-      </div>
+            <PageHeader
+              title="TASKOS"
+              accentTitle="BUKU GAMBAR 24 CRAYON"
+              accent="yellow"
+              treatment="display"
+              description={
+                "Mewarnai di dalam garis · " +
+                `${plans.length} Buku · ${workspaces.length} Kelas · ${activeSwarmMembers} Crayon Aktif`
+              }
+              actions={<HeaderControls controls={controls} actions={actions} />}
+            />
+          </div>
 
-      {activeHeaderFacets.length > 0 && (
-        <div style={{ marginBottom: "0.9rem" }}>
-          <FilterFacetBar
+          <HeaderFacets
             facets={activeHeaderFacets}
-            onFacetRemove={(id) => {
-              if (id === "workspace") onWorkspaceChange(ALL_VALUE);
-              if (id === "plan") onPlanChange(ALL_VALUE);
-            }}
+            onWorkspaceChange={onWorkspaceChange}
+            onPlanChange={onPlanChange}
           />
-        </div>
+        </>
       )}
 
-      {/* Next action bar with buttons */}
-      <NextActionBar
-        nextAction={nextAction}
-        onInspect={onInspect}
-        onClaim={onClaim}
-        onVerify={onVerify}
-        onRecover={onRecover}
-      />
+      {tab !== "riot" && (
+        <NextActionBar
+          nextAction={nextAction}
+          onInspect={onInspect}
+          onClaim={onClaim}
+          onVerify={onVerify}
+          onRecover={onRecover}
+        />
+      )}
 
-      <section className="obs-health-strip" aria-label="Workspace health">
-        <span><strong>{health?.readyTasks ?? 0}</strong> ready</span>
-        <span><strong>{health?.blockedTasks ?? 0}</strong> blocked</span>
-        <span><strong>{health?.activeLeases ?? 0}</strong> leases</span>
-        <span><strong>{health?.staleLeases ?? 0}</strong> stale</span>
-        <span><strong>{health?.dirtyRepositories ?? 0}</strong> dirty repos</span>
-        <span><strong>{health?.offlineServices ?? 0}</strong> offline services</span>
-        <span><strong>{health?.proofCount ?? 0}</strong> proofs</span>
-      </section>
+      {!focusMode && tab !== "riot" && (
+        <>
+          <HealthAndMetrics
+            snapshot={snapshot}
+            workspaces={workspaces}
+            activePlan={activePlan}
+            selectedPlan={selectedPlan}
+            activeSwarmMembers={activeSwarmMembers}
+            onlineServices={onlineServices}
+          />
 
-      <section className="obs-metrics" aria-label="Key metrics">
-        <MetricTile
-          label={selectedPlan === ALL_VALUE ? "All Plans Completion" : "Plan Completion"}
-          value={activePlan ? `${activePlan.done}/${activePlan.total}` : "0/0"}
-          detail={activePlan ? `${activePlan.pct}% · blocked ${activePlan.blocked}` : "no plans"}
-          accent="yellow"
-          surface="default"
-          frame="scuffed"
-          size="default"
-        />
-        <MetricTile
-          label="Active Leases & Swarm"
-          value={snapshot?.leases.length ?? 0}
-          detail={`Swarm: ${activeSwarmMembers} · Live CLIs: ${snapshot?.detectedAgents.length ?? 0}`}
-          accent="cyan"
-          surface="default"
-          frame="scuffed"
-          size="default"
-        />
-        <MetricTile
-          label="Local Services"
-          value={`${onlineServices}/${snapshot?.services.length ?? 0}`}
-          detail="RockSoul · Echo · Lab · RID"
-          accent="green"
-          surface="default"
-          frame="scuffed"
-          size="default"
-        />
-        <MetricTile
-          label="OS Registry & Proofs"
-          value={workspaces.length}
-          detail={`Repos: ${snapshot?.repos.length ?? 0} · Proofs: ${snapshot?.proofs.length ?? 0}`}
-          accent="magenta"
-          surface="default"
-          frame="scuffed"
-          size="default"
-        />
-      </section>
+          <LiveTicker events={snapshot?.timeline ?? []} onSelectTaskCode={setInspectedTaskCode} />
+        </>
+      )}
 
-      {activePlan && (
+      {snapshot && plans.length === 0 && tab !== "riot" && (
+        <section
+          aria-label="Empty Plan State"
+          style={{
+            marginBottom: "1rem",
+            padding: "1.1rem 1.25rem",
+            borderRadius: "10px",
+            border: "2px dashed var(--riot-yellow, rgba(255, 230, 0, 0.75))",
+            background: "var(--riot-card, rgba(15, 23, 42, 0.8))",
+            color: "var(--riot-fg, #f8fafc)",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "1rem",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "1rem", flex: "1 1 28rem" }}>
+            <img
+              src={emptySketchbookUrl}
+              alt="Buku Gambar Masih Putih Bersih"
+              style={{
+                width: "84px",
+                height: "84px",
+                borderRadius: "8px",
+                objectFit: "cover",
+                border: "2px solid var(--riot-border-strong, #475569)",
+                flexShrink: 0,
+              }}
+            />
+            <div>
+              <div style={{ fontWeight: 700, fontSize: "0.95rem", marginBottom: "0.25rem" }}>
+                Halaman buku gambarmu masih putih bersih nih, Guru!
+              </div>
+              <div style={{ fontSize: "0.85rem", opacity: 0.88, marginBottom: "0.5rem" }}>
+                Kotak crayon 24 warna sudah siap di meja, masa anak-anak kelas disuruh bengong doang? Yuk bikin halaman
+                rencana pertama biar mereka mulai mewarnai di dalam garis:
+              </div>
+              <code
+                style={{
+                  display: "inline-block",
+                  padding: "0.3rem 0.55rem",
+                  borderRadius: "6px",
+                  background: "rgba(0, 0, 0, 0.45)",
+                  color: "var(--riot-cyan, #22d3ee)",
+                  fontSize: "0.8rem",
+                }}
+              >
+                {initSampleCmd}
+              </code>
+              <QuickPlanInitForm onCreated={onRefreshSnapshot} />
+            </div>
+          </div>
+          <Button size="sm" variant="default" onClick={handleCopyInitCmd}>
+            {copiedInitCmd ? "Tersalin! Paste di terminal" : "Copy Command Init"}
+          </Button>
+        </section>
+      )}
+
+      {activePlan && tab !== "riot" && (
         <div style={{ marginBottom: "1rem" }}>
           <Progress
             value={activePlan.done}
             max={Math.max(1, activePlan.total)}
-            label={`${activePlan.title} — ${activePlan.done}/${activePlan.total} Tasks Sealed`}
+            label={`${activePlan.title} — ${activePlan.done}/${activePlan.total} Tugas Disegel Bintang 100`}
             showValue
             variant={activePlan.pct === 100 ? "success" : "cyan"}
             size="md"
@@ -450,124 +492,59 @@ export function ObservatoryShell(props: ObservatoryShellProps) {
         </div>
       )}
 
-      <Tabs value={tab} onValueChange={(val) => onTabChange(val as TabId)} className="obs-tabs-container">
-        <TabsList className="obs-tabs" aria-label="Observatory sections">
-          <TabsTrigger value="command">Command Center</TabsTrigger>
-          <TabsTrigger value="timeline">Plan → Proof Timeline</TabsTrigger>
-          <TabsTrigger value="swarm">Swarm Board ({activeSwarmMembers})</TabsTrigger>
-          <TabsTrigger value="radar">Agent & Service Radar</TabsTrigger>
-          <TabsTrigger value="intel">WorkGraph Intelligence</TabsTrigger>
-          <TabsTrigger value="connect">Proofs & Agent Connect</TabsTrigger>
-          <TabsTrigger value="reconciliation">Reconciliation</TabsTrigger>
-          <TabsTrigger value="workgraph">WorkGraph Map</TabsTrigger>
-          <TabsTrigger value="operations">Lease & Agent Ops</TabsTrigger>
-          <TabsTrigger value="proof-chain">Proof Chain</TabsTrigger>
-          <TabsTrigger value="workspace-atlas">Workspace Atlas</TabsTrigger>
-          <TabsTrigger value="memory">Memory Explorer</TabsTrigger>
-          <TabsTrigger value="governance">Governance Board</TabsTrigger>
-          <TabsTrigger value="focus">Focus Mode</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="command">
-          <CommandView
-            plan={activePlan}
-            leases={snapshot?.leases ?? []}
-            heartbeats={snapshot?.heartbeats ?? []}
-            detectedAgents={snapshot?.detectedAgents ?? []}
-            onReap={onReap}
+      {inspectedTask && (
+        <div style={{ marginBottom: "1rem" }}>
+          <TaskDrawer
+            task={inspectedTask}
+            onClose={() => setInspectedTaskCode(null)}
+            onJumpToWorkGraph={() => onTabChange("workgraph")}
           />
-        </TabsContent>
+        </div>
+      )}
 
-        <TabsContent value="timeline">
-          <TimelineView
-            events={snapshot?.timeline ?? []}
-            artifacts={snapshot?.artifacts ?? []}
+      <main id="obs-main-content">
+        <Tabs value={tab} onValueChange={(val) => onTabChange(val as TabId)} className="obs-tabs-container">
+          <TabNav activeSwarmMembers={activeSwarmMembers} />
+          <TabPanels
+            views={{
+              snapshot,
+              workspaces,
+              aiStatus,
+              selectedWorkspace,
+              selectedPlan,
+              activePlan,
+              dagNodes,
+              cycles,
+              criticalPathIds,
+              changedTaskCodes: diff?.changedTaskCodes,
+              focusMode,
+              sseState,
+              onReap,
+              onRefreshSnapshot,
+              onRefreshRegistry,
+              onToggleFocusMode,
+              onNavigateTab: onTabChange,
+              onInspectTaskCode: setInspectedTaskCode,
+            }}
           />
-        </TabsContent>
+        </Tabs>
+      </main>
 
-        <TabsContent value="swarm">
-          <SwarmView
-            swarm={snapshot?.swarm ?? { session: null, members: [], messages: [], threads: [], head: 0, stalledMembers: [] }}
-            plan={activePlan}
-            onRefresh={onRefreshSnapshot}
-          />
-        </TabsContent>
-
-        <TabsContent value="radar">
-          <RadarView
-            services={snapshot?.services ?? []}
-            repos={snapshot?.repos ?? []}
-            ecosystem={snapshot?.agentEcosystem ?? []}
-            serviceSamples={snapshot?.serviceSamples ?? []}
-          />
-        </TabsContent>
-
-        <TabsContent value="intel">
-          <IntelligenceView
-            aiStatus={aiStatus}
-            activePlanId={activePlan?.planId}
-            onRefreshStatus={onRefreshSnapshot}
-          />
-        </TabsContent>
-
-        <TabsContent value="connect">
-          <ProofsAndConnectView
-            proofs={snapshot?.proofs ?? []}
-            episodes={snapshot?.episodes ?? []}
-            repoRoot={snapshot?.repoRoot ?? ""}
-            serverUrl={window.location.origin}
-          />
-        </TabsContent>
-
-        <TabsContent value="reconciliation">
-          <ReconciliationView planId={activePlan?.planId} />
-        </TabsContent>
-
-        <TabsContent value="workgraph">
-          <WorkGraphView
-            plan={activePlan}
-            dag={dagNodes}
-            cycles={cycles}
-            criticalPathIds={criticalPathIds}
-          />
-        </TabsContent>
-
-        <TabsContent value="operations">
-          <OperationsView snapshot={snapshot} onReap={onReap} />
-        </TabsContent>
-
-        <TabsContent value="proof-chain">
-          <ProofChainView
-            proofs={snapshot?.proofs ?? []}
-            plans={snapshot?.plans ?? []}
-            selectedPlan={selectedPlan === ALL_VALUE ? undefined : selectedPlan}
-          />
-        </TabsContent>
-
-        <TabsContent value="workspace-atlas">
-          <WorkspaceAtlasView
-            registry={{ schemaVersion: "1.0.0", updatedAt: new Date().toISOString(), entries: workspaces }}
-            activeWorkspace={selectedWorkspace}
-            onRefresh={onRefreshRegistry}
-          />
-        </TabsContent>
-
-        <TabsContent value="memory">
-          <MemoryExplorerView episodes={snapshot?.episodeMetadata ?? []} />
-        </TabsContent>
-
-        <TabsContent value="governance">
-          <GovernanceView plan={activePlan} />
-        </TabsContent>
-
-        <TabsContent value="focus">
-          <FocusModeView
-            snapshot={snapshot}
-            focusMode={focusMode}
-            onToggleFocusMode={onToggleFocusMode}
-          />
-        </TabsContent>
-      </Tabs>
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        plans={plans}
+        workspaces={workspaces}
+        activeTab={tab}
+        focusMode={focusMode}
+        onSelectTab={onTabChange}
+        onSelectWorkspace={onWorkspaceChange}
+        onInspectTask={setInspectedTaskCode}
+        onScanOs={onScanOs}
+        onReindex={onReindex}
+        onReap={() => onReap()}
+        onToggleFocusMode={onToggleFocusMode}
+      />
     </div>
   );
 }

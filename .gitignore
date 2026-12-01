@@ -16,6 +16,9 @@ venv/
 # Build outputs
 dist/
 build/
+# `scripts/build/` holds source build scripts, not build output.
+!scripts/build/
+!scripts/build/*.mjs
 target/
 coverage/
 *.tsbuildinfo
@@ -30,6 +33,7 @@ Thumbs.db
 .claude/
 .playwright-mcp/
 .scratch-archive/
+.workbuddy-ai/
 
 # Binaries (built locally, not committed)
 .bin/

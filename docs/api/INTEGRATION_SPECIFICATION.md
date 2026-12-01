@@ -1,0 +1,11 @@
+# INTEGRATION_SPECIFICATION — Local & External Provider Boundaries
+
+**Transparency Audit Rule:** Each integration below marks honestly whether it is **active offline locally**, **optional**, or **unprovisioned in this environment**.
+
+| Provider / Integration | Owner Module | Status in Environment | Auth & Config Placeholder Names (Never Secrets) | Timeout, Retry & Failure Behavior | Privacy & Data Minimization |
+|---|---|---|---|---|---|
+| **Local AI Advisor (Magpie / OpenAI-Compatible / Ollama)** | `src/server/ai-advisor.ts` | **Optional (Localhost `:3425/v1`; currently offline in test env)** | `TASKOS_AI_BASE_URL` (default `http://127.0.0.1:3425/v1`), `TASKOS_AI_MODEL` (`group/never-stuck`), `TASKOS_AI_API_KEY` | Bounded HTTP fetch timeout; when offline, `GET /api/ai/status` returns `{ online: false }` cleanly with zero app degradation | Sends compact snapshot summary only on explicit user/CLI action |
+| **24 Coding Agent Harnesses (Skills & MCP)** | `src/swarm/agent-ecosystem.ts` | **Active Locally (Verified `21/24` installed/ready in QA)** | Writes standard local config paths (`~/.gemini`, `~/.claude`, `~/.codex`, `~/.qoder`, etc.) | Atomic idempotent file sync; non-fatal if specific IDE folder absent | Writes strictly generic skill instructions & loopback MCP command |
+| **GitHub Issue Intake & PR Adapter** | `src/adapters/github/*.ts` | **Optional / Offline tested** (No live GitHub OAuth daemon in server runtime) | `GITHUB_TOKEN` (used inside GH Actions release upload; CLI intake parses local JSON files) | Read-only managed block hashing (`content-hash.ts`) prevents overwriting manual PR edits | Never uploads SQLite Brain; renders redacted summaries only |
+| **Cloudflare D1 / Turso (libSQL) Async Drivers** | `src/brain/d1-store.ts`, `turso-store.ts`, `hrana-protocol.ts` | **Adapter Code Verified / Unprovisioned Externally** (Tested against mocked/local contracts; no live cloud DB provisioned) | `TURSO_AUTH_TOKEN` / D1 worker binding | Explicit async transaction error surfacing (`openAsyncBrainStore`) | Mirrors only canonical Brain tables when configured |
+| **Workspace HTTP Service Radar** | `src/server/discovery-services.ts` | **Active Locally** (Probes `127.0.0.1` ports cleanly) | Loopback probe only (no credentials) | Short abort timeouts prevent stalling `/api/snapshot` | Read-only `GET /healthz` checks |

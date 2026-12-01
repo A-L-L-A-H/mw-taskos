@@ -31,23 +31,40 @@ function buildTestManifest(planId: string): Record<string, unknown> {
   };
 }
 
+function createTestTask(planId: string, waveNum: number, taskNum: number): Record<string, unknown> {
+  const code = `T${waveNum * 25 - 25 + taskNum}`;
+  return {
+    urn: `urn:mw:work:moonwitness/test-repo:${planId}:W${waveNum}/${code}`,
+    code,
+    kind: "task",
+    title: `${code} task`,
+    lifecycle: { status: "todo", delivery_stage: "local", attempts: 0 },
+    governance: {
+      owner_files: [`src/${code.toLowerCase()}.ts`],
+      owner_globs: [],
+      invariants: [],
+      do_not: [],
+    },
+    graph: { depends_on: [] },
+    knowledge: {
+      spec_files: [],
+      adr_files: [],
+      invariant_urns: [],
+      doc_urns: [],
+    },
+    verification: {
+      commands: [{ cmd: "echo ok", expected_exit_code: 0 }],
+      acceptance_criteria: ["ok"],
+    },
+    projections: { taskos_code: code },
+  };
+}
+
 function buildTestWaves(planId: string): Record<string, unknown> {
   const tasks: Array<Record<string, unknown>> = [];
   for (let w = 1; w <= 2; w++) {
     for (let t = 1; t <= 25; t++) {
-      const code = `T${w * 25 - 25 + t}`;
-      tasks.push({
-        urn: `urn:mw:work:moonwitness/test-repo:${planId}:W${w}/${code}`,
-        code,
-        kind: "task",
-        title: `${code} task`,
-        lifecycle: { status: "todo", delivery_stage: "local", attempts: 0 },
-        governance: { owner_files: [`src/${code.toLowerCase()}.ts`], owner_globs: [], invariants: [], do_not: [] },
-        graph: { depends_on: [] },
-        knowledge: { spec_files: [], adr_files: [], invariant_urns: [], doc_urns: [] },
-        verification: { commands: [{ cmd: "echo ok", expected_exit_code: 0 }], acceptance_criteria: ["ok"] },
-        projections: { taskos_code: code },
-      });
+      tasks.push(createTestTask(planId, w, t));
     }
   }
   return {
@@ -69,10 +86,23 @@ function buildTestWave2(planId: string): Record<string, unknown> {
       kind: "task",
       title: `${code} task`,
       lifecycle: { status: "todo", delivery_stage: "local", attempts: 0 },
-      governance: { owner_files: [`src/${code.toLowerCase()}.ts`], owner_globs: [], invariants: [], do_not: [] },
+      governance: {
+        owner_files: [`src/${code.toLowerCase()}.ts`],
+        owner_globs: [],
+        invariants: [],
+        do_not: [],
+      },
       graph: { depends_on: [] },
-      knowledge: { spec_files: [], adr_files: [], invariant_urns: [], doc_urns: [] },
-      verification: { commands: [{ cmd: "echo ok", expected_exit_code: 0 }], acceptance_criteria: ["ok"] },
+      knowledge: {
+        spec_files: [],
+        adr_files: [],
+        invariant_urns: [],
+        doc_urns: [],
+      },
+      verification: {
+        commands: [{ cmd: "echo ok", expected_exit_code: 0 }],
+        acceptance_criteria: ["ok"],
+      },
       projections: { taskos_code: code },
     });
   }
@@ -96,7 +126,11 @@ async function createTestRepo(planId: string): Promise<string> {
   await writeFile(join(planDir, "manifest.json"), JSON.stringify(buildTestManifest(planId), null, 2), "utf8");
   await writeFile(join(wavesDir, "W1.json"), JSON.stringify(buildTestWaves(planId), null, 2), "utf8");
   await writeFile(join(wavesDir, "W2.json"), JSON.stringify(buildTestWave2(planId), null, 2), "utf8");
-  await writeFile(join(specsDir, "W1.md"), `# Wave 1 Spec\n${Array.from({ length: 50 }, (_, i) => `## T${i + 1}\n- Verify: echo ok\n`).join("\n")}`, "utf8");
+  await writeFile(
+      join(specsDir, "W1.md"),
+      `# Wave 1 Spec\n${Array.from({ length: 50 }, (_, i) => `## T${i + 1}\n- Verify: echo ok\n`).join("\n")}`,
+      "utf8"
+    );
   await writeFile(join(planDir, `ADR-001.md`), `# ADR-001\n\naccepted\n`, "utf8");
   await mkdir(join(dir, "src"), { recursive: true });
   for (let i = 1; i <= 50; i++) {
@@ -130,7 +164,9 @@ describe("brain-sqlite: WAL + FTS5 + reindex + hybrid recall", () => {
   });
 
   it("creates WAL-mode DB with FTS5 virtual table", async () => {
-    const tables = store.all("SELECT name FROM sqlite_master WHERE type='table' OR type='view';") as Array<{ name: string }>;
+    const tables = store.all(
+      "SELECT name FROM sqlite_master WHERE type='table' OR type='view';"
+    ) as Array<{ name: string }>;
     const tableNames = tables.map(t => t.name).sort();
     expect(tableNames).toContain("nodes");
     expect(tableNames).toContain("edges");
@@ -206,7 +242,9 @@ describe("brain-sqlite: WAL + FTS5 + reindex + hybrid recall", () => {
   it("sanitizeFts5Query neutralizes special operators in paths/punctuation", () => {
     // FTS5 special operators are stripped; path separators like '/' and '.'
     // are preserved but not treated as operators
-    const result1 = sanitizeFts5Query("packages/plan-taskos/src/brain/storage.ts");
+    const result1 = sanitizeFts5Query(
+      "packages/plan-taskos/src/brain/storage.ts"
+    );
     expect(result1).toContain("packages");
     expect(result1).toContain("plan");
     expect(result1).toContain("storage");

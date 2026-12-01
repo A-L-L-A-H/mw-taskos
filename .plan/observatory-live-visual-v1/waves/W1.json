@@ -1,0 +1,293 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "observatory-live-visual-v1",
+  "wave_id": "W1",
+  "title": "Wave 1: Signal Layer",
+  "tasks": [
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W1/W1-01",
+      "code": "W1-01",
+      "kind": "task",
+      "title": "Add motion tokens and tween math",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/lib/motion.ts",
+          "ui/src/styles/motion.css",
+          "tests/obs-motion.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bunx vitest run --config test/vitest.config.ts tests/obs-motion.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "ui/src/lib/motion.ts exports durationFor",
+          "durationFor micro returns 120",
+          "ui/src/styles/motion.css declares --obs-motion-micro",
+          "tests/obs-motion.test.ts exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W1-01",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W1-01.proof.json"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W1/W1-02",
+      "code": "W1-02",
+      "kind": "task",
+      "title": "Add snapshot diff engine",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "standard",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/lib/snapshotDiff.ts",
+          "tests/obs-diff.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bunx vitest run --config test/vitest.config.ts tests/obs-diff.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "diffSnapshot returns W1-01 in changedTaskCodes when status changes from ready to done",
+          "diffSnapshot returns empty changedTaskCodes for two equal snapshots",
+          "tests/obs-diff.test.ts exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W1-02",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W1-02.proof.json"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W1/W1-03",
+      "code": "W1-03",
+      "kind": "task",
+      "title": "Add live activity ticker",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "standard",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/components/LiveTicker.tsx",
+          "ui/src/styles/live-ticker.css",
+          "tests/obs-ticker.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "W1-01"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bunx vitest run --config test/vitest.config.ts tests/obs-ticker.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "LiveTicker is exported as a named component",
+          "LiveTicker renders at most 5 events",
+          "tests/obs-ticker.test.ts exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W1-03",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W1-03.proof.json"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W1/W1-04",
+      "code": "W1-04",
+      "kind": "task",
+      "title": "Add change pulse and skeleton primitives",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "standard",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/components/ChangePulse.tsx",
+          "ui/src/styles/change-pulse.css",
+          "tests/obs-pulse.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "W1-01",
+          "W1-02"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bunx vitest run --config test/vitest.config.ts tests/obs-pulse.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "ChangePulse accepts a changed boolean prop",
+          "change-pulse.css declares obs-pulse-once keyframes",
+          "tests/obs-pulse.test.ts exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W1-04",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W1-04.proof.json"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W1/W1-05",
+      "code": "W1-05",
+      "kind": "task",
+      "title": "Wire signal layer into shell and command view",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "deep",
+        "risk_tier": "R2",
+        "attempts": 1
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/components/ObservatoryShell.tsx",
+          "ui/src/components/CommandView.tsx",
+          "tests/obs-signal-wiring.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "W0-01",
+          "W1-02",
+          "W1-03",
+          "W1-04"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bunx vitest run --config test/vitest.config.ts tests/obs-signal-wiring.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "ObservatoryShell imports LiveTicker",
+          "CommandView renders data-changed on task rows",
+          "tests/obs-signal-wiring.test.ts exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W1-05",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W1-05.proof.json"
+      }
+    }
+  ]
+}

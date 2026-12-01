@@ -1,0 +1,124 @@
+import { useMemo, useState } from "react";
+import { Button } from "@moonwitness/ui/components/button";
+import { Panel } from "@moonwitness/ui/components/panel";
+import type { ObservatoryPlanSnapshot, SwarmSnapshot } from "../../types";
+import { SwarmThreads } from "../panels/SwarmThreads";
+import { SwarmBlackboardForm } from "../swarm-view/SwarmBlackboardForm";
+import { SwarmWorkerForm } from "../swarm-view/SwarmWorkerForm";
+import {
+  BoardContent,
+  buildLogEntries,
+  buildMemberColumns,
+  LogConsolePanel,
+  readErrorMessage,
+  type PostAction,
+} from "../swarm-view/helpers";
+import "../../styles/swarm.css";
+
+interface Props {
+  readonly swarm: SwarmSnapshot;
+  readonly plan: ObservatoryPlanSnapshot | undefined;
+  readonly onRefresh: () => void;
+}
+
+export function SwarmView({ swarm, plan, onRefresh }: Props) {
+  const [busy, setBusy] = useState(false);
+  const [actionResult, setActionResult] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const stalled = useMemo(() => new Set(swarm.stalledMembers), [swarm.stalledMembers]);
+  const columns = useMemo(() => buildMemberColumns(swarm, stalled), [swarm, stalled]);
+  const logEntries = useMemo(() => buildLogEntries(swarm), [swarm]);
+
+  const postAction: PostAction = async (label: string, url: string, payload?: Record<string, unknown>) => {
+    setBusy(true);
+    setActionResult(null);
+    setActionError(null);
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: payload ? JSON.stringify(payload) : "{}",
+      });
+      const text = await response.text();
+      if (!response.ok) {
+        setActionError(`${label} failed: ${readErrorMessage(text, response.status)}`);
+        return;
+      }
+      setActionResult(`${label} succeeded.`);
+      onRefresh();
+    } catch (error) {
+      setActionError(`${label} failed: ${error instanceof Error ? error.message : "network error"}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const killWorker = (name: string) => {
+    void postAction("Kill worker", "/api/swarm/kill", { name });
+  };
+
+  const description = `Kelas: ${swarm.session?.swarm_id ?? "default"} · Papan #${swarm.head
+    } · Thread: ${swarm.threads.length} · Bengong: ${swarm.stalledMembers.length}`;
+
+  return (
+    <div className="obs-swarm-view" style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
+      <Panel
+        title={swarm.session?.title ?? "Kelas Swarm 24 Crayon"}
+        description={description}
+        surface="default"
+        frame="scuffed"
+        actions={
+          <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void postAction("Cek crayon bengong", "/api/swarm/monitor")}
+            >
+              Cek Anak Bengong
+            </Button>
+            {!swarm.session && plan && (
+              <Button
+                size="xs"
+                variant="default"
+                disabled={busy}
+                onClick={() => void postAction("Init swarm", "/api/swarm/title", {
+                  title: plan.title,
+                  planId: plan.planId,
+                })}
+              >
+                Init Plan Swarm
+              </Button>
+            )}
+          </div>
+        }
+      >
+        {actionError && <div className="obs-swarm-action-error" role="alert">{actionError}</div>}
+        {actionResult && <div className="obs-swarm-action-result" role="status">{actionResult}</div>}
+
+        <SwarmWorkerForm plan={plan} busy={busy} onAction={postAction} />
+
+        <BoardContent
+          swarm={swarm}
+          stalled={stalled}
+          busy={busy}
+          columns={columns}
+          onKill={killWorker}
+        />
+      </Panel>
+
+      <SwarmThreads swarm={swarm} />
+
+      <Panel
+        title={`Swarm Blackboard (${swarm.messages.length} shown · head #${swarm.head})`}
+        description="Shared vendor-neutral blackboard across all CLIs and IDEs."
+        surface="default"
+        frame="line"
+      >
+        <SwarmBlackboardForm busy={busy} onAction={postAction} />
+        <LogConsolePanel swarm={swarm} entries={logEntries} />
+      </Panel>
+    </div>
+  );
+}

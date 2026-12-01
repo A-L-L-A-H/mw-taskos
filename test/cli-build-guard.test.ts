@@ -54,7 +54,7 @@ describe("plan-taskos root CLI build guard", () => {
       const planTaskosScript = rootManifest.scripts["plan-taskos"];
       if (!planTaskosScript) throw new Error("root plan-taskos script missing");
 
-      const buildGuardSource = join(repoRoot, "scripts", "build-guard.mjs");
+      const buildGuardSource = join(repoRoot, "scripts", "build", "build-guard.mjs");
       if (!existsSync(buildGuardSource)) {
         throw new Error("scripts/build-guard.mjs missing");
       }
@@ -74,17 +74,19 @@ describe("plan-taskos root CLI build guard", () => {
       );
       writeFileSync(
         join(fixtureRoot, "tsconfig.json"),
-        '{"compilerOptions":{"target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext","outDir":"dist"},"include":["src/**/*.ts"]}'
+        '{"compilerOptions":{"target":"ES2022","module":"NodeNext",' +
+          '"moduleResolution":"NodeNext","outDir":"dist"},"include":["src/**/*.ts"]}'
       );
       writeFileSync(
         join(fixtureRoot, "tsconfig.check.json"),
-        '{"extends":"./tsconfig.json","compilerOptions":{"noEmit":true},"include":["src/**/*.ts"]}'
+        '{"extends":"./tsconfig.json","compilerOptions":{"noEmit":true},' +
+          '"include":["src/**/*.ts"]}'
       );
       symlinkSync(join(repoRoot, "node_modules"), fixtureNodeModules, "junction");
-      mkdirSync(scriptsRoot, { recursive: true });
+      mkdirSync(join(scriptsRoot, "build"), { recursive: true });
       mkdirSync(sourceRoot, { recursive: true });
       writeFileSync(
-        join(scriptsRoot, "build-guard.mjs"),
+        join(scriptsRoot, "build", "build-guard.mjs"),
         readFileSync(buildGuardSource)
       );
       writeFileSync(
@@ -109,7 +111,8 @@ describe("plan-taskos root CLI build guard", () => {
 
       if (rootScript.status !== 0) {
         throw new Error(
-          `root script failed\nstdout:\n${rootScript.stdout}\nstderr:\n${rootScript.stderr}\nerror:\n${rootScript.error?.message}`
+          `root script failed\nstdout:\n${rootScript.stdout}\nstderr:\n` +
+            `${rootScript.stderr}\nerror:\n${rootScript.error?.message}`
         );
       }
       expect(rootScript.status).toBe(0);

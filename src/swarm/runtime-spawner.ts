@@ -8,7 +8,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 export interface RuntimeAdapterProfile {
   readonly id: string;
@@ -29,15 +29,49 @@ const BUILTIN_ADAPTER_PROFILES: readonly RuntimeAdapterProfile[] = [
   { id: "universal-ai", label: "Universal OpenAI-Compatible Worker", transport: "openai-compatible" },
   { id: "mcp-host", label: "Host IDE / MCP Session", transport: "host-managed" },
   { id: "claude", label: "Claude Code CLI", transport: "cli", binaries: ["claude"], argsTemplate: ["-p", "{{brief}}"] },
-  { id: "codex", label: "Codex CLI", transport: "cli", binaries: ["codex"], argsTemplate: ["exec", "--cd", "{{workspace}}", "{{brief}}"] },
+  {
+    id: "codex",
+    label: "Codex CLI",
+    transport: "cli",
+    binaries: ["codex"],
+    argsTemplate: ["exec", "--cd", "{{workspace}}", "{{brief}}"],
+  },
   { id: "gemini", label: "Gemini CLI", transport: "cli", binaries: ["gemini"], argsTemplate: ["-p", "{{brief}}"] },
-  { id: "opencode", label: "OpenCode CLI", transport: "cli", binaries: ["opencode"], argsTemplate: ["run", "{{brief}}"] },
-  { id: "kiro", label: "Kiro / KiroCrew CLI", transport: "cli", binaries: ["kiro-cli", "kiro", "xkiro", "kirocrew"], argsTemplate: ["chat", "--no-interactive", "{{brief}}"] },
+  {
+    id: "opencode",
+    label: "OpenCode CLI",
+    transport: "cli",
+    binaries: ["opencode"],
+    argsTemplate: ["run", "{{brief}}"],
+  },
+  {
+    id: "kiro",
+    label: "Kiro / KiroCrew CLI",
+    transport: "cli",
+    binaries: ["kiro-cli", "kiro", "xkiro", "kirocrew"],
+    argsTemplate: ["chat", "--no-interactive", "{{brief}}"],
+  },
   { id: "xkcode", label: "xKCode CLI", transport: "cli", binaries: ["xkcode", "zcode"], argsTemplate: ["{{brief}}"] },
   { id: "qoder", label: "Qoder CLI", transport: "cli", binaries: ["qodercli", "qoder"], argsTemplate: ["{{brief}}"] },
-  { id: "aider", label: "Aider CLI", transport: "cli", binaries: ["aider"], argsTemplate: ["--yes-always", "--message", "{{brief}}"] },
+  {
+    id: "aider",
+    label: "Aider CLI",
+    transport: "cli",
+    binaries: ["aider"],
+    argsTemplate: ["--yes-always", "--message", "{{brief}}"],
+  },
   { id: "rocksoul", label: "RockSoul CLI", transport: "cli", binaries: ["rocksoul"], argsTemplate: ["{{brief}}"] },
 ];
+
+function readProfileOverrides(cfg: string): RuntimeAdapterProfile[] {
+  if (!existsSync(cfg)) return [];
+  try {
+    const parsed = JSON.parse(readFileSync(cfg, "utf8")) as { adapters?: RuntimeAdapterProfile[] };
+    return (parsed.adapters ?? []).filter((item) => Boolean(item.id && item.transport));
+  } catch {
+    return [];
+  }
+}
 
 export function loadRuntimeProfiles(repoRoot?: string): RuntimeAdapterProfile[] {
   const merged = new Map<string, RuntimeAdapterProfile>(BUILTIN_ADAPTER_PROFILES.map((p) => [p.id, p]));
@@ -46,14 +80,8 @@ export function loadRuntimeProfiles(repoRoot?: string): RuntimeAdapterProfile[] 
     ...(repoRoot ? [join(repoRoot, ".plan", ".swarm", "runtimes.json")] : []),
   ];
   for (const cfg of configPaths) {
-    if (!existsSync(cfg)) continue;
-    try {
-      const parsed = JSON.parse(readFileSync(cfg, "utf8")) as { adapters?: RuntimeAdapterProfile[] };
-      for (const item of parsed.adapters ?? []) {
-        if (item.id && item.transport) merged.set(item.id, item);
-      }
-    } catch {
-      // Ignore malformed user override file rather than crashing core CLI.
+    for (const item of readProfileOverrides(cfg)) {
+      merged.set(item.id, item);
     }
   }
   return [...merged.values()];
@@ -77,7 +105,12 @@ export function detectAvailableSwarmRuntimes(repoRoot?: string): string[] {
   return available;
 }
 
-function renderArgs(template: readonly string[] | undefined, briefText: string, workspacePath: string, model?: string): string[] {
+function renderArgs(
+  template: readonly string[] | undefined,
+  briefText: string,
+  workspacePath: string,
+  model?: string
+): string[] {
   const raw = template && template.length > 0 ? template : ["{{brief}}"];
   return raw.map((token) =>
     token
@@ -97,10 +130,20 @@ export function resolveRuntimeLaunchSpec(
   const direct = profiles.find((p) => p.id.toLowerCase() === requested);
 
   if (direct?.transport === "host-managed") {
-    return { runtime: direct.id, command: "plan-taskos", args: ["swarm", "read", "--status"], transport: "host-managed" };
+    return {
+      runtime: direct.id,
+      command: "plan-taskos",
+      args: ["swarm", "read", "--status"],
+      transport: "host-managed",
+    };
   }
   if (direct?.transport === "openai-compatible") {
-    return { runtime: direct.id, command: process.execPath, args: ["--version"], transport: "openai-compatible" };
+    return {
+      runtime: direct.id,
+      command: process.execPath,
+      args: ["--version"],
+      transport: "openai-compatible",
+    };
   }
 
   const candidates = direct ? [direct] : profiles.filter((p) => p.transport === "cli");
@@ -124,7 +167,12 @@ export function resolveRuntimeLaunchSpec(
     if (customBin) {
       return { runtime: requested, command: customBin, args: [briefText], transport: "cli" };
     }
-    return { runtime: requested, command: "plan-taskos", args: ["swarm", "read", "--status"], transport: "host-managed" };
+    return {
+      runtime: requested,
+      command: "plan-taskos",
+      args: ["swarm", "read", "--status"],
+      transport: "host-managed",
+    };
   }
 
   return {
@@ -162,10 +210,13 @@ export function prepareSwarmWorktree(
 
 export function cleanupSwarmWorktree(repoRoot: string, worktreePath: string, ownerHint?: string): void {
   if (!worktreePath || resolve(worktreePath) === resolve(repoRoot)) return;
-  if (!worktreePath.includes(`${join(".plan", ".worktrees")}`)) return;
+  const worktreesBase = resolve(repoRoot, ".plan", ".worktrees");
+  const target = resolve(worktreePath);
+  const rel = relative(worktreesBase, target);
+  if (!rel || rel.startsWith("..") || isAbsolute(rel)) return;
   const candidateGitRoot = findGitTargetRoot(repoRoot, ownerHint);
   if (candidateGitRoot) {
-    spawnSync("git", ["-C", candidateGitRoot, "worktree", "remove", "--force", worktreePath], {
+    spawnSync("git", ["-C", candidateGitRoot, "worktree", "remove", "--force", target], {
       encoding: "utf8",
       windowsHide: true,
     });
@@ -202,7 +253,10 @@ export function spawnSwarmWorkerProcess(options: {
       detached: true,
       stdio: ["ignore", outFd, outFd],
       windowsHide: true,
-      shell: process.platform === "win32",
+      shell: false,
+    });
+    child.on("error", () => {
+      // Ignore detached spawn errors so missing optional agent binaries never crash the host process.
     });
     child.unref();
     return { pid: child.pid ?? null, logPath };

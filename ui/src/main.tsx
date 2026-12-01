@@ -1,10 +1,14 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
+import "./styles/riot-theme.css";
 import { App } from "./App";
 
-const savedMode = (typeof localStorage !== "undefined" ? localStorage.getItem("mw-obs-theme") : null) ?? "dark";
-const savedDensity = (typeof localStorage !== "undefined" ? localStorage.getItem("mw-obs-density") : null) ?? "comfortable";
+const savedMode =
+  (typeof localStorage !== "undefined" ? localStorage.getItem("mw-obs-theme") : null) ?? "dark";
+const savedDensity =
+  (typeof localStorage !== "undefined" ? localStorage.getItem("mw-obs-density") : null) ??
+  "comfortable";
 document.documentElement.dataset.theme = savedMode;
 document.documentElement.dataset.density = savedDensity;
 document.documentElement.classList.toggle("dark", savedMode === "dark");

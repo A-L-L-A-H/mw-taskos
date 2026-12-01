@@ -1,0 +1,105 @@
+{
+  "plan_id": "observatory-live-visual-v1",
+  "generated_at": "2026-11-30T06:25:00Z",
+  "entries": [
+    {
+      "id": "EV-001",
+      "source_type": "workspace",
+      "title": "Observatory SSE broadcast interval",
+      "url": "src/server/observatory-server.ts",
+      "accessed_at": "2026-11-30",
+      "claim": "buildBroadcast recomputes the full snapshot and writes one event: snapshot frame per client; setInterval invokes it every 2000 ms.",
+      "relevance": "The realtime channel already exists. The plan adds delta frames instead of replacing the transport.",
+      "confidence": "high",
+      "verified": true
+    },
+    {
+      "id": "EV-002",
+      "source_type": "workspace",
+      "title": "Client snapshot handler replaces state wholesale",
+      "url": "ui/src/App.tsx",
+      "accessed_at": "2026-11-30",
+      "claim": "The snapshot listener calls setSnapshot(data) and setLastSnapshotTime; no diff, no transition, no per-entity change signal is computed.",
+      "relevance": "Root cause of the flat realtime feel. W1-02 and W2-02 add the missing diff layer.",
+      "confidence": "high",
+      "verified": true
+    },
+    {
+      "id": "EV-003",
+      "source_type": "workspace",
+      "title": "Animation inventory",
+      "url": "ui/src",
+      "accessed_at": "2026-11-30",
+      "claim": "grep for @keyframes over ui/src/**/*.css returns exactly two declarations, both in ui/src/styles/shell.css (toast slide in, pulse).",
+      "relevance": "Confirms the motion system is effectively absent. W1-01 introduces shared tokens.",
+      "confidence": "high",
+      "verified": true
+    },
+    {
+      "id": "EV-004",
+      "source_type": "workspace",
+      "title": "Tab surface count",
+      "url": "ui/src/components/ObservatoryShell.tsx",
+      "accessed_at": "2026-11-30",
+      "claim": "The shell renders 14 TabsTrigger entries in one flat list and 14 TabsContent panels.",
+      "relevance": "Supports the navigation grouping work in W2-04.",
+      "confidence": "high",
+      "verified": true
+    },
+    {
+      "id": "EV-005",
+      "source_type": "workspace",
+      "title": "UI typecheck baseline is red",
+      "url": "ui/tsconfig.json",
+      "accessed_at": "2026-11-30",
+      "claim": "node node_modules/typescript/bin/tsc -p ui/tsconfig.json --noEmit reports 19 errors across 8 files, so bun run --cwd ui build stops before vite build.",
+      "relevance": "Blocking prerequisite. Without W0 the UI bundle cannot be regenerated, so no visual change reaches ui/dist.",
+      "confidence": "high",
+      "verified": true
+    },
+    {
+      "id": "EV-006",
+      "source_type": "workspace",
+      "title": "Vitest harness works for new tests",
+      "url": "test/vitest.config.ts",
+      "accessed_at": "2026-11-30",
+      "claim": "bunx vitest run --config test/vitest.config.ts tests/observatory-server.test.ts passes 3 tests, so per-task test files are a usable gate.",
+      "relevance": "Every task verify command uses this harness.",
+      "confidence": "high",
+      "verified": true
+    },
+    {
+      "id": "EV-007",
+      "source_type": "workspace",
+      "title": "workgraph.css is orphaned",
+      "url": "ui/src/styles/workgraph.css",
+      "accessed_at": "2026-11-30",
+      "claim": "No module imports ui/src/styles/workgraph.css; grep over ui/src returns no import site.",
+      "relevance": "W3-01 attaches the stylesheet to WorkGraphMap and adds the critical path rule there.",
+      "confidence": "high",
+      "verified": true
+    },
+    {
+      "id": "EV-008",
+      "source_type": "workspace",
+      "title": "React server rendering is unavailable at the repo root",
+      "url": "package.json",
+      "accessed_at": "2026-11-30",
+      "claim": "react-dom resolves only under ui/node_modules; importing react-dom/server from tests/ fails with Cannot find package.",
+      "relevance": "Task tests assert source contracts and pure function behaviour instead of rendering components.",
+      "confidence": "high",
+      "verified": true
+    },
+    {
+      "id": "EV-009",
+      "source_type": "workspace",
+      "title": "Server typecheck baseline is red",
+      "url": "tsconfig.check.json",
+      "accessed_at": "2026-11-30",
+      "claim": "bun run typecheck reports 8 errors across service-manager-actions.ts, service-manager-api.ts, service-manager-darwin.ts, service-manager-linux.ts, and tests/storage-adapters.test.ts, including homedir imported from node:path.",
+      "relevance": "W2-01 uses single-file tsc gates instead of the repository-wide typecheck; the repair is out of scope for this visual plan.",
+      "confidence": "high",
+      "verified": true
+    }
+  ]
+}

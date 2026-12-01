@@ -262,6 +262,7 @@ export interface VerifyCommandResult {
   readonly stderrSha256: string;
   readonly redactedExcerpt: string;
   readonly expectedExitCode: number;
+  readonly outputMatched: boolean;
 }
 
 /**
@@ -270,7 +271,7 @@ export interface VerifyCommandResult {
  * On Windows, uses powershell.exe -NoProfile -Command.
  */
 export async function executeVerifyCommands(
-  commands: readonly { cmd: string; timeoutSec?: number; expectedExitCode?: number }[],
+  commands: readonly { cmd: string; timeoutSec?: number; expectedExitCode?: number; expectedOutput?: string }[],
   options: { cwd?: string; shell?: string; runner?: CommandRunner } = {}
 ): Promise<VerifyCommandResult[]> {
   const cwd = options.cwd ?? process.cwd();
@@ -280,7 +281,7 @@ export async function executeVerifyCommands(
 
   const results: VerifyCommandResult[] = [];
 
-  for (const { cmd, timeoutSec = 120, expectedExitCode = 0 } of commands) {
+  for (const { cmd, timeoutSec = 120, expectedExitCode = 0, expectedOutput } of commands) {
     const start = Date.now();
     let stdout: string;
     let stderr: string;
@@ -323,6 +324,9 @@ export async function executeVerifyCommands(
     const redacted = redactSensitiveText(combined, []).text;
     const excerpt = redacted.slice(0, 400);
 
+    // Expected output is matched against trimmed stdout (exact match when specified).
+    const outputMatched = expectedOutput === undefined ? true : stdout.trim() === expectedOutput.trim();
+
     results.push({
       cmd,
       exitCode,
@@ -331,10 +335,11 @@ export async function executeVerifyCommands(
       stderrSha256,
       redactedExcerpt: excerpt,
       expectedExitCode,
+      outputMatched,
     });
 
-    // If a command fails with non-zero exit code, stop early
-    if (exitCode !== expectedExitCode) {
+    // If a command fails (exit code or expected output mismatch), stop early
+    if (exitCode !== expectedExitCode || !outputMatched) {
       break;
     }
   }

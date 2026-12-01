@@ -23,6 +23,29 @@ function isTerminal(task: PlanTaskIR): boolean {
   return TERMINAL_STATUSES.has(task.lifecycle.status);
 }
 
+function expandClosure(
+  edges: Map<string, Set<string>>,
+  closure: Map<string, Set<string>>
+): boolean {
+  let changed = false;
+  for (const [code, targets] of edges) {
+    const reach = closure.get(code)!;
+    const before = reach.size;
+    for (const target of targets) {
+      reach.add(target);
+      const targetReach = closure.get(target);
+      if (!targetReach) continue;
+      for (const transitivelyReached of targetReach) {
+        reach.add(transitivelyReached);
+      }
+    }
+    if (reach.size !== before) {
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 /**
  * Transitive closure of `depends_on` edges. The plan graph carries ordering
  * edges only; the `kind === 'blocks'` filter accepts tasks that declare a
@@ -58,23 +81,7 @@ function buildReachability(tasks: readonly PlanTaskIR[]): Map<string, Set<string
   }
   let changed = true;
   while (changed) {
-    changed = false;
-    for (const [code, targets] of edges) {
-      const reach = closure.get(code)!;
-      const before = reach.size;
-      for (const target of targets) {
-        reach.add(target);
-        const targetReach = closure.get(target);
-        if (targetReach) {
-          for (const transitivelyReached of targetReach) {
-            reach.add(transitivelyReached);
-          }
-        }
-      }
-      if (reach.size !== before) {
-        changed = true;
-      }
-    }
+    changed = expandClosure(edges, closure);
   }
   return closure;
 }
@@ -97,6 +104,39 @@ function sharedMutexTokens(a: PlanTaskIR, b: PlanTaskIR): boolean {
   return false;
 }
 
+function isConcurrentPair(
+  taskA: PlanTaskIR,
+  taskB: PlanTaskIR,
+  closure: Map<string, Set<string>>
+): boolean {
+  if (isTerminal(taskA) || isTerminal(taskB)) return false;
+  const reachFromA = closure.get(taskA.code) ?? new Set<string>();
+  const reachFromB = closure.get(taskB.code) ?? new Set<string>();
+  if (reachFromA.has(taskB.code) || reachFromB.has(taskA.code)) return false;
+  return true;
+}
+
+function findPairConflicts(
+  taskA: PlanTaskIR,
+  taskB: PlanTaskIR,
+  conflicts: OwnershipConflict[]
+): void {
+  const patternsA = [...taskA.governance.owner_files, ...(taskA.governance.owner_globs ?? [])];
+  const patternsB = [...taskB.governance.owner_files, ...(taskB.governance.owner_globs ?? [])];
+  for (const patternA of patternsA) {
+    for (const patternB of patternsB) {
+      if (!globsMayOverlap(patternA, patternB)) continue;
+      conflicts.push({
+        taskA: taskA.code,
+        taskB: taskB.code,
+        patternA,
+        patternB,
+        reason: `Concurrent tasks ${taskA.code} and ${taskB.code} may both write ${patternA} / ${patternB}`,
+      });
+    }
+  }
+}
+
 /**
  * Compile-time disjoint write-ownership prover: proves that every pair of
  * concurrently schedulable (non-terminal, mutually unreachable) tasks owns
@@ -109,40 +149,16 @@ export function proveDisjointOwnership(tasks: readonly PlanTaskIR[]): DisjointOw
 
   for (let i = 0; i < tasks.length; i += 1) {
     const taskA = tasks[i];
-    if (isTerminal(taskA)) {
-      continue;
-    }
     for (let j = i + 1; j < tasks.length; j += 1) {
       const taskB = tasks[j];
-      if (isTerminal(taskB)) {
+      if (!isConcurrentPair(taskA, taskB, closure)) {
         continue;
       }
-      const reachFromA = closure.get(taskA.code) ?? new Set<string>();
-      const reachFromB = closure.get(taskB.code) ?? new Set<string>();
-      const bReachableFromA = reachFromA.has(taskB.code);
-      const aReachableFromB = reachFromB.has(taskA.code);
-      if (bReachableFromA || aReachableFromB) {
-        continue; // serialized by dependency edge
-      }
-      // Concurrently schedulable pair: every owner-file combination must be
-      // provably disjoint.
       checkedPairs += 1;
       if (sharedMutexTokens(taskA, taskB)) {
         continue;
       }
-      for (const patternA of taskA.governance.owner_files) {
-        for (const patternB of taskB.governance.owner_files) {
-          if (globsMayOverlap(patternA, patternB)) {
-            conflicts.push({
-              taskA: taskA.code,
-              taskB: taskB.code,
-              patternA,
-              patternB,
-              reason: `Concurrent tasks ${taskA.code} and ${taskB.code} may both write ${patternA} / ${patternB}`,
-            });
-          }
-        }
-      }
+      findPairConflicts(taskA, taskB, conflicts);
     }
   }
 

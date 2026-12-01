@@ -1,0 +1,231 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "observatory-live-visual-v1",
+  "wave_id": "W0",
+  "title": "Wave 0",
+  "tasks": [
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W0/W0-01",
+      "code": "W0-01",
+      "kind": "task",
+      "title": "Repair ObservatoryShell prop types against design system",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "deep",
+        "risk_tier": "R2",
+        "attempts": 1
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/components/ObservatoryShell.tsx",
+          "scripts/ci/tsc-own-scope.mjs"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W0.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "node scripts/ci/tsc-own-scope.mjs ui/src/components/ObservatoryShell.tsx",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "PageHeader call in ObservatoryShell.tsx omits the scale prop",
+          "MetricTile calls use surface paper or ink",
+          "scoped tsc gate exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W0-01",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W0-01.proof.json"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W0/W0-02",
+      "code": "W0-02",
+      "kind": "task",
+      "title": "Repair Alert MonitorTile and IntelligenceView prop types",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "standard",
+        "risk_tier": "R2",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/components/ActionFeedback.tsx",
+          "ui/src/components/MonitorTile.tsx",
+          "ui/src/components/IntelligenceView.tsx"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "W0-01"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W0.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "node scripts/ci/tsc-own-scope.mjs ui/src/components/ActionFeedback.tsx ui/src/components/MonitorTile.tsx ui/src/components/IntelligenceView.tsx",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "Alert usage in ActionFeedback.tsx passes action as a child node",
+          "MonitorTile.tsx passes surface paper",
+          "scoped tsc gate exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W0-02",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W0-02.proof.json"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W0/W0-03",
+      "code": "W0-03",
+      "kind": "task",
+      "title": "Repair GovernanceView and MemoryExplorerView select props",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/components/GovernanceView.tsx",
+          "ui/src/components/MemoryExplorerView.tsx"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "W0-01"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W0.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "node scripts/ci/tsc-own-scope.mjs ui/src/components/GovernanceView.tsx ui/src/components/MemoryExplorerView.tsx",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "SelectField calls in GovernanceView.tsx omit controlSize",
+          "SelectField calls in MemoryExplorerView.tsx omit controlSize",
+          "scoped tsc gate exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W0-03",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W0-03.proof.json"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:observatory-live-visual-v1:W0/W0-04",
+      "code": "W0-04",
+      "kind": "task",
+      "title": "Repair ReconciliationView and ProofChainView select props",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/components/ReconciliationView.tsx",
+          "ui/src/components/ProofChainView.tsx"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": [
+          "W0-01"
+        ]
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/observatory-live-visual-v1/specs/W0.md"
+        ],
+        "adr_files": [
+          ".plan/observatory-live-visual-v1/ADR-001-observatory-live-visual-v1.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "node scripts/ci/tsc-own-scope.mjs ui/src/components/ReconciliationView.tsx ui/src/components/ProofChainView.tsx",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "SelectField calls in ReconciliationView.tsx omit controlSize",
+          "SelectField calls in ProofChainView.tsx omit controlSize",
+          "scoped tsc gate exits 0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W0-04",
+        "evidence_ref": ".plan/observatory-live-visual-v1/evidence/W0-04.proof.json"
+      }
+    }
+  ]
+}

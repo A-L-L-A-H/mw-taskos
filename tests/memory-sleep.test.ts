@@ -45,7 +45,8 @@ describe("episodic-memory: redaction, persistence, decay, clustering, protected 
 
   it("recordEpisode redacts secrets from summary before storage", async () => {
     const result = await recordEpisode(store, repoDir, {
-      summary: "Failed with API_KEY=sk-live-1234567890abcdef and JWT_SECRET=supersecret",
+      summary:
+        "Failed with API_KEY=sk-live-1234567890abcdef and JWT_SECRET=supersecret",
       kind: "failure",
       owner_files: ["packages/plan-taskos/src/brain/storage.ts"],
       task_urn: "urn:mw:work:moonwitness/test:W1/T01",
@@ -55,13 +56,17 @@ describe("episodic-memory: redaction, persistence, decay, clustering, protected 
     expect(result.summary_redacted).not.toContain("supersecret");
     expect(result.summary_redacted).toContain("[REDACTED]");
     // Verify stored in DB
-    const row = store.get("SELECT summary_redacted FROM episodic_memory WHERE episode_id = ?;", result.episode_id) as { summary_redacted: string } | undefined;
+    const row = store.get(
+      "SELECT summary_redacted FROM episodic_memory WHERE episode_id = ?;",
+      result.episode_id
+    ) as { summary_redacted: string } | undefined;
     expect(row?.summary_redacted).toBe(result.summary_redacted);
   });
 
   it("recordEpisode appends deterministic line to episodes.jsonl (Git-portable)", async () => {
     const result = await recordEpisode(store, repoDir, {
-      summary: "Test episode for persistence with sk-live-1234567890abcdef",
+      summary:
+        "Test episode for persistence with sk-live-1234567890abcdef",
       kind: "failure",
       owner_files: ["packages/plan-taskos/src/brain/storage.ts"],
     });
@@ -107,27 +112,47 @@ describe("episodic-memory: redaction, persistence, decay, clustering, protected 
       kind: "pitfall",
       owner_files: ["packages/plan-taskos/src/brain/storage.ts"],
     });
-    const before = store.get("SELECT access_count FROM episodic_memory WHERE episode_id = ?;", res.episode_id) as { access_count: number } | undefined;
+    const before = store.get(
+      "SELECT access_count FROM episodic_memory WHERE episode_id = ?;",
+      res.episode_id
+    ) as { access_count: number } | undefined;
     expect(before?.access_count).toBe(0);
-    recallPitfallsForPaths(store, ["packages/plan-taskos/src/brain/storage.ts"], 1);
-    const after = store.get("SELECT access_count FROM episodic_memory WHERE episode_id = ?;", res.episode_id) as { access_count: number } | undefined;
+    recallPitfallsForPaths(
+      store,
+      ["packages/plan-taskos/src/brain/storage.ts"],
+      1
+    );
+    const after = store.get(
+      "SELECT access_count FROM episodic_memory WHERE episode_id = ?;",
+      res.episode_id
+    ) as { access_count: number } | undefined;
     expect(after?.access_count).toBe(1);
   });
 
   it("runNonRemSleepConsolidation marks stale low-salience episodes as decayed (reversible)", async () => {
     // Manually insert an old low-importance episode
     const oldDate = new Date(Date.now() - 200 * 24 * 60 * 60 * 1000).toISOString();
-    store.exec(`
-      INSERT INTO episodic_memory
-      (episode_id, kind, summary_redacted, failure_pattern, owner_files, task_urn, plan_id, importance_bps, access_count, status, reversible, provenance_sha256, recorded_at)
-      VALUES ('test:old:low', 'failure', 'old low salience', 'pattern-old', '["a.ts"]', 'urn:test', 'test', 100, 0, 'active', 1, 'abc', '${oldDate}');
-    `);
+    store.exec(
+      `INSERT INTO episodic_memory
+        (episode_id, kind, summary_redacted, failure_pattern, owner_files,
+         task_urn, plan_id, importance_bps, access_count, status, reversible,
+         provenance_sha256, recorded_at)
+        VALUES ('test:old:low', 'failure', 'old low salience', 'pattern-old',
+         '["a.ts"]', 'urn:test', 'test', 100, 0, 'active', 1, 'abc',
+         '${oldDate}');`
+    );
 
-    const result = runNonRemSleepConsolidation(store, { decayOlderThanDays: 90, minSalienceBps: 1000 });
+    const result = runNonRemSleepConsolidation(store, {
+      decayOlderThanDays: 90,
+      minSalienceBps: 1000,
+    });
     expect(result.decayed.length).toBeGreaterThan(0);
-    const decayed = result.decayed.find(d => d.episode_id === "test:old:low");
+    const decayed = result.decayed.find((d) => d.episode_id === "test:old:low");
     expect(decayed).toBeDefined();
-    const row = store.get("SELECT status, reversible FROM episodic_memory WHERE episode_id = ?;", "test:old:low") as { status: string; reversible: number } | undefined;
+    const row = store.get(
+      "SELECT status, reversible FROM episodic_memory WHERE episode_id = ?;",
+      "test:old:low"
+    ) as { status: string; reversible: number } | undefined;
     expect(row?.status).toBe("decayed");
     expect(row?.reversible).toBe(1);
   });
