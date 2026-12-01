@@ -1,13 +1,26 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import { mkdtemp, rm, mkdir, writeFile } from "node:fs/promises";
 import { execSync, spawnSync } from "node:child_process";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { openBrainStore, type BrainStorageDriver } from "../src/brain/storage.js";
 import { initializeBrainSchema } from "../src/brain/schema.js";
 import { startObservatoryServer } from "../src/server/observatory-server.js";
 import { claimTaskLease } from "../src/runner/lease-manager.js";
+import { reconcilePlan } from "../src/reconciliation/index.js";
+import {
+  annotateLeases,
+  distinctRuntimes,
+  distinctTiers,
+  filterHeartbeats,
+  filterLeases,
+  formatLeaseTime,
+  isLeaseStale,
+  leaseTaskCode,
+} from "../ui/src/components/operations-helpers.js";
+import type { ActiveLeaseRow, HeartbeatRow } from "../ui/src/types.js";
 
+// --- observatory-server.test.ts ---
 describe("observatory server, heartbeat & lease CLI", () => {
   let root: string;
   let store: BrainStorageDriver;
@@ -202,5 +215,166 @@ describe("observatory server, heartbeat & lease CLI", () => {
     );
     expect(watch.status).toBe(0);
     expect(JSON.parse(watch.stdout).heartbeats[0].agent_runtime).toBe("codex");
+  });
+});
+
+// --- reconciliation.test.ts ---
+const workspaceRoot = resolve(process.cwd(), "..");
+const canonicalPlanId = "sovereign-empire-v5";
+let repoRoot: string;
+
+beforeAll(async () => {
+  repoRoot = await mkdtemp(join(tmpdir(), "plan-taskos-reconcile-"));
+  const planDir = join(repoRoot, ".plan", canonicalPlanId);
+  await mkdir(join(planDir, "waves"), { recursive: true });
+  await mkdir(join(planDir, "specs"), { recursive: true });
+  const task = {
+    urn: `urn:mw:work:local/repo:${canonicalPlanId}:W0/R01`,
+    code: "R01",
+    kind: "task",
+    title: "Reconcile sample task",
+    lifecycle: { status: "todo", delivery_stage: "local", attempts: 0 },
+    governance: { owner_files: ["src/a.ts"], owner_globs: [], invariants: [], do_not: [] },
+    graph: { depends_on: [] },
+    knowledge: { spec_files: [], adr_files: [], invariant_urns: [], doc_urns: [] },
+    verification: {
+      commands: [{ cmd: "node -e \"process.exit(0)\"", expected_exit_code: 0 }],
+      acceptance_criteria: ["exits zero"],
+    },
+    projections: { taskos_code: "R01" },
+  };
+  await writeFile(
+    join(planDir, "manifest.json"),
+    JSON.stringify({
+      schema_version: "1.0.0",
+      plan_id: canonicalPlanId,
+      title: "Reconciliation fixture",
+      repo: { org: "local", name: "repo", target_branch: "main" },
+      adr_file: `.plan/${canonicalPlanId}/ADR-001-${canonicalPlanId}.md`,
+      execution_policy: {
+        max_attempts_per_task: 1,
+        default_model_tier: "fast",
+        escalation_chain: ["fast", "standard", "deep", "human"],
+        require_clean_scope: true,
+        auto_commit: false,
+      },
+      projections: { github_fold_mode: "wave", taskos_project: canonicalPlanId, orm_project_code: canonicalPlanId },
+      waves: [{ id: "W0", title: "Wave 0", wave_file: `.plan/${canonicalPlanId}/waves/W0.json`, depends_on: [] }],
+      documents: [],
+    }),
+    "utf8"
+  );
+  await writeFile(
+    join(planDir, "waves", "W0.json"),
+    JSON.stringify({
+      schema_version: "1.0.0",
+      plan_id: canonicalPlanId,
+      wave_id: "W0",
+      title: "Wave 0",
+      tasks: [task],
+    }),
+    "utf8"
+  );
+  await writeFile(join(planDir, "specs", "W0.md"), "# Wave 0 Spec\n\n## R01\n\n- Verify: exits zero\n", "utf8");
+  await writeFile(join(planDir, `ADR-001-${canonicalPlanId}.md`), "# ADR-001\n\n## Status\n\naccepted\n", "utf8");
+});
+
+afterAll(async () => {
+  if (repoRoot) await rm(repoRoot, { recursive: true, force: true });
+});
+
+describe("reconciliation reader", () => {
+  it("loads the canonical v5 bundle without mutation", async () => {
+    const report = await reconcilePlan(repoRoot, canonicalPlanId, { targets: ["local"] });
+    expect(report.schema_version).toBe("1.0.0");
+    expect(report.plan_id).toBe(canonicalPlanId);
+    expect(report.findings).toHaveLength(1);
+    expect(report.findings[0]?.plane).toBe("git_spec");
+    expect(report.findings[0]?.status).toBe("in_sync");
+    expect(report.clean).toBe(true);
+  });
+
+  it("reports canonical task projections deterministically", async () => {
+    const report = await reconcilePlan(repoRoot, canonicalPlanId, { targets: ["taskos"] });
+    expect(report.summary.in_sync).toBeGreaterThan(0);
+    expect(report.clean).toBe(true);
+    expect(report.findings.every((finding) => finding.safe_action === "none")).toBe(true);
+  });
+
+  it("returns an unreadable finding for an unknown plan", async () => {
+    const report = await reconcilePlan(repoRoot, "does-not-exist", { targets: ["local"] });
+    expect(report.summary.unreadable).toBe(1);
+    expect(report.findings[0]?.needs_triage).toBe(true);
+    expect(report.clean).toBe(false);
+  });
+});
+
+// --- observatory-operations.test.ts ---
+const LEASE: ActiveLeaseRow = {
+  taskUrn: "urn:mw:work:local/repo:plan:W0/T01",
+  agentRuntime: "claude",
+  sessionId: "s-1",
+  modelTier: "standard",
+  acquiredAt: "2026-11-28T10:00:00.000Z",
+  expiresAt: "2026-11-28T10:30:00.000Z",
+  renewedAt: "2026-11-28T10:00:00.000Z",
+};
+
+function heartbeat(overrides: Partial<HeartbeatRow> = {}): HeartbeatRow {
+  return {
+    heartbeat_id: "hb-1",
+    agent_runtime: "claude",
+    session_id: "s-1",
+    task_urn: "urn:mw:work:local/repo:plan:W0/T01",
+    status: "working",
+    note: "editing file",
+    model_tier: "standard",
+    recorded_at: "2026-11-28T10:05:00.000Z",
+    ...overrides,
+  };
+}
+
+describe("operations helpers", () => {
+  it("marks a lease stale when expiresAt is before the snapshot time", () => {
+    expect(isLeaseStale(LEASE, Date.parse("2026-11-28T10:31:00.000Z"))).toBe(true);
+    expect(isLeaseStale(LEASE, Date.parse("2026-11-28T10:29:00.000Z"))).toBe(false);
+  });
+
+  it("annotates leases with status and parsed expiry", () => {
+    const annotated = annotateLeases([LEASE], Date.parse("2026-11-28T10:31:00.000Z"));
+    expect(annotated).toHaveLength(1);
+    expect(annotated[0]?.status).toBe("stale");
+    expect(annotated[0]?.expiresAtMs).toBe(Date.parse(LEASE.expiresAt));
+  });
+
+  it("filters leases by runtime, tier, task, and status", () => {
+    const stale = annotateLeases([LEASE], Date.parse("2026-11-28T10:31:00.000Z"));
+    expect(filterLeases(stale, { runtime: "claude", tier: "standard", task: "T01", status: "stale" })).toHaveLength(1);
+    expect(filterLeases(stale, { runtime: "codex", tier: "all", task: "", status: "all" })).toHaveLength(0);
+    expect(filterLeases(stale, { runtime: "all", tier: "fast", task: "", status: "all" })).toHaveLength(0);
+    expect(filterLeases(stale, { runtime: "all", tier: "all", task: "", status: "active" })).toHaveLength(0);
+  });
+
+  it("filters heartbeats by task and runtime", () => {
+    const rows = [heartbeat(), heartbeat({ heartbeat_id: "hb-2", agent_runtime: "codex", task_urn: "urn:x/T02" })];
+    expect(filterHeartbeats(rows, "T01", "all")).toHaveLength(1);
+    expect(filterHeartbeats(rows, "", "codex")).toHaveLength(1);
+    expect(filterHeartbeats(rows, "missing", "all")).toHaveLength(0);
+  });
+
+  it("collects distinct runtime and tier values", () => {
+    const runtimes = distinctRuntimes(
+      [LEASE],
+      [heartbeat({ agent_runtime: "codex" })],
+      [{ id: "a", name: "opencode", processCount: 1 }]
+    );
+    expect(runtimes).toEqual(["claude", "codex", "opencode"]);
+    expect(distinctTiers([LEASE])).toEqual(["standard"]);
+  });
+
+  it("formats lease time and extracts task code", () => {
+    expect(formatLeaseTime(LEASE.expiresAt)).toBe("10:30:00Z");
+    expect(formatLeaseTime("not-a-date")).toBe("not-a-date");
+    expect(leaseTaskCode(LEASE.taskUrn)).toBe("T01");
   });
 });

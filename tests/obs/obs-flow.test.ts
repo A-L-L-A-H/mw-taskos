@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildLanes, laneOf } from "../ui/src/lib/flowLanes.js";
-import type { ObservatoryTaskRow } from "../ui/src/types.js";
+import { buildLanes, laneOf } from "../../ui/src/lib/flowLanes.js";
+import type { ObservatoryTaskRow } from "../../ui/src/types.js";
 
-const root = join(import.meta.dirname, "..");
+const root = join(import.meta.dirname, "../..");
 
 function task(code: string, overrides: Partial<ObservatoryTaskRow> = {}): ObservatoryTaskRow {
   return {
@@ -53,8 +53,8 @@ describe("FlowBoard lanes", () => {
 
   it("marks cards with lane, changed, and blocked attributes", () => {
     const source = readFileSync(join(root, "ui/src/components/views/FlowBoard.tsx"), "utf8");
-    expect(source).toContain("data-lane={lane.id}");
-    expect(source).toContain('data-changed={changedTaskCodes?.has(task.code) ? "true" : "false"}');
+    expect(source).toContain("data-lane={id}");
+    expect(source).toContain('data-changed={changed ? "true" : "false"}');
     expect(source).toContain('data-blocked={blocked ? "true" : "false"}');
     expect(source).toContain("export function FlowBoard");
   });

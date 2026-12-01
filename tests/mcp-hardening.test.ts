@@ -44,7 +44,9 @@ describe("mcp/tools: MCP tool schemas and handlers", () => {
         taskos_project: "default",
         orm_project_code: "default",
       },
-      waves: [{ id: "W1", title: "Wave 1", wave_file: "waves/wave-W1.json", spec_file: "specs/wave-W1.md", depends_on: [] }],
+      waves: [
+        { id: "W1", title: "Wave 1", wave_file: "waves/wave-W1.json", spec_file: "specs/wave-W1.md", depends_on: [] },
+      ],
       documents: [],
     };
     await writeFile(join(planDir, "manifest.json"), JSON.stringify(manifest, null, 2), "utf8");
@@ -187,13 +189,21 @@ describe("mcp/tools: MCP tool schemas and handlers", () => {
     });
 
     it("allows write tool when allowWrite=true", async () => {
-      const result = await callTool("plan_claim", { task_id: "T01", plan_id: "test-plan" }, createContext(true));
+      const result = await callTool(
+        "plan_claim",
+        { task_id: "T01", plan_id: "test-plan" },
+        createContext(true)
+      );
       // May succeed or fail based on task state, but not due to allowWrite
       expect(result.ok).toBe(true);
     });
 
     it("returns handler error when handler throws", async () => {
-      const result = await callTool("plan_claim", { task_id: "NONEXISTENT", plan_id: "test-plan" }, createContext(true));
+      const result = await callTool(
+        "plan_claim",
+        { task_id: "NONEXISTENT", plan_id: "test-plan" },
+        createContext(true)
+      );
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.error).toContain("Task not found");
     });
@@ -231,7 +241,9 @@ describe("mcp/tools: MCP tool schemas and handlers", () => {
     });
 
     it("throws when plan not found", async () => {
-      await expect(TOOL_HANDLERS.plan_dag({ plan_id: "nonexistent" }, createContext())).rejects.toThrow("Plan not found");
+      await expect(
+        TOOL_HANDLERS.plan_dag({ plan_id: "nonexistent" }, createContext())
+      ).rejects.toThrow("Plan not found");
     });
   });
 
@@ -280,20 +292,28 @@ describe("mcp/tools: MCP tool schemas and handlers", () => {
   // ---- plan_impact ----
   describe("plan_impact handler", () => {
     it("returns blast radius for file path", async () => {
-      const result: any = await TOOL_HANDLERS.plan_impact({ target: "src/foo.ts" }, createContext());
+      const result: any = await TOOL_HANDLERS.plan_impact(
+        { target: "src/foo.ts" },
+        createContext()
+      );
       expect(result).toHaveProperty("impactedTasks");
       expect(Array.isArray(result.impactedTasks)).toBe(true);
       expect(result.impactedTasks.map((t: any) => t.code)).toContain("T01");
     });
 
     it("returns blast radius for task URN", async () => {
-      const result: any = await TOOL_HANDLERS.plan_impact({ target: "urn:mw:work:test/repo:test-plan:W1/T01" }, createContext());
+      const result: any = await TOOL_HANDLERS.plan_impact(
+        { target: "urn:mw:work:test/repo:test-plan:W1/T01" },
+        createContext()
+      );
       expect(result).toHaveProperty("impactedTasks");
       expect(Array.isArray(result.impactedTasks)).toBe(true);
     });
 
     it("throws when target is empty", async () => {
-      await expect(TOOL_HANDLERS.plan_impact({ target: "" }, createContext())).rejects.toThrow("plan_impact requires 'target'");
+      await expect(
+        TOOL_HANDLERS.plan_impact({ target: "" }, createContext())
+      ).rejects.toThrow("plan_impact requires 'target'");
     });
   });
 
@@ -307,7 +327,10 @@ describe("mcp/tools: MCP tool schemas and handlers", () => {
     });
 
     it("accepts optional targets", async () => {
-      const result: any = await TOOL_HANDLERS.plan_reconcile({ plan_id: "test-plan", targets: ["src/foo.ts"] }, createContext());
+      const result: any = await TOOL_HANDLERS.plan_reconcile(
+        { plan_id: "test-plan", targets: ["src/foo.ts"] },
+        createContext()
+      );
       expect(result).toHaveProperty("clean");
     });
   });
@@ -315,7 +338,14 @@ describe("mcp/tools: MCP tool schemas and handlers", () => {
   // ---- plan_graph ----
   describe("plan_graph handler", () => {
     it("returns subgraph export", async () => {
-      const result: any = await TOOL_HANDLERS.plan_graph({ plan_id: "test-plan", center_urn: "urn:mw:work:test/repo:test-plan:W1/T01", max_hops: 2 }, createContext());
+      const result: any = await TOOL_HANDLERS.plan_graph(
+        {
+          plan_id: "test-plan",
+          center_urn: "urn:mw:work:test/repo:test-plan:W1/T01",
+          max_hops: 2,
+        },
+        createContext()
+      );
       expect(result).toHaveProperty("nodes");
       expect(result).toHaveProperty("edges");
     });
@@ -431,12 +461,23 @@ describe("mcp/tools: MCP tool schemas and handlers", () => {
     it("completes a task with proof sealing", async () => {
       // First claim the task
       await TOOL_HANDLERS.plan_claim(
-        { task_id: "T01", plan_id: "test-plan", agent_runtime: "test", session_id: "test-session" },
+        {
+          task_id: "T01",
+          plan_id: "test-plan",
+          agent_runtime: "test",
+          session_id: "test-session",
+        },
         createContext(true)
       );
 
       const result: any = await TOOL_HANDLERS.plan_complete(
-        { task_id: "T01", plan_id: "test-plan", session_id: "test-session", agent_runtime: "test", commit: false },
+        {
+          task_id: "T01",
+          plan_id: "test-plan",
+          session_id: "test-session",
+          agent_runtime: "test",
+          commit: false,
+        },
         createContext(true)
       );
       expect(result).toHaveProperty("ok", true);
@@ -469,13 +510,22 @@ describe("mcp/tools: MCP tool schemas and handlers", () => {
 
     it("throws when task not found", async () => {
       await expect(
-        TOOL_HANDLERS.plan_fail({ task_id: "NONEXISTENT", plan_id: "test-plan", reason: "fail" }, createContext(true))
+        TOOL_HANDLERS.plan_fail(
+          { task_id: "NONEXISTENT", plan_id: "test-plan", reason: "fail" },
+          createContext(true)
+        )
       ).rejects.toThrow("Task not found");
     });
 
     it("increments attempt number", async () => {
-      await TOOL_HANDLERS.plan_fail({ task_id: "T01", plan_id: "test-plan", reason: "First fail" }, createContext(true));
-      await TOOL_HANDLERS.plan_fail({ task_id: "T01", plan_id: "test-plan", reason: "Second fail" }, createContext(true));
+      await TOOL_HANDLERS.plan_fail(
+        { task_id: "T01", plan_id: "test-plan", reason: "First fail" },
+        createContext(true)
+      );
+      await TOOL_HANDLERS.plan_fail(
+        { task_id: "T01", plan_id: "test-plan", reason: "Second fail" },
+        createContext(true)
+      );
       // Second failure should have attemptNumber = 2
       // We can't easily verify without accessing store directly, but it should not throw
     });

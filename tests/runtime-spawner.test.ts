@@ -47,7 +47,11 @@ import {
   type RuntimeLaunchSpec,
 } from "../src/swarm/runtime-spawner.js";
 
-describe("swarm/runtime-spawner: loadRuntimeProfiles, detectAvailableSwarmRuntimes, resolveRuntimeLaunchSpec, prepareSwarmWorktree, cleanupSwarmWorktree, spawnSwarmWorkerProcess, killSwarmProcess", () => {
+describe(
+  "swarm/runtime-spawner: loadRuntimeProfiles, detectAvailableSwarmRuntimes, " +
+    "resolveRuntimeLaunchSpec, prepareSwarmWorktree, cleanupSwarmWorktree, " +
+    "spawnSwarmWorkerProcess, killSwarmProcess",
+  () => {
   let tempDir: string;
   let repoRoot: string;
   let configDir: string;
@@ -149,7 +153,11 @@ describe("swarm/runtime-spawner: loadRuntimeProfiles, detectAvailableSwarmRuntim
         binaries: ["claude-override"],
         argsTemplate: ["--custom", "{{brief}}"],
       };
-      await writeFile(join(configDir, "runtimes.json"), JSON.stringify({ adapters: [overrideProfile] }, null, 2), "utf8");
+      await writeFile(
+        join(configDir, "runtimes.json"),
+        JSON.stringify({ adapters: [overrideProfile] }, null, 2),
+        "utf8"
+      );
 
       const profiles = loadRuntimeProfiles();
       const claude = profiles.find(p => p.id === "claude");
@@ -214,9 +222,20 @@ describe("swarm/runtime-spawner: loadRuntimeProfiles, detectAvailableSwarmRuntim
         label: "Codex CLI",
         transport: "cli",
         binaries: ["codex"],
-        argsTemplate: ["exec", "--cd", "{{workspace}}", "--model", "{{model}}", "{{brief}}"],
+        argsTemplate: [
+          "exec",
+          "--cd",
+          "{{workspace}}",
+          "--model",
+          "{{model}}",
+          "{{brief}}",
+        ],
       };
-      await writeFile(join(configDir, "runtimes.json"), JSON.stringify({ adapters: [overrideProfile] }, null, 2), "utf8");
+      await writeFile(
+        join(configDir, "runtimes.json"),
+        JSON.stringify({ adapters: [overrideProfile] }, null, 2),
+        "utf8"
+      );
       binPaths.set("codex", "/usr/local/bin/codex");
 
       const spec = resolveRuntimeLaunchSpec("codex", "test brief", { workspacePath: "/my/workspace", model: "gpt-4" });
@@ -308,7 +327,12 @@ describe("swarm/runtime-spawner: loadRuntimeProfiles, detectAvailableSwarmRuntim
   // ---- spawnSwarmWorkerProcess ----
   describe("spawnSwarmWorkerProcess", () => {
     it("returns pid null for non-CLI transports", async () => {
-      const spec: RuntimeLaunchSpec = { runtime: "universal-ai", command: "node", args: ["--version"], transport: "openai-compatible" };
+      const spec: RuntimeLaunchSpec = {
+        runtime: "universal-ai",
+        command: "node",
+        args: ["--version"],
+        transport: "openai-compatible",
+      };
       const result = spawnSwarmWorkerProcess({ repoRoot, memberName: "test", spec, workspacePath: repoRoot });
       expect(result.pid).toBeNull();
       expect(result.logPath).toContain("swarm-logs");
@@ -316,7 +340,12 @@ describe("swarm/runtime-spawner: loadRuntimeProfiles, detectAvailableSwarmRuntim
     });
 
     it("spawns detached process for CLI transport", async () => {
-      const spec: RuntimeLaunchSpec = { runtime: "claude", command: process.execPath, args: ["--version"], transport: "cli" };
+      const spec: RuntimeLaunchSpec = {
+        runtime: "claude",
+        command: process.execPath,
+        args: ["--version"],
+        transport: "cli",
+      };
       const result = spawnSwarmWorkerProcess({ repoRoot, memberName: "spawn-test", spec, workspacePath: repoRoot });
       expect(result.pid).toBeDefined();
       expect(result.pid).toBeGreaterThan(0);
@@ -324,7 +353,12 @@ describe("swarm/runtime-spawner: loadRuntimeProfiles, detectAvailableSwarmRuntim
     });
 
     it("creates log directory and log file", async () => {
-      const spec: RuntimeLaunchSpec = { runtime: "claude", command: process.execPath, args: ["--version"], transport: "cli" };
+      const spec: RuntimeLaunchSpec = {
+        runtime: "claude",
+        command: process.execPath,
+        args: ["--version"],
+        transport: "cli",
+      };
       const result = spawnSwarmWorkerProcess({ repoRoot, memberName: "log-test", spec, workspacePath: repoRoot });
       const logDir = join(repoRoot, ".plan", ".brain", "swarm-logs");
       expect(existsSync(logDir)).toBe(true);

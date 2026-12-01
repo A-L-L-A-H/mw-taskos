@@ -310,7 +310,13 @@ describe("core/evidence-reference-validation: validateEvidenceReferences", () =>
     const issues = await validateEvidenceReferences(tempDir, "T01", "W1", undefined, ledgerCache);
     expect(issues.length).toBe(0);
 
-    const issues2 = await validateEvidenceReferences(tempDir, "T01", "W1", { ledger_path: "", evidence_ids: [] }, ledgerCache);
+    const issues2 = await validateEvidenceReferences(
+      tempDir,
+      "T01",
+      "W1",
+      { ledger_path: "", evidence_ids: [] },
+      ledgerCache
+    );
     expect(issues2.length).toBe(1);
     expect(issues2[0].code).toBe("EVIDENCE_LEDGER_MISSING");
     expect(issues2[0].message).toContain("invalid evidence ledger path");
