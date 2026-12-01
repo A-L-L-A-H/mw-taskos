@@ -13,12 +13,54 @@ permissions:
   id-token: write
 
 jobs:
+  ensure-ci:
+    name: Ensure main CI checks pass before tagging
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.get-sha.outputs.sha }}
+    steps:
+      - name: Get main commit SHA
+        id: get-sha
+        run: |
+          echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch CI on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh workflow run ci.yml --repo "$GH_REPO" --ref main
+
+      - name: Wait for CI checks to pass on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          node .github/scripts/release-await-ci.mjs \
+            --sha "${{ steps.get-sha.outputs.sha }}" \
+            --repo "$GH_REPO" \
+            --checks '["verify (ubuntu-24.04)","verify (windows-latest)","commitlint","security"]' \
+            --timeout-seconds 1800 \
+            --interval-seconds 30
+
   release-please:
+    needs: ensure-ci
     runs-on: ubuntu-latest
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+
       - uses: googleapis/release-please-action@v4
         id: release
         with:
