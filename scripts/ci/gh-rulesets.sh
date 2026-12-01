@@ -19,11 +19,11 @@ ruleset_payload() {
   local target="$1"
   if [[ "$target" == branch ]]; then
     cat <<'JSON'
-{"name":"Protect main branch","target":"branch","enforcement":"active","conditions":{"ref_name":{"include":["refs/heads/main"],"exclude":[]}},"rules":[{"type":"pull_request","parameters":{"required_approving_review_count":0,"dismiss_stale_reviews_on_push":true,"require_code_owner_review":false,"require_last_push_approval":false,"required_review_thread_resolution":true,"allowed_merge_methods":["squash","merge"]}},{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":true,"do_not_enforce_on_create":false,"required_status_checks":[{"context":"verify"},{"context":"commitlint"}]}},{"type":"deletion"},{"type":"non_fast_forward"}],"bypass_actors":[]}
+{"name":"Protect main branch","target":"branch","enforcement":"active","conditions":{"ref_name":{"include":["refs/heads/main"],"exclude":[]}},"rules":[{"type":"pull_request","parameters":{"required_approving_review_count":0,"dismiss_stale_reviews_on_push":true,"require_code_owner_review":false,"require_last_push_approval":false,"required_review_thread_resolution":true,"allowed_merge_methods":["squash","merge"]}},{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":true,"do_not_enforce_on_create":false,"required_status_checks":[{"context":"verify (ubuntu-24.04)"},{"context":"verify (windows-latest)"},{"context":"commitlint"},{"context":"security"}]}},{"type":"deletion"},{"type":"non_fast_forward"}],"bypass_actors":[]}
 JSON
   else
     cat <<'JSON'
-{"name":"Protect version tags","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/v*"],"exclude":[]}},"rules":[{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":true,"do_not_enforce_on_create":false,"required_status_checks":[{"context":"verify"},{"context":"commitlint"},{"context":"security"}]}},{"type":"deletion"},{"type":"non_fast_forward"}],"bypass_actors":[]}
+{"name":"Protect version tags","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/v*"],"exclude":[]}},"rules":[{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":true,"do_not_enforce_on_create":false,"required_status_checks":[{"context":"verify (ubuntu-24.04)"},{"context":"verify (windows-latest)"},{"context":"commitlint"},{"context":"security"}]}},{"type":"deletion"},{"type":"non_fast_forward"}],"bypass_actors":[]}
 JSON
   fi
 }
