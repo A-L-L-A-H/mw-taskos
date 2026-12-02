@@ -48,10 +48,11 @@ Expected binary output on Windows x64:
 1. Push verified `dev` branch: `git push origin dev`.
 2. `.github/workflows/promote.yml` opens/updates the promotion PR (`dev -> main`) and awaits required CI checks (`verify (ubuntu-24.04)`, `verify (windows-latest)`, `commitlint`, `security`) on the exact commit SHA.
 3. Upon maintainer approval / auto-merge to `main`, `.github/workflows/release.yml` runs:
-   - `release-please` to create the release tag (`v1.0.0`) and GitHub Release notes.
+   - `release-please` to create the release tag (`v1.1.2`) and GitHub Release notes.
    - `container` (if `Dockerfile` present) to publish multi-arch image (`linux/amd64,linux/arm64`) + SPDX SBOM (`sbom.spdx.json`).
    - `binaries` to compile and upload `.bin/plan-taskos-win-x64.exe`, `.bin/plan-taskos-linux-x64`, `.bin/plan-taskos-darwin-arm64`, `.bin/plan-taskos-darwin-x64`, and `.bin/SHA256SUMS.txt`.
-4. If publishing the npm package (`@moonwitness/plan-taskos@1.0.0`), ensure `NPM_TOKEN` / OIDC trust is configured in CI or authenticate locally via environment credentials before running `npm publish --access public` (`prepublishOnly` automatically runs `ui:build && build && test`).
+4. **No manual gate is required** for the automated train: `promote.yml` auto-merges the clean `dev→main` PR and dispatches `release.yml`; `release.yml` auto-merges the release-please PR (approving `action_required` runs if present) and re-dispatches itself after the merge to produce the tag + artifacts. If `dev` is behind `main`, merge `main` into `dev` first — the promote job intentionally blocks until they are aligned.
+5. If publishing the npm package (`@moonwitness/plan-taskos@1.0.0`), ensure `NPM_TOKEN` / OIDC trust is configured in CI or authenticate locally via environment credentials before running `npm publish --access public` (`prepublishOnly` automatically runs `ui:build && build && test`).
 
 ---
 

@@ -76,5 +76,6 @@ Recurring, low-ceremony maintenance to keep TaskOS healthy without heroics. Each
 |------|------|--------|----------|
 | 2026-12-02 | Initial calendar created; Prompt 09 reports consolidated into `docs/evolution/` | ✅ Done | This commit |
 | 2026-12-02 | Postmortems written for 2026-12-01 release incidents | ✅ Done | `INCIDENT_POSTMORTEMS/` |
+| 2026-12-02 | Autonomous release train: post-merge self-dispatch + `action_required` auto-approval | ✅ Done | Commit `ci(release): make release train fully autonomous`; `tests/release-automation.test.ts`; `docs/release/DEVOPS_READINESS.md` |
 
 > Append entries; never rewrite history.
