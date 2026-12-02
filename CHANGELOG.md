@@ -2,6 +2,23 @@
 
 All notable changes to **TaskOS: Buku Gambar 24 Crayon (`@moonwitness/plan-taskos`)** are documented in this file.
 
+## [1.2.0](https://github.com/A-L-L-A-H/mw-taskos/compare/v1.1.3...v1.2.0) (2026-12-02)
+
+
+### Features
+
+* release federated TaskOS, GitHub poller, bukugambarlangit/worker & chalkboard UI ([#28](https://github.com/A-L-L-A-H/mw-taskos/issues/28)) ([fc43462](https://github.com/A-L-L-A-H/mw-taskos/commit/fc434629bffa4ecd4bcce55591b0d8a0ad4a8d9b))
+
+
+### Bug Fixes
+
+* **ci:** target current main SHA and main CI checks in release workflow ([8c2cf46](https://github.com/A-L-L-A-H/mw-taskos/commit/8c2cf462c55a6a2003d7f79d7fa33eef2b54a014))
+
+
+### Releases
+
+* promote dev to main ([#27](https://github.com/A-L-L-A-H/mw-taskos/issues/27)) ([12debcd](https://github.com/A-L-L-A-H/mw-taskos/commit/12debcde8e61d4e157719ef616c6a9a28e1b1d5d))
+
 ## [1.1.3](https://github.com/A-L-L-A-H/mw-taskos/compare/v1.1.2...v1.1.3) (2026-12-02)
 
 
