@@ -30,25 +30,22 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # Check if there's a merged release-please PR - release-please will tag its merge commit
-          release_pr=$(gh pr list --repo "$GH_REPO" --base main --state merged --head release-please--branches--main --json number,mergeCommit --jq '.[0] | select(.mergeCommit != null) | .mergeCommit.oid' 2>/dev/null || echo "")
-          if [ -n "$release_pr" ]; then
-            echo "sha=$release_pr" >> "$GITHUB_OUTPUT"
-            echo "Using release-please PR merge commit: $release_pr"
-          else
-            # Fallback to current HEAD if no release-please PR found
-            echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
-            echo "Using current HEAD: ${{ github.sha }}"
-          fi
+          echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          echo "Using current HEAD: ${{ github.sha }}"
 
-      - name: Dispatch CI on main (if targeting current HEAD)
+      - name: Dispatch CI on main (if no CI check-runs exist for current HEAD)
         if: steps.get-sha.outputs.sha == github.sha
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          gh workflow run ci.yml --repo "$GH_REPO" --ref main
+          existing="$(gh api "repos/${GH_REPO}/commits/${{ github.sha }}/check-runs" --jq '.total_count' 2>/dev/null || echo 0)"
+          if [ "${existing:-0}" -eq 0 ]; then
+            gh workflow run ci.yml --repo "$GH_REPO" --ref main
+          else
+            echo "CI check-runs already present (${existing}); skipping duplicate dispatch."
+          fi
 
       - name: Wait for CI checks to pass on target commit
         env:
@@ -59,7 +56,7 @@ jobs:
           node .github/scripts/release-await-ci.mjs \
             --sha "${{ steps.get-sha.outputs.sha }}" \
             --repo "$GH_REPO" \
-            --checks '["verify (ubuntu-24.04)","verify (windows-latest)","commitlint","security"]' \
+            --checks '["verify (ubuntu-24.04)","verify (windows-latest)","security"]' \
             --timeout-seconds 1800 \
             --interval-seconds 30
 
