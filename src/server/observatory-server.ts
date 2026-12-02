@@ -76,6 +76,8 @@ import {
   DEFAULT_SYNC_SCHEDULER_INTERVAL_MS,
   TaskosSyncScheduler,
   loadTaskosConfig,
+  readCachedGitHubIssues,
+  type CachedGitHubIssues,
   type TaskosSyncSchedulerOptions,
   type TaskosSyncSchedulerStatus,
 } from "../sync/index.js";
@@ -143,10 +145,161 @@ function parseFederatedFilterFromUrl(url: URL): {
   };
 }
 
+function mergeCachedGithubIssues<T extends Awaited<ReturnType<typeof collectFederatedSnapshot>>>(
+  snap: T,
+  cached: CachedGitHubIssues,
+  filter?: FederatedSnapshotFilter
+): T {
+  const scope = filter?.scope ?? "global";
+  const acctFilter = filter?.githubAccount?.trim().toLowerCase();
+  const wsFilter = filter?.workspace?.trim().toLowerCase();
+
+  const matchingIssues = cached.issues.filter((issue) => {
+    if (scope === "github-account" && acctFilter) {
+      return issue.accounts.some((a) => a.toLowerCase() === acctFilter);
+    }
+    if (scope === "workspace" && wsFilter) {
+      const slug = `${issue.owner}/${issue.repo}`.toLowerCase();
+      return (
+        slug === wsFilter ||
+        issue.repo.toLowerCase() === wsFilter ||
+        wsFilter.endsWith(`/${issue.repo.toLowerCase()}`) ||
+        wsFilter.endsWith(`\\${issue.repo.toLowerCase()}`)
+      );
+    }
+    return true;
+  });
+
+  const mergedAccounts = new Set<string>(snap.availableGithubAccounts);
+  for (const a of cached.accountsPolled) {
+    mergedAccounts.add(a);
+  }
+  for (const issue of matchingIssues) {
+    for (const a of issue.accounts) mergedAccounts.add(a);
+  }
+
+  if (matchingIssues.length === 0) {
+    return {
+      ...snap,
+      availableGithubAccounts: [...mergedAccounts].sort((a, b) => a.localeCompare(b)),
+    };
+  }
+
+  const ghTasks = matchingIssues.map((issue) => {
+    const repoSlug = `${issue.owner}/${issue.repo}`;
+    const primaryAccount = issue.accounts[0] ?? issue.owner;
+    const isClosed = issue.state === "closed";
+    return {
+      code: `#${issue.issueNumber}`,
+      urn: issue.urn,
+      planId: "github-issues",
+      waveId: repoSlug,
+      title: issue.title,
+      status: isClosed ? "done" : "ready",
+      tier: "standard",
+      risk: "R1",
+      attempts: 0,
+      ownerFiles: issue.htmlUrl ? [issue.htmlUrl] : [],
+      dependsOn: [],
+      ready: !isClosed,
+      kind: "task" as const,
+      deliveryStage: isClosed ? ("verified_dev" as const) : ("local" as const),
+      ownerGlobs: [],
+      invariants: [],
+      doNot: [],
+      verifyCommands: [],
+      acceptanceCriteria: [
+        ...(issue.labels.length > 0 ? [`Labels: ${issue.labels.join(", ")}`] : []),
+        ...(issue.assignees.length > 0 ? [`Assignees: ${issue.assignees.join(", ")}`] : []),
+      ],
+      depth: 0,
+      onCriticalPath: false,
+      workspacePath: `github://${repoSlug}`,
+      workspaceName: repoSlug,
+      githubAccount: primaryAccount,
+      githubAccounts: issue.accounts,
+      source: "github" as const,
+      githubUrl: issue.htmlUrl,
+      githubRepo: repoSlug,
+      githubLabels: issue.labels,
+      githubAssignees: issue.assignees,
+      hasConflict: false,
+      conflictKinds: [],
+      duplicateCount: issue.accounts.length,
+      sources: issue.accounts.map((acc) => ({
+        workspacePath: `github://${repoSlug}`,
+        workspaceName: repoSlug,
+        githubAccount: acc,
+        planId: "github-issues",
+        waveId: repoSlug,
+        code: `#${issue.issueNumber}`,
+        title: issue.title,
+        status: isClosed ? "done" : "ready",
+        deliveryStage: isClosed ? "verified_dev" : "local",
+        attempts: 0,
+        tier: "standard",
+        risk: "R1",
+        ready: !isClosed,
+        ownerFiles: issue.htmlUrl ? [issue.htmlUrl] : [],
+        dependsOn: [],
+      })),
+    };
+  });
+
+  const waveBuckets = new Map<string, { total: number; done: number }>();
+  for (const t of ghTasks) {
+    const cur = waveBuckets.get(t.waveId) ?? { total: 0, done: 0 };
+    cur.total += 1;
+    if (t.status === "done") cur.done += 1;
+    waveBuckets.set(t.waveId, cur);
+  }
+
+  const doneCount = ghTasks.filter((t) => t.status === "done").length;
+  const openCount = ghTasks.length - doneCount;
+  const ghPlan = {
+    planId: "github-issues",
+    title: `GitHub Issues (${matchingIssues.length})`,
+    total: ghTasks.length,
+    done: doneCount,
+    blocked: 0,
+    inProgress: 0,
+    pct: ghTasks.length === 0 ? 0 : Math.round((doneCount / ghTasks.length) * 100),
+    frontier: ghTasks.filter((t) => t.ready).map((t) => t.code),
+    waves: [...waveBuckets.entries()].map(([repoSlug, counts]) => ({
+      id: repoSlug,
+      title: repoSlug,
+      done: counts.done,
+      total: counts.total,
+    })),
+    tasks: ghTasks,
+    workspacePath: "github://assigned",
+    workspaceName: "GitHub Issues",
+    source: "github" as const,
+    githubAccount: cached.accountsPolled.join(", "),
+  };
+
+  return {
+    ...snap,
+    availableGithubAccounts: [...mergedAccounts].sort((a, b) => a.localeCompare(b)),
+    plans: [...snap.plans, ghPlan],
+    tasks: [...snap.tasks, ...ghTasks],
+    health: {
+      ...snap.health,
+      readyTasks: (snap.health?.readyTasks ?? 0) + openCount,
+    },
+    stats: {
+      ...snap.stats,
+      totalRawTasks: snap.stats.totalRawTasks + ghTasks.length,
+      deduplicatedTasks: snap.stats.deduplicatedTasks + ghTasks.length,
+    },
+  };
+}
+
 async function handleFederatedSnapshotRoute(
   url: URL,
   res: ServerResponse,
-  ctx: RouteContext
+  ctx: RouteContext,
+  configPath: string
 ): Promise<void> {
   const parsed = parseFederatedFilterFromUrl(url);
   if (parsed.error) {
@@ -160,7 +313,9 @@ async function handleFederatedSnapshotRoute(
     activeStore: ctx.state.store,
     filter: parsed.filter,
   });
-  sendJson(res, 200, snap);
+  const cachedGithub = readCachedGitHubIssues(configPath);
+  const enriched = mergeCachedGithubIssues(snap, cachedGithub, parsed.filter);
+  sendJson(res, 200, enriched);
 }
 
 function parseStringArrayField(
@@ -306,11 +461,15 @@ function buildRoutes(configPath: string): ReadonlyMap<string, RouteHandler> {
       },
     ],
     [
+      "GET /api/github/issues",
+      (_req, res) => sendJson(res, 200, { ok: true, ...readCachedGitHubIssues(configPath) }),
+    ],
+    [
       "GET /api/snapshot",
       async (_req, res, url, ctx) => {
         const parsed = parseFederatedFilterFromUrl(url);
         if (parsed.isFederated) {
-          await handleFederatedSnapshotRoute(url, res, ctx);
+          await handleFederatedSnapshotRoute(url, res, ctx, configPath);
           return;
         }
         await handleSnapshot(res, ctx.state);
@@ -318,7 +477,7 @@ function buildRoutes(configPath: string): ReadonlyMap<string, RouteHandler> {
     ],
     [
       "GET /api/snapshot/federated",
-      async (_req, res, url, ctx) => handleFederatedSnapshotRoute(url, res, ctx),
+      async (_req, res, url, ctx) => handleFederatedSnapshotRoute(url, res, ctx, configPath),
     ],
     ["GET /api/artifacts", async (_req, res, url, ctx) => handleArtifacts(url, res, ctx.state)],
     ["GET /api/reconciliation", async (_req, res, url, ctx) => handleReconciliation(url, res, ctx.state)],

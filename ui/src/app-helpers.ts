@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import type {
   AiProviderStatus,
   ObservatorySnapshot,
+  SchedulerStatus,
   WorkspaceRegistryEntry,
 } from "./types";
 
@@ -34,36 +35,68 @@ function toError(err: unknown): Error {
   return err instanceof Error ? err : new Error(String(err));
 }
 
+export function buildSnapshotUrl(selectedWorkspace: string, selectedGithubAccount: string): string {
+  if (selectedGithubAccount && selectedGithubAccount !== ALL_VALUE) {
+    const params = new URLSearchParams({ scope: "github-account", githubAccount: selectedGithubAccount });
+    return `/api/snapshot/federated?${params.toString()}`;
+  }
+  if (selectedWorkspace && selectedWorkspace !== ALL_VALUE) {
+    const params = new URLSearchParams({ scope: "workspace", workspace: selectedWorkspace });
+    return `/api/snapshot/federated?${params.toString()}`;
+  }
+  return "/api/snapshot/federated";
+}
+
 export function useSnapshotLoader(
   setError: SetError,
   setLastSnapshotTime: (time: string) => void,
+  selectedWorkspace: string = ALL_VALUE,
+  selectedGithubAccount: string = ALL_VALUE,
 ) {
   const [snapshot, setSnapshot] = useState<ObservatorySnapshot | null>(null);
-  const loadSnapshot = useCallback(async () => {
-    try {
-      const response = await fetch("/api/snapshot");
-      if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      const data = (await response.json()) as ObservatorySnapshot;
-      setSnapshot(data);
-      setLastSnapshotTime(data.generatedAt);
-      setError("snapshot", null);
-    } catch (err) {
-      setError("snapshot", toError(err));
-    }
-  }, [setError, setLastSnapshotTime]);
+  const loadSnapshot = useCallback(
+    async (workspaceOverride?: string, accountOverride?: string) => {
+      const ws = workspaceOverride ?? selectedWorkspace;
+      const acct = accountOverride ?? selectedGithubAccount;
+      const url = buildSnapshotUrl(ws, acct);
+      try {
+        let response = await fetch(url);
+        if (!response.ok && url !== "/api/snapshot") {
+          response = await fetch("/api/snapshot");
+        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        const data = (await response.json()) as ObservatorySnapshot;
+        setSnapshot(data);
+        setLastSnapshotTime(data.generatedAt);
+        setError("snapshot", null);
+      } catch (err) {
+        setError("snapshot", toError(err));
+      }
+    },
+    [setError, setLastSnapshotTime, selectedWorkspace, selectedGithubAccount],
+  );
   return { snapshot, setSnapshot: setSnapshot as Dispatch<ObservatorySnapshot | null>, loadSnapshot };
 }
 
 export function useRegistryLoader(setError: SetError) {
   const [workspaces, setWorkspaces] = useState<readonly WorkspaceRegistryEntry[]>([]);
   const [aiStatus, setAiStatus] = useState<AiProviderStatus | null>(null);
+  const [schedulerStatus, setSchedulerStatus] = useState<SchedulerStatus | null>(null);
   const loadRegistryAndAi = useCallback(async () => {
     try {
-      const [regRes, aiRes] = await Promise.all([fetch("/api/registry"), fetch("/api/ai/status")]);
+      const [regRes, aiRes, schedRes] = await Promise.all([
+        fetch("/api/registry"),
+        fetch("/api/ai/status"),
+        fetch("/api/scheduler/status").catch(() => null),
+      ]);
       if (!regRes.ok) throw new Error(`HTTP ${regRes.status}: ${regRes.statusText}`);
       const regData = (await regRes.json()) as { registry: { entries: WorkspaceRegistryEntry[] } };
       setWorkspaces(regData.registry.entries);
       setError("registry", null);
+      if (schedRes && schedRes.ok) {
+        const schedData = (await schedRes.json()) as { scheduler?: SchedulerStatus };
+        if (schedData.scheduler) setSchedulerStatus(schedData.scheduler);
+      }
       if (!aiRes.ok) throw new Error(`HTTP ${aiRes.status}: ${aiRes.statusText}`);
       setAiStatus((await aiRes.json()) as AiProviderStatus);
       setError("ai", null);
@@ -79,6 +112,8 @@ export function useRegistryLoader(setError: SetError) {
     setWorkspaces: setWorkspacesState,
     aiStatus,
     setAiStatus: setAiStatusState,
+    schedulerStatus,
+    setSchedulerStatus,
     loadRegistryAndAi,
   };
 }

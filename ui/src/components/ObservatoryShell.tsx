@@ -14,6 +14,7 @@ import type {
   DagNodeSnapshot,
   ObservatoryPlanSnapshot,
   ObservatorySnapshot,
+  SchedulerStatus,
   WorkspaceRegistryEntry,
 } from "../types";
 import { ActionFeedback, ErrorState, FetchStatus, NextActionBar, useFocusMode, useGlobalState } from "./ActionFeedback";
@@ -109,8 +110,11 @@ export function ObservatoryShell(props: {
   snapshot: ObservatorySnapshot | null;
   workspaces: readonly WorkspaceRegistryEntry[];
   aiStatus: AiProviderStatus | null;
+  schedulerStatus?: SchedulerStatus | null;
+  schedulerBusy?: boolean;
   selectedWorkspace: string;
   selectedPlan: string;
+  selectedGithubAccount?: string;
   tab: TabId;
   inspectedTaskCode?: string | null;
   busy: boolean;
@@ -120,6 +124,8 @@ export function ObservatoryShell(props: {
   lastSnapshotTime: string | null;
   onWorkspaceChange: (value: string) => void;
   onPlanChange: (value: string) => void;
+  onGithubAccountChange?: (account: string) => void;
+  onTriggerSchedulerSync?: () => void;
   onTabChange: (value: TabId) => void;
   onInspectTaskCode?: (taskCode: string | null) => void;
   onModeChange: (mode: ThemeMode) => void;
@@ -152,8 +158,11 @@ export function ObservatoryShell(props: {
     snapshot,
     workspaces,
     aiStatus,
+    schedulerStatus,
+    schedulerBusy,
     selectedWorkspace,
     selectedPlan,
+    selectedGithubAccount,
     tab,
     inspectedTaskCode: propInspectedTaskCode,
     busy,
@@ -163,6 +172,8 @@ export function ObservatoryShell(props: {
     lastSnapshotTime,
     onWorkspaceChange,
     onPlanChange,
+    onGithubAccountChange,
+    onTriggerSchedulerSync,
     onTabChange,
     onInspectTaskCode,
     onModeChange,
@@ -510,8 +521,11 @@ export function ObservatoryShell(props: {
               snapshot,
               workspaces,
               aiStatus,
+              schedulerStatus,
+              schedulerBusy,
               selectedWorkspace,
               selectedPlan,
+              selectedGithubAccount,
               activePlan,
               dagNodes,
               cycles,
@@ -525,6 +539,9 @@ export function ObservatoryShell(props: {
               onToggleFocusMode,
               onNavigateTab: onTabChange,
               onInspectTaskCode: setInspectedTaskCode,
+              onSelectPlan: onPlanChange,
+              onSelectGithubAccount: onGithubAccountChange,
+              onTriggerSchedulerSync,
             }}
           />
         </Tabs>

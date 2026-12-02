@@ -8,11 +8,14 @@
  */
 
 import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import {
   GhCliTransport,
   InMemoryPollCursorStore,
   IssuePoller,
   type GhCliIssueTransportLike,
+  type MergedGitHubIssue,
   type PollCursorStore,
 } from "../adapters/github/index.js";
 import {
@@ -35,6 +38,62 @@ import type {
 
 export const DEFAULT_SYNC_SCHEDULER_INTERVAL_MS = 15 * 60 * 1000;
 const DEFAULT_BATCH_SIZE = 50;
+
+export interface CachedGitHubIssues {
+  readonly polledAt: string | null;
+  readonly accountsPolled: readonly string[];
+  readonly issues: readonly MergedGitHubIssue[];
+}
+
+export function githubIssuesCachePath(configPath = defaultConfigPath()): string {
+  return join(dirname(configPath), "github-issues-cache.json");
+}
+
+export function readCachedGitHubIssues(configPath = defaultConfigPath()): CachedGitHubIssues {
+  const path = githubIssuesCachePath(configPath);
+  if (!existsSync(path)) {
+    return { polledAt: null, accountsPolled: [], issues: [] };
+  }
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<CachedGitHubIssues>;
+    return {
+      polledAt: typeof parsed.polledAt === "string" ? parsed.polledAt : null,
+      accountsPolled: Array.isArray(parsed.accountsPolled)
+        ? parsed.accountsPolled.filter((a): a is string => typeof a === "string")
+        : [],
+      issues: Array.isArray(parsed.issues) ? (parsed.issues as MergedGitHubIssue[]) : [],
+    };
+  } catch {
+    return { polledAt: null, accountsPolled: [], issues: [] };
+  }
+}
+
+function writeCachedGitHubIssues(
+  nextIssues: readonly MergedGitHubIssue[],
+  accountsPolled: readonly string[],
+  polledAt: string,
+  configPath: string,
+  isIncremental: boolean
+): void {
+  const path = githubIssuesCachePath(configPath);
+  const existing = readCachedGitHubIssues(configPath);
+  const mergedByUrn = new Map<string, MergedGitHubIssue>();
+  if (isIncremental) {
+    for (const item of existing.issues) {
+      mergedByUrn.set(item.urn, item);
+    }
+  }
+  for (const item of nextIssues) {
+    mergedByUrn.set(item.urn, item);
+  }
+  const mergedAccounts = [...new Set([...existing.accountsPolled, ...accountsPolled])];
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(
+    path,
+    `${JSON.stringify({ polledAt, accountsPolled: mergedAccounts, issues: [...mergedByUrn.values()] }, null, 2)}\n`,
+    "utf8"
+  );
+}
 
 export interface CloudSyncClientLike {
   push(payload: SyncPushPayload, options?: { dryRun?: boolean }): Promise<SyncPushResponse>;
@@ -234,6 +293,7 @@ export class TaskosSyncScheduler {
       const registry = await this.#runRegistryScan();
 
       // 2. Multi-account GitHub issue poll (tokens live only in memory per cycle)
+      const hadExistingCursors = Object.keys(this.#cursorStore.getAllCursors()).length > 0;
       const transport = this.#transportOverride ?? new GhCliTransport();
       const poller = new IssuePoller({
         transport,
@@ -242,6 +302,15 @@ export class TaskosSyncScheduler {
       });
       const pollResult = await poller.poll();
       const polledIssues = pollResult.issues.length;
+      if (pollResult.accountsPolled.length > 0 || polledIssues > 0) {
+        writeCachedGitHubIssues(
+          pollResult.issues,
+          pollResult.accountsPolled,
+          ranAt,
+          this.#configPath,
+          hadExistingCursors
+        );
+      }
 
       // 3. Merge local plan-hub tasks + polled GitHub issues & workspaces
       const taskMap = new Map<string, SyncTaskMutation>();
@@ -314,6 +383,7 @@ export class TaskosSyncScheduler {
       this.#lastSyncedTasks = appliedTasks;
       this.#lastSyncedWorkspaces = appliedWorkspaces;
       this.#lastPolledIssues = polledIssues;
+      this.#isRunning = false;
 
       const result: TaskosSyncSchedulerTickResult = {
         ok: true,
@@ -329,6 +399,7 @@ export class TaskosSyncScheduler {
     } catch (err) {
       const msg = (err as Error)?.message ?? String(err);
       this.#lastError = msg;
+      this.#isRunning = false;
       const result: TaskosSyncSchedulerTickResult = {
         ok: false,
         ranAt,

@@ -121,12 +121,23 @@ export function useSseStream(
     const es = new EventSource("/api/stream");
     es.addEventListener("snapshot", (ev) => {
       const data = JSON.parse((ev as MessageEvent<string>).data) as ObservatorySnapshot;
-      setSnapshot(data);
+      setSnapshot((current) => {
+        if (current?.mode === "federated") {
+          return current;
+        }
+        return data;
+      });
       setLastSnapshotTime(data.generatedAt);
     });
     es.addEventListener("task.update", (ev) => {
       const frame = JSON.parse((ev as MessageEvent<string>).data) as TaskUpdateFrame;
-      setSnapshot((current) => (current ? applyDelta(current, frame) : current));
+      setSnapshot((current) => {
+        if (current?.mode === "federated") {
+          void loadSnapshot();
+          return current;
+        }
+        return current ? applyDelta(current, frame) : current;
+      });
       setLastSnapshotTime(frame.generatedAt);
     });
     es.onopen = () => setSseState("live");

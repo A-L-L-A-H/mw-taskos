@@ -6,45 +6,47 @@
 
 :root,
 [data-theme="dark"] {
-  --riot-bg: #08090f;
-  --riot-surface: #0e111b;
-  --riot-card: #131726;
-  --riot-card-alt: #181e31;
-  --riot-ink: #040509;
-  --riot-shadow: #040509;
-  --riot-fg: #f8fafc;
-  --riot-fg-soft: #b8c4d9;
-  --riot-border: #2c3654;
-  --riot-border-strong: #475569;
-  --riot-yellow: #ffe600;
-  --riot-yellow-ink: #07080d;
-  --riot-magenta: #ff2a85;
-  --riot-cyan: #00f0ff;
-  --riot-lime: #7cff4d;
-  --riot-grid: rgba(255, 255, 255, 0.035);
-  --mw-ink-soft: #b8c4d9;
-  --mw-muted-foreground: #b8c4d9;
+  --riot-bg: #0e1a15;
+  --riot-surface: #14241e;
+  --riot-card: #1a2e26;
+  --riot-card-alt: #213930;
+  --riot-ink: #07100c;
+  --riot-shadow: #07100c;
+  --riot-fg: #f6f3e7;
+  --riot-fg-soft: #bdd0c3;
+  --riot-border: #325245;
+  --riot-border-strong: #c5915b;
+  --riot-yellow: #ffe066;
+  --riot-yellow-ink: #0c1410;
+  --riot-magenta: #ff5d9e;
+  --riot-cyan: #67e8f9;
+  --riot-lime: #86efac;
+  --riot-wood: #b67d47;
+  --riot-grid: rgba(246, 243, 231, 0.045);
+  --mw-ink-soft: #bdd0c3;
+  --mw-muted-foreground: #bdd0c3;
 }
 
 [data-theme="light"] {
-  --riot-bg: #faf6ea;
-  --riot-surface: #ffffff;
-  --riot-card: #fffdf7;
-  --riot-card-alt: #f3eee1;
-  --riot-ink: #0f172a;
-  --riot-shadow: #0f172a;
-  --riot-fg: #0f172a;
-  --riot-fg-soft: #334155;
-  --riot-border: #0f172a;
-  --riot-border-strong: #0f172a;
+  --riot-bg: #fbf6e8;
+  --riot-surface: #fffef9;
+  --riot-card: #ffffff;
+  --riot-card-alt: #f4ecda;
+  --riot-ink: #1e293b;
+  --riot-shadow: #1e293b;
+  --riot-fg: #1e293b;
+  --riot-fg-soft: #475569;
+  --riot-border: #1e293b;
+  --riot-border-strong: #c2410c;
   --riot-yellow: #facc15;
   --riot-yellow-ink: #0f172a;
   --riot-magenta: #db2777;
   --riot-cyan: #0284c7;
   --riot-lime: #16a34a;
-  --riot-grid: rgba(15, 23, 42, 0.055);
-  --mw-ink-soft: #334155;
-  --mw-muted-foreground: #334155;
+  --riot-wood: #d97706;
+  --riot-grid: rgba(190, 82, 82, 0.065);
+  --mw-ink-soft: #475569;
+  --mw-muted-foreground: #475569;
 }
 
 [data-theme="high-contrast"] {

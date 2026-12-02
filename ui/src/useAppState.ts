@@ -1,8 +1,10 @@
 import { useCallback, useState } from "react";
 import type { ObservedAppState } from "./app-state-types";
+import type { SchedulerStatus } from "./types";
 import { useGlobalState, useFocusMode } from "./components/ActionFeedback";
 import { useDecisionActions, useTaskActions, useWorkspaceActions } from "./app-actions";
 import {
+  ALL_VALUE,
   tabForTarget,
   tabForVerify,
   retryAi,
@@ -75,6 +77,8 @@ export function useAppState(): ObservedAppState {
   const [initialUrl] = useState(readInitialUrlState);
   const [selectedWorkspace, setSelectedWorkspace] = useState<string>(initialUrl.workspace);
   const [selectedPlan, setSelectedPlan] = useState<string>(initialUrl.plan);
+  const [selectedGithubAccount, setSelectedGithubAccount] = useState<string>(ALL_VALUE);
+  const [schedulerBusy, setSchedulerBusy] = useState(false);
   const [tab, setTab] = useState<ObservedAppState["tab"]>(initialUrl.tab);
   const [inspectedTaskCode, setInspectedTaskCode] = useState<string | null>(initialUrl.task);
   const [busy, setBusy] = useState(false);
@@ -84,8 +88,21 @@ export function useAppState(): ObservedAppState {
   const [lastSnapshotTime, setLastSnapshotTime] = useState<string | null>(null);
   const { toasts, showToast, dismissToast, errors, setError, dismissError } = useGlobalState();
   const { isFocusMode: focusMode, toggleFocusMode } = useFocusMode();
-  const { snapshot, setSnapshot, loadSnapshot } = useSnapshotLoader(setError, setLastSnapshotTime);
-  const { workspaces, setWorkspaces, aiStatus, setAiStatus, loadRegistryAndAi } = useRegistryLoader(setError);
+  const { snapshot, setSnapshot, loadSnapshot } = useSnapshotLoader(
+    setError,
+    setLastSnapshotTime,
+    selectedWorkspace,
+    selectedGithubAccount,
+  );
+  const {
+    workspaces,
+    setWorkspaces,
+    aiStatus,
+    setAiStatus,
+    schedulerStatus,
+    setSchedulerStatus,
+    loadRegistryAndAi,
+  } = useRegistryLoader(setError);
   useThemePersistence(mode, density);
   useUrlStateSync(
     { tab, workspace: selectedWorkspace, plan: selectedPlan, task: inspectedTaskCode },
@@ -100,12 +117,56 @@ export function useAppState(): ObservedAppState {
     nextAction: snapshot?.nextAction,
     setAiStatus, setError, loadRegistryAndAi,
   });
+
+  const handleGithubAccountChange = useCallback(
+    (account: string) => {
+      setSelectedGithubAccount(account);
+      setSelectedPlan(ALL_VALUE);
+      void loadSnapshot(selectedWorkspace, account);
+    },
+    [loadSnapshot, selectedWorkspace],
+  );
+
+  const handleTriggerSchedulerSync = useCallback(async () => {
+    setSchedulerBusy(true);
+    try {
+      const response = await fetch("/api/scheduler/run", { method: "POST" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      const data = (await response.json()) as {
+        ok: boolean;
+        result?: {
+          syncedTasks: number;
+          syncedWorkspaces: number;
+          polledIssues: number;
+          error?: string | null;
+          status?: SchedulerStatus;
+        };
+      };
+      if (data.result?.status) {
+        setSchedulerStatus(data.result.status);
+      }
+      await loadSnapshot();
+      await loadRegistryAndAi();
+      showToast(
+        `Cloud Sync selesai: ${data.result?.syncedTasks ?? 0} task · ${data.result?.polledIssues ?? 0} GitHub issues`,
+        data.ok ? "success" : "warning",
+      );
+    } catch (err) {
+      showToast(`Cloud Sync gagal: ${err instanceof Error ? err.message : String(err)}`, "destructive");
+    } finally {
+      setSchedulerBusy(false);
+    }
+  }, [loadRegistryAndAi, loadSnapshot, setSchedulerStatus, showToast]);
+
   return {
     snapshot,
     workspaces,
     aiStatus,
+    schedulerStatus,
+    schedulerBusy,
     selectedWorkspace,
     selectedPlan,
+    selectedGithubAccount,
     tab,
     inspectedTaskCode,
     busy,
@@ -115,6 +176,8 @@ export function useAppState(): ObservedAppState {
     lastSnapshotTime,
     onWorkspaceChange: actions.handleSwitchWorkspace,
     onPlanChange: setSelectedPlan,
+    onGithubAccountChange: handleGithubAccountChange,
+    onTriggerSchedulerSync: handleTriggerSchedulerSync,
     onTabChange: setTab,
     onInspectTaskCode: setInspectedTaskCode,
     onModeChange: setMode,

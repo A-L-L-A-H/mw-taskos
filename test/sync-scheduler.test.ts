@@ -282,13 +282,31 @@ describe("TaskosSyncScheduler & Observatory scheduler routes", () => {
       expect(runRes.status).toBe(200);
       const runJson = (await runRes.json()) as {
         ok: boolean;
-        result: { polledIssues: number; syncedTasks: number; status: { runs: number } };
+        result: { polledIssues: number; syncedTasks: number; status: { runs: number; running: boolean } };
       };
       expect(runJson.ok).toBe(true);
       expect(runJson.result.polledIssues).toBe(1);
       expect(runJson.result.syncedTasks).toBe(1);
       expect(runJson.result.status.runs).toBe(1);
+      expect(runJson.result.status.running).toBe(false);
       expect(pushCount).toBe(1);
+
+      const ghRes = await fetch(`${srv.url}/api/github/issues`);
+      expect(ghRes.status).toBe(200);
+      const ghJson = (await ghRes.json()) as { ok: boolean; issues: Array<{ issueNumber: number }> };
+      expect(ghJson.ok).toBe(true);
+      expect(ghJson.issues.some((i) => i.issueNumber === 42)).toBe(true);
+
+      const fedRes = await fetch(`${srv.url}/api/snapshot/federated`);
+      expect(fedRes.status).toBe(200);
+      const fedJson = (await fedRes.json()) as {
+        availableGithubAccounts: string[];
+        plans: Array<{ planId: string; source?: string; total: number }>;
+        tasks: Array<{ code: string; source?: string }>;
+      };
+      expect(fedJson.availableGithubAccounts).toContain("bjo163");
+      expect(fedJson.plans.some((p) => p.planId === "github-issues" && p.total === 1)).toBe(true);
+      expect(fedJson.tasks.some((t) => t.code === "#42" && t.source === "github")).toBe(true);
     } finally {
       await srv.close();
       store.close();

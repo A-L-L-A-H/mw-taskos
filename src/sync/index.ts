@@ -29,6 +29,9 @@ export {
 export {
   DEFAULT_SYNC_SCHEDULER_INTERVAL_MS,
   TaskosSyncScheduler,
+  githubIssuesCachePath,
+  readCachedGitHubIssues,
+  type CachedGitHubIssues,
   type CloudSyncClientLike,
   type TaskosSyncSchedulerOptions,
   type TaskosSyncSchedulerStatus,
