@@ -274,7 +274,7 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
     expect(tick2.ok).toBe(true);
     expect(tick2.reapedLeases).toBe(0);
 
-    const remaining = await listActiveLeases(store);
+    const remaining = await listActiveLeases(store, "2026-12-02T00:20:01.000Z");
     expect(remaining.some((l) => l.taskUrn === freshUrn)).toBe(true);
   });
 

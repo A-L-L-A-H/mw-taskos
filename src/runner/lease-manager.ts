@@ -275,8 +275,10 @@ export async function releaseTaskLease(
 /**
  * List all active (unexpired, unreleased) leases.
  */
-export async function listActiveLeases(store: BrainStorageDriver): Promise<ActiveLease[]> {
-  const nowIso = new Date().toISOString();
+export async function listActiveLeases(
+  store: BrainStorageDriver,
+  nowIso: string = new Date().toISOString()
+): Promise<ActiveLease[]> {
   const rows = store.all(
     `SELECT task_urn, agent_runtime, session_id, model_tier, acquired_at, expires_at, renewed_at
      FROM leases WHERE expires_at > ? AND released = 0 ORDER BY acquired_at;`,
