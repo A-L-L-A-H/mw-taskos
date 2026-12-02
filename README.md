@@ -4,7 +4,7 @@
 
 **`@moonwitness/plan-taskos`** · Cognitive WorkGraph OS untuk 24 AI coding agent di satu mesin
 
-[![Release](https://img.shields.io/badge/release-v1.1.3-ff2a6d?style=flat-square)](../../releases)
+[![Release](https://img.shields.io/badge/release-v1.2.0-ff2a6d?style=flat-square)](../../releases)
 [![License: ISC](https://img.shields.io/badge/license-ISC-05d9e8?style=flat-square)](./LICENSE)
 [![Runtime](https://img.shields.io/badge/node-%E2%89%A524%20%7C%20bun%201.4.5-ffd319?style=flat-square)](./package.json)
 [![Tests](https://img.shields.io/badge/tests-586%20passing-00ff9f?style=flat-square)](./tests)
@@ -334,7 +334,7 @@ Jujur, tanpa bungkus kado:
 | MCP server | ✅ 22 tool (12 plan + 10 swarm) |
 | Storage adapter | ✅ SQLite (default), D1, Turso |
 | npm publish | ❌ Belum ada di registry (`E404`) — instal dari source / binary |
-| `package.json` version | ⚠️ Masih `1.0.0` sementara tag terakhir `v1.1.3` (release-please manifest) — perlu diselaraskan |
+| `package.json` version | ⚠️ Masih `1.0.0` sementara release-please sudah di `1.2.0` (manifest + tag `v1.2.0`) — perlu diselaraskan |
 | `/api/snapshot` cold load | ⚠️ ~4–8 s pada 43 workspace; sudah dimitigasi SSE setelah load pertama |
 
 Roadmap dan audit lengkap ada di [`docs/release/`](./docs/release) dan [`docs/product/`](./docs/product).
