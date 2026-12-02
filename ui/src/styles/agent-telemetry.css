@@ -184,7 +184,7 @@
 
 .obs-session-field-label {
   font-family: var(--mw-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.68rem;
+  font-size: var(--riot-font-size-xs, 0.75rem);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--mw-ink-soft);
@@ -206,7 +206,7 @@
   justify-content: space-between;
   gap: var(--mw-space-2);
   font-family: var(--mw-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.7rem;
+  font-size: var(--riot-font-size-xs, 0.75rem);
   color: var(--mw-ink-soft);
 }
 

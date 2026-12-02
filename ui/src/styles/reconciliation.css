@@ -55,7 +55,7 @@
 .obs-recon-hashes code {
   display: block;
   font-family: var(--mw-font-mono, ui-monospace, monospace);
-  font-size: 0.78rem;
+  font-size: var(--riot-font-size-xs, 0.75rem);
   overflow-wrap: anywhere;
   word-break: break-all;
 }

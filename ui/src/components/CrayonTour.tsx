@@ -19,11 +19,11 @@ const TOUR_STEPS = [
       "TaskOS memastikan setiap crayon mewarnai DI DALAM GARIS (strict write-ownership) biar gak ada drama rebutan kertas atau file ketimpa!",
   },
   {
-    badge: "LANGKAH 2 / 3 · PANGGUNG PAMERAN",
-    title: "Cek Panggung Riot & Tombol CLASH!!",
+    badge: "LANGKAH 2 / 3 · ACTIVITY VIEW",
+    title: "Cek Activity View & Tombol CLASH!!",
     body:
-      "Di tab Pameran Riot (Riot Stage), kamu bisa lihat agen-agen beraksi kayak komik Persona-5 lengkap dengan HP Boss Kertas Raksasa, " +
-      "peta buku, dan Coretan Live Kelas. Pencet tombol CLASH!! kapan saja buat tes panggung!",
+      "Di tab Activity View, kamu bisa lihat agen-agen beraksi kayak komik Persona-5 lengkap dengan HP Boss Kertas Raksasa, " +
+      "peta buku, dan Coretan Live Kelas. Pencet tombol CLASH!! kapan saja buat tes tampilan!",
   },
   {
     badge: "LANGKAH 3 / 3 · ATURAN BINTANG 100",
@@ -78,8 +78,8 @@ export function CrayonTour({
           <div
             style={{
               fontFamily: "var(--mw-font-mono, monospace)",
-              fontSize: "0.68rem",
-              letterSpacing: "0.1em",
+              fontSize: "var(--riot-font-size-cap, 0.75rem)",
+              letterSpacing: "var(--riot-letter-spacing-cap, 0.08em)",
               color: "var(--riot-cyan, #22d3ee)",
               marginBottom: "0.2rem",
               fontWeight: 700,
@@ -91,7 +91,7 @@ export function CrayonTour({
             style={{
               display: "inline-block",
               fontWeight: 800,
-              fontSize: "0.98rem",
+              fontSize: "var(--riot-font-size-lg, 1rem)",
               background: "var(--riot-yellow, #ffe600)",
               color: "var(--riot-yellow-ink, #07080d)",
               padding: "0.12rem 0.45rem",
@@ -101,7 +101,7 @@ export function CrayonTour({
           >
             {current.title}
           </div>
-          <div style={{ fontSize: "0.84rem", opacity: 0.92, lineHeight: 1.48 }}>{current.body}</div>
+          <div style={{ fontSize: "var(--riot-font-size-base, 0.875rem)", lineHeight: 1.5 }}>{current.body}</div>
         </div>
       </div>
 
@@ -119,7 +119,7 @@ export function CrayonTour({
             onDismiss();
           }}
         >
-          Buka Pameran Riot
+          Buka Activity View
         </Button>
         {!isLast ? (
           <Button size="sm" variant="default" onClick={() => setStep((s) => Math.min(TOUR_STEPS.length - 1, s + 1))}>

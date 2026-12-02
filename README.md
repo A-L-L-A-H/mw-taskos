@@ -1,167 +1,380 @@
-# 🖍️ TaskOS — Buku Gambar 24 Crayon (`@moonwitness/plan-taskos`)
+<div align="center">
 
-[![Version](https://img.shields.io/badge/version-1.0.0-ff2a6d?style=flat-square)](./package.json)
+# 🖍️ TaskOS — Buku Gambar 24 Crayon
+
+**`@moonwitness/plan-taskos`** · Cognitive WorkGraph OS untuk 24 AI coding agent di satu mesin
+
+[![Release](https://img.shields.io/badge/release-v1.2.0-ff2a6d?style=flat-square)](../../releases)
 [![License: ISC](https://img.shields.io/badge/license-ISC-05d9e8?style=flat-square)](./LICENSE)
-[![Runtime](https://img.shields.io/badge/node-%3E%3D24%20%7C%20bun%201.4%2B-ffd319?style=flat-square)](./package.json)
-[![Local First](https://img.shields.io/badge/100%25-local--first%20%7C%20zero--CDN-00ff9f?style=flat-square)](#kenapa-buku-gambar-24-crayon)
+[![Runtime](https://img.shields.io/badge/node-%E2%89%A524%20%7C%20bun%201.4.5-ffd319?style=flat-square)](./package.json)
+[![Tests](https://img.shields.io/badge/tests-586%20passing-00ff9f?style=flat-square)](./tests)
+[![Local First](https://img.shields.io/badge/100%25%20local--first-zero--CDN-00ff9f?style=flat-square)](#-kenapa-buku-gambar-24-crayon)
+[![Platform](https://img.shields.io/badge/CI-ubuntu%20%2B%20windows-c084fc?style=flat-square)](./.github/workflows/ci.yml)
 
-**Mewarnai di dalam garis. Satu file `.exe`. Nol coretan nyasar ke kertas teman.**
+**Mewarnai di dalam garis. Satu binary. Nol coretan nyasar ke kertas teman.**
 
-> 📖 Baru mampir dan pengin tahu dongeng lengkapnya? Baca **[Buku Panduan Wali Kelas & Dongeng Kotak Crayon 24 Warna (`docs/CRAYON-STORY.md`)](./docs/CRAYON-STORY.md)**!
+</div>
 
 ---
 
 ## 🎨 Kenapa "Buku Gambar 24 Crayon"?
 
-Bayangin kamu jadi guru TK yang lagi jagain **24 anak kecil** (alias 24 AI coding agent di PC kamu) dikasih sekotak crayon 24 warna.
+Bayangkan kamu jadi wali kelas TK yang menjaga **24 anak** (alias 24 AI coding agent di PC kamu) — masing-masing pegang crayon sendiri.
 
-Kalau gak ada aturan, 5 menit kemudian:
-- Si Merah nyoret-nyoret kertas punya Si Biru (**merge conflict**),
-- Si Kuning ketiduran sambil meluk spidol (**stale lease**),
-- Si Hijau teriak *"Bu Guru udah selesai!"* padahal gambarnya masih keluar garis (**test masih merah**).
+Tanpa aturan, lima menit kemudian:
 
-**TaskOS (`@moonwitness/plan-taskos`)** adalah **Buku Gambar Raksasa** (Cognitive WorkGraph OS) yang bikin semua agen itu tertib, ceria, dan terverifikasi—dalam satu binary lokal tanpa Docker, tanpa cloud, dan tanpa drama:
+- 🔴 Si Merah nyoret kertas punya Si Biru → **merge conflict**
+- 🟡 Si Kuning ketiduran sambil meluk spidol → **stale lease**
+- 🟢 Si Hijau teriak *"Bu Guru, udah selesai!"* padahal gambarnya masih keluar garis → **test merah, klaim hijau**
 
-- **📄 Halaman Buku Gambar (`Plan & Waves`):** Tugas besar dipecah jadi halaman kecil 1–3 file di **SQLite Brain** lokal.
-- **🖍️ Mewarnai di Dalam Garis (`Strict Write-Ownership`):** Satu file cuma boleh diwarnai satu agen. Agen lain dilarang ikut coret-coret.
-- **⭐ Stempel Bintang 100 (`DAG-Merkle Proofs`):** Selesai itu dibuktikan lewat verifikasi biner + segel kriptografis, bukan modal *"percaya aja, Bu."*
-- **🎪 Panggung Pameran Ala Persona-5 (`Riot Observatory Stage`):** Pantau **Radar 24 Coding Agent** secara real-time, turunkan **Boss HP**, buka **`⌘K` Command Palette**, cek **Universal Task Inspector**, dan rayakan momen **All-Out Attack `CLASH!!`** pas satu wave tuntas!
+**TaskOS** adalah **buku gambar raksasa** yang membuat semua agen itu tertib, ceria, dan **terbukti** selesai — lewat satu proses lokal tanpa Docker, tanpa cloud, tanpa drama.
+
+> 📖 Mau versi dongeng lengkapnya? Baca **[Buku Panduan Wali Kelas (`docs/CRAYON-STORY.md`)](./docs/CRAYON-STORY.md)**.
 
 ---
 
-## ⚡ 30-Second Quickstart (Langsung Buka Buku Gambar)
+## 📸 Galeri Observatory
 
-### Jalur 1 — Paling Santai (Tanpa Install)
+| Dark · Meja Kerja (`flow`) | Light · Buku Gambar |
+|---|---|
+| ![Observatory dark theme with live metrics, ticker and 4-lane flow board](./docs/media/crayon-flow-board.png) | ![Observatory light theme](./docs/media/crayon-buku-gambar.png) |
+
+| Activity View (`?tab=riot`) | Mobile 390×844 |
+|---|---|
+| ![Activity View stage with HUD, ticker and stamp panel](./docs/media/crayon-riot-stage.png) | ![Mobile layout](./docs/media/crayon-mobile.png) |
+
+Semua screenshot diambil dari build aktual di `http://127.0.0.1:4550` (1600×1000 dan 390×844) — bukan mockup. Data uji: 1 buku, 43 kelas, 16 tugas.
+
+---
+
+## ⚡ Quickstart
+
+### Jalur 1 — Dari source (paling akurat untuk versi ini)
+
 ```bash
-npx @moonwitness/plan-taskos serve --open
+git clone https://github.com/A-L-L-A-H/mw-taskos.git
+cd mw-taskos
+
+bun install
+bun run ui:build     # build React UI → embed ke binary
+bun run build        # sync schema + UI, compile TypeScript
+
+node dist/cli.js serve --open
+# → http://127.0.0.1:4550
 ```
 
-### Jalur 2 — Pakai Single Binary (`.exe` / Native CLI)
-```bash
-# 1. Absen semua repo, IDE, & asisten lokal (Magpie AI) di PC kamu
-plan-taskos setup
+### Jalur 2 — Single binary (tanpa Node runtime)
 
-# 2. Buka panggung Riot Observatory di browser
-plan-taskos serve --open
+```bash
+bun run build:bin              # .bin/plan-taskos.exe (host saat ini)
+bun run build:bin:all          # win-x64, linux-x64, darwin-arm64, darwin-x64 + checksums
+
+.bin/plan-taskos.exe setup     # scan repo, AI lokal, skill, MCP config, autostart
+.bin/plan-taskos.exe serve --open
 ```
 
-### Jalur 3 — Mulai Halaman Pertama & Lepas Agen
+### Jalur 3 — Alur kerja satu halaman
+
 ```bash
-# Buka halaman buku gambar baru
 plan-taskos init gambar-pertama --title "Beresin Fitur X"
+plan-taskos wave add gambar-pertama --id W1 --title "Fondasi"
+plan-taskos task add gambar-pertama --wave W1 --code W1-01 ...
 
-# Cek rautan & garis batas sebelum mulai
-plan-taskos preflight
-
-# Simulasi bagi-bagi crayon otomatis (aman, gak ngerubah file)
-plan-taskos autopilot --dry-run
-
-# Atau jalankan loop agen secara manual
+plan-taskos preflight                    # cek blast radius sebelum agen dilepas
+plan-taskos autopilot --dry-run          # simulasi pembagian crayon
 plan-taskos next --claim --agent <runtime> --session <id>
-plan-taskos verify <task-code>
-plan-taskos complete <task-code> --session <id> --commit
+plan-taskos verify W1-01
+plan-taskos complete W1-01 --session <id> --commit
 ```
+
+> [!NOTE]
+> `npx @moonwitness/plan-taskos` **belum tersedia** — paket belum dipublikasikan ke npm registry (404). Gunakan dua jalur di atas sampai publish pertama selesai. Lihat [Known gaps](#-status--known-gaps).
 
 ---
 
-## 🧰 Isi Kotak Crayon v1.0 (Feature Matrix)
+## 🧠 Empat Pilar
 
-| Fitur | Versi Bahasa Anak TK | Versi Bahasa Engineer |
+```mermaid
+flowchart LR
+    A["📄 Plan &amp; Waves<br/>SQLite Brain"] --> B["🖍️ Strict Write-Ownership<br/>1 file = 1 agent"]
+    B --> C["✅ Verification Gates<br/>runnable checks"]
+    C --> D["⭐ DAG-Merkle Proofs<br/>sealed completion"]
+    D --> A
+```
+
+| Pilar | Bahasa anak TK | Bahasa engineer |
 |---|---|---|
-| **Buku Gambar Lokal** | Semua halaman disimpan rapi di laci meja | Local SQLite Brain (`.plan/.brain/taskos.sqlite`), 100% local-first |
-| **Mewarnai di Dalam Garis** | 1 kertas = 1 anak, dilarang rebutan spidol | Strict write-ownership isolation + claim-time baseline dirty-file capture |
-| **Stempel Bintang 100** | Baru dikasih bintang kalau gambarnya beneran lulus cek | Runnable verification gates + DAG-Merkle proof-carrying completion |
-| **Radar 24 Crayon** | Absensi real-time 24 agen dari berbagai IDE/CLI | 24-agent telemetry v2 + `POST /api/agents/sync` + event-driven SSE push |
-| **Panggung `CLASH!!`** | Bel pameran bunyi tiap tugas kelar | Persona-5 Riot Observatory Stage, Unified Riot Design System, Boss HP |
-| **Kaca Pembesar & `⌘K`** | Cari halaman atau agen dalam 1 detik | `⌘K` Command Palette, URL State Sync, & Universal Task Inspector |
-| **Cek Rautan & Bagi Crayon** | Cek kesiapan kelas & bagi tugas otomatis | `plan-taskos preflight` & `plan-taskos autopilot` |
-| **Telepon ke IDE** | Agen di IDE bisa langsung lapor ke papan tulis | Stdio JSON-RPC MCP Server (`plan-taskos mcp`) |
-| **Asisten Wali Kelas** | Tanya kabar kelas ke AI lokal (opsional) | Auto-connect Magpie AI (`http://127.0.0.1:3425/v1`) via `plan-taskos ask` |
+| **Buku Gambar Lokal** | Semua halaman disimpan di laci meja | `.plan/<id>/` bundle + SQLite Brain (`.plan/.brain/taskos.sqlite`), 100% local-first |
+| **Mewarnai di Dalam Garis** | 1 kertas = 1 anak, dilarang rebutan | Strict write-ownership isolation + claim-time baseline dirty-file capture + `scope-gate` |
+| **Stempel Bintang 100** | Bintang cuma keluar kalau lulus cek | Runnable verification gates + DAG-Merkle proof-carrying completion |
+| **Radar 24 Crayon** | Absensi real-time 24 agen | Agent telemetry v2, `POST /api/agents/sync`, SSE push via `/api/stream` |
+
+**Storage bersifat pluggable:** SQLite (default, zero-config), Cloudflare D1, dan Turso/libSQL — semuanya lewat satu interface `StorageAdapter` yang sama.
+
+---
+
+## 🖥️ Observatory — 16 Tab, 4 Kelompok
+
+UI React 19 + Vite, di-*embed* langsung ke dalam binary (tidak ada folder `dist/` yang harus dikirim).
+
+| Kelompok | Tab |
+|---|---|
+| **Observe** | `flow` Meja Kerja · `riot` Activity View · `timeline` Jejak Gambar · `radar` Absen 24 Crayon · `workspace-atlas` Peta Sekolah |
+| **Act** | `command` Papan Piket · `swarm` Kelas Swarm · `operations` Pinjam Crayon |
+| **Verify** | `workgraph` Peta Garis · `proof-chain` Rantai Stempel · `reconciliation` Cek Ulang · `governance` Tata Tertib |
+| **Explore** | `intel` Buku Pintar · `connect` Sambung Agen · `memory` Laci Ingatan · `focus` Mode Fokus |
+
+### Yang benar-benar jalan di UI
+
+- **FlowBoard 4 lajur** — `Siap Diwarnai` → `Lagi Dipegang` → `Dicek Bu Guru` → `Stempel Bintang 100`, responsif 4 → 2 → 1 kolom (`1120px` / `720px`).
+- **Tema**: `Light` (kertas Buku Gambar), `Dark` (Riot neon), `High contrast` — plus density `Comfort` / `Compact`, tersimpan di `localStorage`.
+- **`⌘K` Command Palette**, Universal Task Inspector, URL state sync, dan SSE live ticker.
+- **Aksesibilitas**: skip-link, `aria-live` untuk ticker, focus ring eksplisit, `prefers-reduced-motion` dihormati.
 
 ---
 
 ## 📋 CLI Cheat Sheet
 
-### 1. Mulai Dari Sini (Onboarding & Panggung)
-| Command | Fungsi |
-|---|---|
-| `setup [--port 4550] [--dry-run] [--uninstall] [--no-service]` | Absen repo OS, cek Magpie AI, sync skill, tulis config MCP, pasang autostart, nyalakan Observatory |
-| `serve [--port 4550] [--daemon] [--if-not-running] [--open]` | Nyalakan Realtime Riot Observatory UI + SSE + 24-Agent Telemetry |
-| `service [install\|uninstall\|status\|start\|stop\|print-systemd]` | Atur autostart Windows (`ONLOGON` / `HKCU Run`) atau Linux `systemd --user` |
-| `registry [list\|scan]` | Daftar atau scan ulang folder `repo*`, `.git/`, `.plan/` ke `~/.plan-taskos/registry.json` |
-| `doctor` | Cek kesehatan bundle, integritas SQLite, rantai proof, dan lease yang ketiduran |
+Semua perintah di bawah diverifikasi dari `plan-taskos --help` pada build saat ini.
 
-### 2. Buka Halaman & Susun Gambar (Authoring)
-| Command | Fungsi |
-|---|---|
-| `init <plan-id> --title <t>` | Buat buku gambar (`.plan/<id>/`) baru |
-| `wave add <plan-id> --id <W> --title <t>` | Tambah bab/wave JSON + spec Markdown |
-| `task add <plan-id> --wave <W> --code <C> ...` | Tambah mikro-tugas tervalidasi skema + spec 1:1 |
-| `compile-spec [plan-id] --from <blueprint.json>` | Compile blueprint JSON ringkas jadi bundle siap jalan |
-| `lint [plan-id]` / `reindex` / `dag [plan-id]` | Validasi skema & garis batas, bangun ulang SQLite, hitung Critical Path |
+### 1 · Mulai dari sini
 
-### 3. Mewarnai & Stempel Bintang (Execution & Automation)
 | Command | Fungsi |
 |---|---|
-| `preflight` | Cek rautan & kesiapan workspace/repo sebelum agen dilepas |
-| `autopilot [--dry-run]` | Bagi-bagi crayon & jalankan gelombang tugas secara otomatis |
-| `status [plan-id]` / `next [plan-id] [--claim]` | Lihat progres wave & ambil mikro-brief O(1) dengan lease eksklusif |
-| `claim` / `verify` / `complete [--commit]` / `fail` / `block` | Siklus lengkap: pegang kertas → cek hasil → segel Stempel Bintang 100 |
-| `recall <query>` / `impact <file-or-urn>` | Cari memori BM25 & cek radius dampak 2-hop sebelum ngedit |
+| `setup [--port 4550] [--dry-run] [--uninstall] [--no-service]` | Scan repo, cek AI lokal, sync skill, tulis config MCP, pasang autostart |
+| `serve [--port 4550] [--daemon] [--if-not-running] [--open]` | Nyalakan Observatory + SSE + telemetry |
+| `init <plan-id> --title <t>` | Buat bundle `.plan/<id>/` baru |
+| `status [plan-id]` | Progres, lease, dan tugas siap garap |
+| `doctor` | Kesehatan brain, proof chain, DAG, lease basi |
 
-### 4. Radar Kelas, Swarm & MCP
+### 2 · Menyusun & mengeksekusi
+
 | Command | Fungsi |
 |---|---|
-| `heartbeat <task> --agent <id>` / `lease [list\|reap]` / `watch` | Detak jantung agen, bangunin agen ketiduran, & pantau live di terminal |
-| `export-swarm [plan-id] --wave <W>` | Keluarkan brief paralel yang gak saling tabrakan per capability tier |
-| `ask <question> [--mode diagnose\|dispatch\|health\|ask]` | Tanya asisten AI lokal soal progres & blocker |
-| `mcp [--allow-write]` | Jalankan stdio JSON-RPC MCP server untuk IDE/agent |
-| `sync [--target md\|taskos\|docs\|github\|orm]` / `reconcile <plan-id>` | Sinkronisasi proyeksi & cek drift secara read-only |
+| `wave add <plan-id> --id <W> --title <t>` | Tambah wave JSON + spec Markdown |
+| `task add <plan-id> --wave <W> --code <C> ...` | Tambah mikro-tugas tervalidasi skema |
+| `compile-spec [plan-id] --from <blueprint.json>` | Rakit blueprint jadi bundle utuh |
+| `lint` / `reindex` / `dag [plan-id]` | Validasi skema, rebuild SQLite, hitung critical path |
+| `preflight [files...] [--strict]` | Blast radius + jebakan historis sebelum ngedit |
+| `next [plan-id] [--claim]` | Ambil satu tugas siap garap (O(1) micro-brief) |
+| `claim` / `verify` / `complete [--commit]` / `fail` / `block` | Siklus penuh: pegang → cek → segel |
+| `impact <file-or-urn>` | Efek domino 2-hop |
+| `recall <query>` | Hybrid BM25 + graph recall dari Laci Ingatan |
+
+### 3 · Swarm & AI
+
+| Command | Fungsi |
+|---|---|
+| `autopilot [plan-id] [--dry-run]` | Bagi crayon otomatis tanpa tabrakan |
+| `swarm <title\|add\|post\|read\|wait\|status\|model\|thread\|monitor\|kill\|runtimes>` | Panggung multi-agent universal |
+| `export-swarm [plan-id] [--wave W1] [--max-parallel 4]` | Ekspor brief paralel per capability tier |
+| `watch [plan-id] [--once]` | Pantau DAG + agen live di terminal |
+| `ask <question> [--mode <m>]` | Tanya asisten AI lokal (Magpie `127.0.0.1:3425/v1`) |
+| `heartbeat` / `lease [list\|reap]` | Detak jantung agen & reaper lease basi |
+| `mcp [--allow-write]` | Stdio JSON-RPC MCP server untuk IDE |
+
+### 4 · Rapihin meja
+
+| Command | Fungsi |
+|---|---|
+| `service [install\|uninstall\|status\|start\|stop\|print-systemd]` | Autostart Windows (`HKCU Run`) / Linux `systemd --user` |
+| `registry [list\|scan]` | Kelola `~/.plan-taskos/registry.json` |
+| `sleep` | Konsolidasi memori episodik |
+| `sync [--target md\|taskos\|docs\|github\|orm] [--check]` | Sinkronisasi proyeksi split-authority |
+| `reconcile [plan-id] [--target local,taskos] [--json]` | Audit read-only authority vs proyeksi |
+| `intake --github-issue <path>` | Ubah GitHub issue JSON jadi draf tugas |
+| `verify-workspace [plan-id] [--strict] [--json]` | Verifikasi lintas repo: drift, plan, lease, brain |
+
+Global flags: `--json`, `--plan <id>`, `--repo <path>`, `--check`, `--apply`.
 
 ---
 
-## 📸 Galeri Pameran Visual (`v1.0.0`)
+## 🔌 MCP Server (22 tools)
 
-| Panggung Pameran Riot (`?tab=riot`) | Meja Kerja 4 Lajur (`?tab=flow`) |
+`plan-taskos mcp` menjalankan stdio JSON-RPC server. Default read-only; tambahkan `--allow-write` untuk operasi mutasi.
+
+| Grup | Tools |
 |---|---|
-| ![Pameran Riot TaskOS Buku Gambar 24 Crayon](./docs/media/crayon-riot-stage.png) | ![Meja Kerja 4 Lajur TaskOS Buku Gambar 24 Crayon](./docs/media/crayon-flow-board.png) |
+| **Plan** (12) | `plan_list` · `plan_dag` · `plan_next` · `plan_recall` · `plan_impact` · `plan_graph` · `plan_reconcile` · `plan_claim` · `plan_verify` · `plan_complete` · `plan_fail` · `plan_sync` |
+| **Swarm** (10) | `swarm_status` · `swarm_read` · `swarm_title` · `swarm_add` · `swarm_post` · `swarm_wait` · `swarm_model` · `swarm_thread` · `swarm_monitor` · `swarm_kill` |
 
 ---
 
-## ⚙️ Konfigurasi & Build (Untuk Developer)
+## 🌐 HTTP API (Observatory)
+
+Server default di `127.0.0.1:4550` dan hanya mengikat loopback.
+
+| Endpoint | Method | Kegunaan |
+|---|---|---|
+| `/api/snapshot` | GET | Snapshot agregat semua workspace (dipakai UI saat load) |
+| `/api/stream` | GET (SSE) | Push event real-time: delta snapshot, agent, swarm |
+| `/api/agents/sync` | POST | Telemetry agent (v2) — dipakai adapter eksternal |
+| `/api/heartbeat` | POST | Detak jantung agen |
+| `/api/leases/reap` | POST | Bersihkan lease basi |
+| `/api/registry` · `/api/registry/scan` · `/api/registry/select` | GET/POST | Kelola workspace terdaftar |
+| `/api/plans/init` · `/api/plans/:id/reindex` | POST | Authoring dari UI |
+| `/api/graph` · `/api/impact` · `/api/proofs` · `/api/memory/pitfalls` | GET | Detail graph, blast radius, proof chain, memori |
+| `/api/reconciliation` · `/api/policy` | GET | Drift & kebijakan eksekusi |
+| `/api/automation/status` · `/api/automation/run` | GET/POST | Autopilot dari UI |
+| `/api/ai/status` · `/api/ai/analyze` | GET/POST | Asisten AI lokal |
+| `/api/artifacts` | GET | Artefak & media |
+| `/api/swarm/*` | GET/POST | Session, member, message, model switch |
+
+> [!TIP]
+> `/api/snapshot` mengagregasi **semua** workspace terdaftar. Di mesin dengan 40+ workspace, cold fetch bisa memakan beberapa detik; UI memakai SSE untuk pembaruan berikutnya sehingga hanya load pertama yang berat.
+
+---
+
+## 🏗️ Arsitektur
+
+```mermaid
+flowchart TB
+    subgraph CLI["CLI · dist/cli.js"]
+        C1["authoring<br/>init · wave · task · compile-spec"]
+        C2["execution<br/>next · claim · verify · complete"]
+        C3["ops<br/>serve · setup · doctor · service"]
+    end
+
+    subgraph CORE["Core"]
+        L["loader<br/>legacy + v2"]
+        V["validator · lint · spec-parity"]
+        DAG["dag · disjoint-prover"]
+        P["proof-runner · DAG-Merkle"]
+    end
+
+    subgraph BRAIN["Brain (pluggable)"]
+        S1["SQLite"]
+        S2["D1"]
+        S3["Turso / libSQL"]
+        KG["knowledge graph · episodic memory · hybrid recall"]
+    end
+
+    subgraph EDGE["Interfaces"]
+        MCP["stdio MCP server<br/>22 tools"]
+        HTTP["Observatory HTTP + SSE"]
+        UI["React UI (embedded)"]
+        GH["GitHub adapter<br/>issue poller · intake"]
+    end
+
+    CLI --> CORE --> BRAIN
+    CORE --> EDGE
+    UI --> HTTP
+    HTTP --> BRAIN
+    MCP --> CORE
+    GH --> CORE
+```
+
+<details>
+<summary><b>Layout repo</b></summary>
+
+```text
+src/
+  cli*.ts              # entrypoint + perintah (authoring, exec, ops, swarm, setup)
+  core/                # loader, validator, policy, dag, proof validation, urn
+  runner/              # lease-manager, scope-gate, verifier, proof-runner, autopilot
+  brain/               # storage adapters (sqlite/d1/turso), KG, episodic memory, merkle-dag
+  server/              # Observatory HTTP, SSE, discovery, service-manager
+  swarm/               # session/member/message manager, runtime spawner, telemetry
+  adapters/            # docs, github, orm-http, plan-md, swarm, taskos-v2, telemetry
+  mcp/                 # stdio JSON-RPC server + tool registry
+ui/                    # React 19 + Vite (di-embed ke src/server/generated/embedded-ui.ts)
+schemas/               # JSON Schema: manifest, wave, document, proof
+tests/ test/           # 45 file test, 586 test (vitest)
+docs/                  # arsitektur, API, desain, release, transformasi
+```
+
+</details>
+
+---
+
+## ⚙️ Konfigurasi
 
 | File / Env | Kegunaan |
 |---|---|
-| `.plan/<id>/manifest.json` | Kebijakan eksekusi, capability tiers (`fast\|standard\|deep\|human`), routing model, indeks wave |
-| `.plan/<id>/waves/W{n}.json` & `specs/W{n}.md` | IR tugas 6-plane berpasangan 1:1 dengan spec Markdown |
-| `~/.plan-taskos/registry.json` | Daftar workspace hasil auto-discovery OS |
-| `TASKOS_AI_BASE_URL` / `TASKOS_AI_MODEL` / `TASKOS_AI_API_KEY` | Override endpoint AI lokal (default: `http://127.0.0.1:3425/v1`, `group/never-stuck`, `magpie`) |
+| `.plan/<id>/manifest.json` | Kebijakan eksekusi, capability tier (`fast\|standard\|deep\|human`), routing model, indeks wave |
+| `.plan/<id>/waves/W{n}.json` + `specs/W{n}.md` | IR 6-plane, berpasangan 1:1 dengan spec Markdown |
+| `~/.plan-taskos/registry.json` | Daftar workspace hasil auto-discovery |
+| `TASKOS_AI_BASE_URL` | Endpoint AI lokal (default `http://127.0.0.1:3425/v1`) |
+| `TASKOS_AI_MODEL` | Model default (`group/never-stuck`) |
+| `TASKOS_AI_API_KEY` | Kunci opsional (default `magpie`) |
 
-```bash
-# Build UI, compile TypeScript, & jalankan semua test
-bun run ui:build
-bun run build
-bun run test
-
-# Compile single-file native binary Windows (.bin/plan-taskos.exe)
-bun run build:bin
-```
+Semua opsional — fitur inti tetap jalan tanpa AI lokal.
 
 ---
 
-## ❓ FAQ (Tanya Jawab Kocak-Beradab)
+## 🛠️ Development
 
-**Q: Kenapa tampilannya meriah banget kayak Persona-5 + Buku Gambar TK?**
-A: Karena dashboard abu-abu polos bikin ngantuk pas lagi ngejar deadline bareng 24 agen. Engineering-nya tetap saklek (SQLite, DAG-Merkle, write-ownership), tapi ngeliatinnya gak bikin darah tinggi.
+```bash
+bun install
+bun run ui:build      # build UI + sync ke embedded-ui.ts
+bun run build         # sync schema & UI, lalu tsc
+bun run typecheck     # tsc --noEmit -p tsconfig.check.json
+bun run test          # typecheck + vitest (45 file, 586 test)
+bun run verify:smoke  # smoke test + benchmark
+```
 
-**Q: Wajib pakai cloud, Docker, atau API berbayar?**
-A: Nggak sama sekali. Semua jalan 100% lokal di PC kamu, zero-CDN, vendor-neutral. Asisten AI lokal (Magpie/Ollama) juga opsional—kalau lagi istirahat, semua fitur inti tetap gaspol.
+**CI** (`.github/workflows/ci.yml`) berjalan di `ubuntu-24.04` **dan** `windows-latest`:
 
-**Q: Agen saya agak bandel, suka iseng ngedit file tetangga. Aman gak?**
-A: Aman! Ada **strict write-ownership** ("mewarnai di dalam garis") plus *claim-time baseline dirty-file capture*. Kalau ada yang nyoba nyoret file di luar jatahnya, langsung ditegur sopan sebelum commit.
+1. `commitlint` — Conventional Commits, hanya untuk PR / `dev`
+2. `verify` — typecheck → lint → format check → build → test
+3. `security` — gitleaks (pinned 8.30.1 + checksum) di seluruh history, lalu `bun audit --audit-level high`
 
-**Q: Harus jago ngoding atau install Node & Bun dulu?**
-A: Nggak harus! Kalau cuma mau pakai, tinggal comot single-binary `.exe`, **double-click** langsung kebuka Pameran Riot di browser (atau jalanin `plan-taskos setup` sekali). Node 24+ / Bun cuma dibutuhin kalau kamu mau ikut ngembangin atau build dari source.
+Alur rilis: PR ke `dev` → `promote.yml` ke `main` → `release.yml` (release-please + artefak binary multi-platform).
 
-**Q: Skill agent otomatis kesinkron ke mana?**
-A: Saat instalasi via `scripts/install-cli.ps1` atau `plan-taskos setup`, skill otomatis tersinkron ke `~/.gemini/config/skills/plan-taskos` dan `~/.agents/skills/plan-taskos`.
+---
+
+## 📊 Status & Known Gaps
+
+Jujur, tanpa bungkus kado:
+
+| Item | Status |
+|---|---|
+| Test suite | ✅ **586 test / 45 file** passing (Linux + Windows di CI) |
+| Observatory UI | ✅ 16 tab, 4 lajur FlowBoard, 3 tema, responsif 1920 → 375 |
+| MCP server | ✅ 22 tool (12 plan + 10 swarm) |
+| Storage adapter | ✅ SQLite (default), D1, Turso |
+| npm publish | ❌ Belum ada di registry (`E404`) — instal dari source / binary |
+| `package.json` version | ⚠️ Masih `1.0.0` sementara release-please sudah di `1.2.0` (manifest + tag `v1.2.0`) — perlu diselaraskan |
+| `/api/snapshot` cold load | ⚠️ ~4–8 s pada 43 workspace; sudah dimitigasi SSE setelah load pertama |
+
+Roadmap dan audit lengkap ada di [`docs/release/`](./docs/release) dan [`docs/product/`](./docs/product).
+
+---
+
+## 📚 Dokumentasi
+
+| Mulai dari | Isi |
+|---|---|
+| [`docs/CRAYON-STORY.md`](./docs/CRAYON-STORY.md) | Dongeng & filosofi produk |
+| [`docs/architecture/SYSTEM_ARCHITECTURE.md`](./docs/architecture/SYSTEM_ARCHITECTURE.md) | Arsitektur sistem, data flow, ERD |
+| [`docs/api/API_REFERENCE.md`](./docs/api/API_REFERENCE.md) | Referensi HTTP API + `openapi.yaml` |
+| [`docs/identity/DESIGN_SYSTEM.md`](./docs/identity/DESIGN_SYSTEM.md) | Token, warna, tipografi, motion |
+| [`docs/release/OPERATIONS_RUNBOOK.md`](./docs/release/OPERATIONS_RUNBOOK.md) | Runbook operasional & recovery |
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md) · [`SECURITY.md`](./SECURITY.md) | Kontribusi & pelaporan keamanan |
+
+---
+
+## ❓ FAQ
+
+**Q: Kenapa tampilannya se-meriah Persona-5 ketemu buku gambar TK?**  
+A: Karena dashboard abu-abu bikin ngantuk pas ngejar deadline bareng 24 agen. Engineering-nya tetap saklek (SQLite, DAG-Merkle, write-ownership) — cuma tampilannya yang tidak bikin darah tinggi.
+
+**Q: Wajib cloud, Docker, atau API berbayar?**  
+A: Tidak. Semua jalan lokal, zero-CDN, vendor-neutral. AI lokal (Magpie/Ollama) opsional.
+
+**Q: Agen saya suka iseng ngedit file tetangga. Aman?**  
+A: Ada strict write-ownership + claim-time baseline dirty-file capture + `scope-gate`. Coretan di luar jatah ditolak sebelum commit.
+
+**Q: Harus install Node & Bun?**  
+A: Untuk memakai: cukup single binary. Untuk membangun: Node ≥ 24 dan Bun 1.4.5.
+
+**Q: Skill agent disinkron ke mana saat `setup`?**  
+A: Ke setiap agent yang terdeteksi, lewat tabel adapter: `~/.agents/skills/plan-taskos` (standar universal), `~/.gemini/config/skills/plan-taskos`, `~/.claude/skills/plan-taskos`, `~/.codex/skills/plan-taskos`, `~/.kiro/skills/plan-taskos`, `~/.qoder/skills/plan-taskos`, dan lainnya. Steering ditulis terpisah untuk Kiro, xkcode, Cursor, dan Windsurf.
+
+---
+
+<div align="center">
+
+**ISC** · dibuat untuk tetap waras saat mengawal banyak agen sekaligus
+
+</div>

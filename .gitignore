@@ -41,6 +41,9 @@ Thumbs.db
 *.dll
 *.so
 
+# Local package-manager cache
+.bun-cache/
+
 # TaskOS local runtime state
 .plan/.brain/
 .plan/*/.leases.local.json

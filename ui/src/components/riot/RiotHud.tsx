@@ -190,7 +190,7 @@ export function RiotToolbar(props: RiotHudProps) {
   } = props;
 
   return (
-    <div className="riot-toolbar" role="toolbar" aria-label="Riot Stage controls">
+    <div className="riot-toolbar" role="toolbar" aria-label="Activity View controls">
       <div className="riot-btn-group">
         {BACKDROPS.map((item) => (
           <button

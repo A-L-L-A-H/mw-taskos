@@ -1,7 +1,8 @@
 /* Unified MoonWitness Riot Design System
- * Loaded after all view CSS files so every tab shares crisp comic ink frames,
- * slanted Persona-5 tabs, legible contrast (Dark / Light / High-Contrast),
- * and zero torn-clipping or scribbled SVG noise.
+ * Owns the global visual language: crisp comic ink frames, slanted Persona-5
+ * tabs, legible contrast (Dark / Light / High-Contrast), and zero torn-clipping
+ * or scribbled SVG noise. Component-local CSS (FlowBoard, Swarm, Palette)
+ * remains imported by its own view; this layer normalizes those pieces.
  */
 
 :root,
@@ -68,6 +69,59 @@
   --riot-grid: rgba(255, 255, 255, 0.08);
 }
 
+/* Crayon → Riot Token Aliases (for legacy components still using --crayon-*) */
+:root {
+  --crayon-ink-950: var(--riot-ink);
+  --crayon-ink-900: var(--riot-ink);
+  --crayon-ink-850: var(--riot-ink);
+  --crayon-ink-800: var(--riot-ink);
+  --crayon-ink-750: var(--riot-ink);
+  --crayon-ink-600: var(--riot-fg-soft);
+  --crayon-paper-50: var(--riot-bg);
+  --crayon-paper-100: var(--riot-bg);
+  --crayon-paper-150: var(--riot-surface);
+  --crayon-paper-200: var(--riot-card);
+  --crayon-yellow-500: var(--riot-yellow);
+  --crayon-yellow-400: var(--riot-yellow);
+  --crayon-cyan-500: var(--riot-cyan);
+  --crayon-cyan-700: var(--riot-cyan);
+  --crayon-magenta-500: var(--riot-magenta);
+  --crayon-magenta-700: var(--riot-magenta);
+  --crayon-lime-500: var(--riot-lime);
+  --crayon-lime-700: var(--riot-lime);
+  --crayon-space-1: 0.25rem;
+  --crayon-space-2: 0.5rem;
+  --crayon-space-3: 0.75rem;
+  --crayon-space-4: 1rem;
+  --crayon-space-5: 1.25rem;
+  --crayon-space-6: 1.5rem;
+  --crayon-space-8: 2rem;
+  --crayon-radius-sm: 4px;
+  --crayon-radius-md: 8px;
+  --crayon-radius-lg: 10px;
+  --crayon-border-w: 2px;
+  --crayon-shadow-sm: 2px 2px 0;
+  --crayon-shadow-md: 4px 4px 0;
+  --crayon-shadow-lg: 8px 8px 0;
+  --crayon-z-base: 1;
+  --crayon-z-sticky: 20;
+  --crayon-z-popover: 40;
+  --crayon-z-modal: 60;
+  --crayon-z-toast: 80;
+  --crayon-dur-micro: 120ms;
+  --crayon-dur-std: 240ms;
+  --crayon-dur-emphasis: 480ms;
+  --crayon-ease-snap: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --crayon-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --crayon-focus-ring: 3px solid var(--riot-cyan);
+  --crayon-touch-min: 40px;
+  --crayon-lockup-max-h: 34px;
+}
+
+[data-theme="light"] {
+  --crayon-focus-ring: 3px solid var(--riot-cyan);
+}
+
 /* --------------------------------------------------------------------------
  * Global Backdrop & Elimination of Scribbled Jagged SVGs / Torn Clipping
  * -------------------------------------------------------------------------- */
@@ -81,6 +135,23 @@ body,
     linear-gradient(to bottom, var(--riot-grid) 1px, transparent 1px);
   background-size: 32px 32px;
   color: var(--riot-fg);
+  font-size: var(--riot-font-size-base, 0.875rem);
+  font-family: var(--mw-font-sans, 'Space Grotesk', system-ui, sans-serif);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Typography Scale Tokens */
+:root {
+  --riot-font-size-base: 0.875rem;    /* 14px base */
+  --riot-font-size-sm: 0.8125rem;     /* 13px */
+  --riot-font-size-xs: 0.75rem;       /* 12px */
+  --riot-font-size-cap: 0.75rem;      /* 12px for caps */
+  --riot-font-size-lg: 1rem;          /* 16px */
+  --riot-font-size-xl: 1.125rem;      /* 18px */
+  --riot-letter-spacing-cap: 0.08em;
+  --riot-letter-spacing-mono: 0.01em;
+  --riot-letter-spacing-tight: 0.02em;
 }
 
 .mw-ui-jagged-svg,
@@ -134,7 +205,7 @@ body,
   align-items: center;
   gap: 0.5rem;
   font-family: var(--mw-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.72rem;
+  font-size: var(--riot-font-size-xs, 0.75rem);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -149,7 +220,7 @@ body,
   background: #ef4444;
   color: #ffffff;
   border: 1.5px solid var(--riot-ink);
-  font-size: 0.65rem;
+  font-size: var(--riot-font-size-xs, 0.75rem);
   font-weight: 900;
   letter-spacing: 0.1em;
 }
@@ -168,6 +239,25 @@ body,
   flex-wrap: wrap;
   align-items: center;
   gap: 0.45rem;
+}
+
+.obs-wave-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+}
+
+.obs-wave-card {
+  min-width: 0;
+  width: 100%;
+}
+
+.obs-flow-board {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 720px) {
+  .obs-flow-board {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -194,6 +284,37 @@ body,
   color: var(--riot-fg);
   border: 2px solid var(--riot-border);
   box-shadow: 2px 2px 0 var(--riot-shadow);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.obs-select {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.obs-controls select,
+.obs-controls .obs-select,
+.obs-filter-group select,
+.obs-filter-group .obs-select {
+  min-width: 0;
+  max-width: min(320px, 100%);
+}
+
+.obs-toast-container {
+  width: max-content;
+  max-width: min(360px, calc(100vw - 2rem));
+}
+
+.obs-toast {
+  min-width: 0;
+  max-width: 100%;
+  border-color: var(--riot-border);
+  background: var(--riot-surface);
+  color: var(--riot-fg);
+  clip-path: none;
+  box-shadow: 3px 3px 0 var(--riot-shadow);
 }
 
 .obs-select:focus-visible,
@@ -243,7 +364,7 @@ body,
   border: 2px solid var(--riot-border);
   box-shadow: 3px 3px 0 var(--riot-shadow);
   font-family: var(--mw-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.72rem;
+  font-size: var(--riot-font-size-xs, 0.75rem);
 }
 
 .obs-health-strip span {
@@ -331,9 +452,9 @@ body,
 
 .obs-nav-group-label {
   font-family: var(--mw-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.6rem;
+  font-size: var(--riot-font-size-cap, 0.75rem);
   font-weight: 900;
-  letter-spacing: 0.1em;
+  letter-spacing: var(--riot-letter-spacing-cap, 0.08em);
   color: var(--riot-magenta) !important;
   text-transform: uppercase;
   margin-right: 0.2rem;
@@ -341,9 +462,9 @@ body,
 
 .obs-tabs-container .mw-ui-tabs-trigger {
   font-family: var(--mw-font-mono, "JetBrains Mono", monospace);
-  font-size: 0.71rem;
+  font-size: var(--riot-font-size-xs, 0.75rem);
   font-weight: 800;
-  letter-spacing: 0.03em;
+  letter-spacing: var(--riot-letter-spacing-mono, 0.01em);
   text-transform: uppercase;
   padding: 0.28rem 0.62rem;
   border: 1.5px solid var(--riot-border);
@@ -499,8 +620,8 @@ body,
   border-bottom: 2px solid var(--riot-yellow);
   font-family: var(--mw-font-mono, "JetBrains Mono", monospace);
   text-transform: uppercase;
-  font-size: 0.7rem;
-  letter-spacing: 0.06em;
+  font-size: var(--riot-font-size-cap, 0.75rem);
+  letter-spacing: var(--riot-letter-spacing-cap, 0.08em);
 }
 
 .mw-ui-table td {
@@ -579,7 +700,19 @@ body,
   box-shadow: 3px 3px 0 var(--riot-shadow);
 }
 
-/* Command Palette Dialog Consistency */
+/* Command Palette & Popover Consistency */
+[data-radix-popper-content-wrapper],
+.mw-ui-popover-content {
+  z-index: 70 !important;
+}
+
+.mw-ui-popover-content {
+  background: var(--riot-surface);
+  color: var(--riot-fg);
+  border: 2px solid var(--riot-border);
+  box-shadow: 4px 4px 0 var(--riot-shadow);
+}
+
 .obs-palette-dialog {
   border: 3px solid var(--riot-yellow);
   background: var(--riot-surface);
@@ -670,5 +803,42 @@ body,
     flex-direction: column;
     align-items: stretch;
     gap: 0.6rem;
+  }
+  /* Header controls stack + selects full width on mobile */
+  .obs-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+  .obs-controls > div:first-child {
+    margin-right: 0;
+    margin-bottom: 0.5rem;
+    border-right: none;
+    border-bottom: 2px dashed var(--riot-border);
+    padding-bottom: 0.5rem;
+    justify-content: center;
+  }
+  .obs-controls label {
+    margin-left: 0 !important;
+    margin-right: var(--crayon-space-2, 0.5rem) !important;
+  }
+  /* Force selects to full width regardless of fragment wrapper */
+  .obs-controls select,
+  .obs-controls .obs-select,
+  .obs-filter-group select,
+  .obs-filter-group .obs-select,
+  #workspace-select,
+  #plan-select {
+    width: 100% !important;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  /* Make label+select groups full width */
+  .obs-controls > *:has(select),
+  .obs-controls > *:has(.obs-select) {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
   }
 }

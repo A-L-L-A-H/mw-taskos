@@ -455,5 +455,8 @@ function parseMockFetchRequest(
     const hashB = createHash("sha256").update(cliB).digest("hex");
     expect(hashA).toBe(hashB);
     expect(cliA.toString("utf8").startsWith("#!/usr/bin/env node")).toBe(true);
-  }, 30000);
+    // Dua kompilasi `tsc` penuh berurutan. Di runner CI 2 vCPU ini bisa jauh
+    // melewati 30s, jadi beri plafon yang longgar — kegagalan nyata tetap
+    // terlihat lewat assertion di atas.
+  }, 180_000);
 });

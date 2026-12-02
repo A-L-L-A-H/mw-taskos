@@ -12,7 +12,7 @@
   border-left: 4px solid var(--mw-ink);
   background: var(--mw-paper);
   font-family: var(--mw-font-mono, monospace);
-  font-size: 0.72rem;
+  font-size: var(--riot-font-size-xs, 0.75rem);
   white-space: nowrap;
 }
 
