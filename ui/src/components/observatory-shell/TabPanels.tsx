@@ -6,6 +6,7 @@ import type {
   ObservatoryPlanSnapshot,
   ObservatorySnapshot,
   ObservatoryTaskRow,
+  SchedulerStatus,
   WorkspaceRegistryEntry,
 } from "../../types";
 import { SkeletonRows } from "../ChangePulse";
@@ -41,8 +42,11 @@ export interface ViewProps {
   readonly snapshot: ObservatorySnapshot | null;
   readonly workspaces: readonly WorkspaceRegistryEntry[];
   readonly aiStatus: AiProviderStatus | null;
+  readonly schedulerStatus?: SchedulerStatus | null;
+  readonly schedulerBusy?: boolean;
   readonly selectedWorkspace: string;
   readonly selectedPlan: string;
+  readonly selectedGithubAccount?: string;
   readonly activePlan: ObservatoryPlanSnapshot | undefined;
   readonly dagNodes: readonly DagNodeSnapshot[];
   readonly cycles: readonly (readonly string[])[];
@@ -56,6 +60,9 @@ export interface ViewProps {
   readonly onToggleFocusMode: () => void;
   readonly onNavigateTab: (tab: TabId) => void;
   readonly onInspectTaskCode: (taskCode: string | null) => void;
+  readonly onSelectPlan?: (planId: string) => void;
+  readonly onSelectGithubAccount?: (account: string) => void;
+  readonly onTriggerSchedulerSync?: () => void;
 }
 
 const EMPTY_SWARM = {
@@ -67,16 +74,63 @@ const EMPTY_SWARM = {
   stalledMembers: [],
 };
 
-function FlowPanel({ activePlan, changedTaskCodes }: Pick<ViewProps, "activePlan" | "changedTaskCodes">) {
+function FlowPanel({
+  snapshot,
+  workspaces,
+  activePlan,
+  selectedPlan,
+  selectedGithubAccount,
+  schedulerStatus,
+  schedulerBusy,
+  changedTaskCodes,
+  onSelectPlan,
+  onSelectGithubAccount,
+  onTriggerSchedulerSync,
+  onNavigateTab,
+}: Pick<
+  ViewProps,
+  | "snapshot"
+  | "workspaces"
+  | "activePlan"
+  | "selectedPlan"
+  | "selectedGithubAccount"
+  | "schedulerStatus"
+  | "schedulerBusy"
+  | "changedTaskCodes"
+  | "onSelectPlan"
+  | "onSelectGithubAccount"
+  | "onTriggerSchedulerSync"
+  | "onNavigateTab"
+>) {
   const [selectedTask, setSelectedTask] = useState<ObservatoryTaskRow | null>(null);
   return (
     <TabsContent value="flow">
       <FlowBoard
         plan={activePlan}
+        plans={snapshot?.plans ?? []}
+        selectedPlan={selectedPlan}
+        onSelectPlan={onSelectPlan}
+        availableGithubAccounts={snapshot?.availableGithubAccounts ?? []}
+        selectedGithubAccount={selectedGithubAccount}
+        onSelectGithubAccount={onSelectGithubAccount}
+        conflictCount={snapshot?.stats?.conflictCount ?? snapshot?.conflicts?.length ?? 0}
+        workspaceCount={workspaces.length}
+        schedulerStatus={schedulerStatus}
+        schedulerBusy={schedulerBusy}
+        onTriggerSchedulerSync={onTriggerSchedulerSync}
+        mode={snapshot?.mode}
         changedTaskCodes={changedTaskCodes}
         onSelectTask={(task) => setSelectedTask((prev) => (prev?.urn === task.urn ? null : task))}
       />
-      {selectedTask && <TaskDrawer task={selectedTask} onClose={() => setSelectedTask(null)} />}
+      {selectedTask && (
+        <div style={{ marginTop: "0.75rem" }}>
+          <TaskDrawer
+            task={selectedTask}
+            onClose={() => setSelectedTask(null)}
+            onJumpToWorkGraph={() => onNavigateTab("workgraph")}
+          />
+        </div>
+      )}
     </TabsContent>
   );
 }
@@ -280,14 +334,27 @@ function FocusPanel({
 
 export function TabPanels({ views }: { views: ViewProps }) {
   const {
-    snapshot, workspaces, aiStatus, selectedWorkspace, selectedPlan, activePlan,
-    dagNodes, cycles, criticalPathIds, changedTaskCodes,
+    snapshot, workspaces, aiStatus, schedulerStatus, schedulerBusy, selectedWorkspace, selectedPlan,
+    selectedGithubAccount, activePlan, dagNodes, cycles, criticalPathIds, changedTaskCodes,
     focusMode, sseState, onReap, onRefreshSnapshot, onRefreshRegistry, onToggleFocusMode,
-    onNavigateTab, onInspectTaskCode,
+    onNavigateTab, onInspectTaskCode, onSelectPlan, onSelectGithubAccount, onTriggerSchedulerSync,
   } = views;
   return (
     <Suspense fallback={<SkeletonRows rows={4} label="Membuka halaman kelas..." />}>
-      <FlowPanel activePlan={activePlan} changedTaskCodes={changedTaskCodes} />
+      <FlowPanel
+        snapshot={snapshot}
+        workspaces={workspaces}
+        activePlan={activePlan}
+        selectedPlan={selectedPlan}
+        selectedGithubAccount={selectedGithubAccount}
+        schedulerStatus={schedulerStatus}
+        schedulerBusy={schedulerBusy}
+        changedTaskCodes={changedTaskCodes}
+        onSelectPlan={onSelectPlan}
+        onSelectGithubAccount={onSelectGithubAccount}
+        onTriggerSchedulerSync={onTriggerSchedulerSync}
+        onNavigateTab={onNavigateTab}
+      />
       <TabsContent value="riot">
         <RiotStageView
           snapshot={snapshot}

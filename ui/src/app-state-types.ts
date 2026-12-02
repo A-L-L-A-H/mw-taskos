@@ -1,4 +1,4 @@
-import type { AiProviderStatus, ObservatorySnapshot, WorkspaceRegistryEntry } from "./types";
+import type { AiProviderStatus, ObservatorySnapshot, SchedulerStatus, WorkspaceRegistryEntry } from "./types";
 import type { TabId } from "./app-helpers";
 import type { ThemeMode, SkinDensity, SseState } from "./components/observatory-shell/constants";
 
@@ -8,8 +8,11 @@ export interface ObservedAppState {
   snapshot: ObservatorySnapshot | null;
   workspaces: readonly WorkspaceRegistryEntry[];
   aiStatus: AiProviderStatus | null;
+  schedulerStatus: SchedulerStatus | null;
+  schedulerBusy: boolean;
   selectedWorkspace: string;
   selectedPlan: string;
+  selectedGithubAccount: string;
   tab: TabId;
   inspectedTaskCode: string | null;
   busy: boolean;
@@ -19,6 +22,8 @@ export interface ObservedAppState {
   lastSnapshotTime: string | null;
   onWorkspaceChange: (value: string) => void;
   onPlanChange: (value: string) => void;
+  onGithubAccountChange: (account: string) => void;
+  onTriggerSchedulerSync: () => void;
   onTabChange: (value: TabId) => void;
   onInspectTaskCode: (taskCode: string | null) => void;
   onModeChange: (mode: ThemeMode) => void;

@@ -1,7 +1,8 @@
 /**
  * Local Zero-CDN Realtime Observatory HTTP + SSE Server (`plan-taskos serve`).
- * Exposes `/api/snapshot`, `/api/stream` (SSE), `/api/heartbeat`, `/api/leases/reap`,
- * `/api/registry*`, `/api/ai/*`, `/.well-known/mw-capabilities`, `/healthz`, and the UI.
+ * Exposes `/api/snapshot`, `/api/snapshot/federated`, `/api/stream` (SSE), `/api/heartbeat`,
+ * `/api/leases/reap`, `/api/registry*`, `/api/ai/*`, `/.well-known/mw-capabilities`,
+ * `/healthz`, and the UI.
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -9,6 +10,11 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "
 import { dirname, join } from "node:path";
 import type { BrainStorageDriver } from "../brain/storage.js";
 import { collectObservatorySnapshot } from "./discovery.js";
+import {
+  collectFederatedSnapshot,
+  type FederatedScope,
+  type FederatedSnapshotFilter,
+} from "./discovery-snapshot.js";
 import { buildDelta } from "./observatory-delta.js";
 import { createObservatoryEventBus } from "./observatory-events.js";
 import type { ObservatorySnapshot } from "./discovery-types.js";
@@ -16,6 +22,7 @@ import {
   HttpRequestError,
   isLoopbackHostHeader,
   isSameOriginRequest,
+  readJsonBody,
   sendJson,
   serveStaticUi,
   type MutableServerState,
@@ -36,7 +43,6 @@ import {
 import { createWatchdog } from "./watchdog.js";
 import {
   handleGetRegistry,
-  handleScanRegistry,
   handleSelectRegistry,
   loadInitialRegistry,
 } from "./observatory-routes-registry.js";
@@ -56,7 +62,25 @@ import {
   handleSwarmSnapshot,
   handleSwarmTitle,
 } from "./observatory-routes-swarm.js";
-import type { WorkspaceRegistry } from "./workspace-registry.js";
+import {
+  defaultConfigPath,
+  readWorkspaceConfig,
+  saveRegistry,
+  scanOsWorkspaces,
+  writeWorkspaceConfig,
+  type ScanWorkspacesOptions,
+  type WorkspaceDiscoveryConfig,
+  type WorkspaceRegistry,
+} from "./workspace-registry.js";
+import {
+  DEFAULT_SYNC_SCHEDULER_INTERVAL_MS,
+  TaskosSyncScheduler,
+  loadTaskosConfig,
+  readCachedGitHubIssues,
+  type CachedGitHubIssues,
+  type TaskosSyncSchedulerOptions,
+  type TaskosSyncSchedulerStatus,
+} from "../sync/index.js";
 
 export interface ObservatoryServerOptions {
   readonly repoRoot: string;
@@ -65,8 +89,12 @@ export interface ObservatoryServerOptions {
   readonly host?: string;
   readonly uiDistDir?: string;
   readonly registryPath?: string;
+  readonly configPath?: string;
   readonly registry?: WorkspaceRegistry;
   readonly pidFilePath?: string;
+  readonly enableCloudScheduler?: boolean;
+  readonly cloudSchedulerIntervalMs?: number;
+  readonly cloudSchedulerOptions?: Partial<TaskosSyncSchedulerOptions>;
 }
 
 export interface ObservatoryServerHandle {
@@ -76,38 +104,419 @@ export interface ObservatoryServerHandle {
   readonly close: () => Promise<void>;
 }
 
+const VALID_FEDERATED_SCOPES = new Set<FederatedScope>(["global", "workspace", "github-account"]);
+
+function parseFederatedFilterFromUrl(url: URL): {
+  readonly isFederated: boolean;
+  readonly filter?: FederatedSnapshotFilter;
+  readonly error?: string;
+} {
+  const federatedFlag = url.searchParams.get("federated");
+  const rawScope = url.searchParams.get("scope")?.trim();
+  const workspace = url.searchParams.get("workspace")?.trim() || undefined;
+  const githubAccount =
+    (
+      url.searchParams.get("githubAccount") ??
+      url.searchParams.get("github_account") ??
+      url.searchParams.get("account")
+    )?.trim() || undefined;
+
+  const isFederated =
+    url.pathname === "/api/snapshot/federated" ||
+    federatedFlag === "1" ||
+    federatedFlag === "true" ||
+    Boolean(rawScope) ||
+    Boolean(workspace) ||
+    Boolean(githubAccount);
+
+  if (!isFederated) return { isFederated: false };
+
+  if (rawScope && !VALID_FEDERATED_SCOPES.has(rawScope as FederatedScope)) {
+    return { isFederated: true, error: "INVALID_SCOPE" };
+  }
+
+  return {
+    isFederated: true,
+    filter: {
+      ...(rawScope ? { scope: rawScope as FederatedScope } : {}),
+      ...(workspace ? { workspace } : {}),
+      ...(githubAccount ? { githubAccount } : {}),
+    },
+  };
+}
+
+function mergeCachedGithubIssues<T extends Awaited<ReturnType<typeof collectFederatedSnapshot>>>(
+  snap: T,
+  cached: CachedGitHubIssues,
+  filter?: FederatedSnapshotFilter
+): T {
+  const scope = filter?.scope ?? "global";
+  const acctFilter = filter?.githubAccount?.trim().toLowerCase();
+  const wsFilter = filter?.workspace?.trim().toLowerCase();
+
+  const matchingIssues = cached.issues.filter((issue) => {
+    if (scope === "github-account" && acctFilter) {
+      return issue.accounts.some((a) => a.toLowerCase() === acctFilter);
+    }
+    if (scope === "workspace" && wsFilter) {
+      const slug = `${issue.owner}/${issue.repo}`.toLowerCase();
+      return (
+        slug === wsFilter ||
+        issue.repo.toLowerCase() === wsFilter ||
+        wsFilter.endsWith(`/${issue.repo.toLowerCase()}`) ||
+        wsFilter.endsWith(`\\${issue.repo.toLowerCase()}`)
+      );
+    }
+    return true;
+  });
+
+  const mergedAccounts = new Set<string>(snap.availableGithubAccounts);
+  for (const a of cached.accountsPolled) {
+    mergedAccounts.add(a);
+  }
+  for (const issue of matchingIssues) {
+    for (const a of issue.accounts) mergedAccounts.add(a);
+  }
+
+  if (matchingIssues.length === 0) {
+    return {
+      ...snap,
+      availableGithubAccounts: [...mergedAccounts].sort((a, b) => a.localeCompare(b)),
+    };
+  }
+
+  const ghTasks = matchingIssues.map((issue) => {
+    const repoSlug = `${issue.owner}/${issue.repo}`;
+    const primaryAccount = issue.accounts[0] ?? issue.owner;
+    const isClosed = issue.state === "closed";
+    return {
+      code: `#${issue.issueNumber}`,
+      urn: issue.urn,
+      planId: "github-issues",
+      waveId: repoSlug,
+      title: issue.title,
+      status: isClosed ? "done" : "ready",
+      tier: "standard",
+      risk: "R1",
+      attempts: 0,
+      ownerFiles: issue.htmlUrl ? [issue.htmlUrl] : [],
+      dependsOn: [],
+      ready: !isClosed,
+      kind: "task" as const,
+      deliveryStage: isClosed ? ("verified_dev" as const) : ("local" as const),
+      ownerGlobs: [],
+      invariants: [],
+      doNot: [],
+      verifyCommands: [],
+      acceptanceCriteria: [
+        ...(issue.labels.length > 0 ? [`Labels: ${issue.labels.join(", ")}`] : []),
+        ...(issue.assignees.length > 0 ? [`Assignees: ${issue.assignees.join(", ")}`] : []),
+      ],
+      depth: 0,
+      onCriticalPath: false,
+      workspacePath: `github://${repoSlug}`,
+      workspaceName: repoSlug,
+      githubAccount: primaryAccount,
+      githubAccounts: issue.accounts,
+      source: "github" as const,
+      githubUrl: issue.htmlUrl,
+      githubRepo: repoSlug,
+      githubLabels: issue.labels,
+      githubAssignees: issue.assignees,
+      hasConflict: false,
+      conflictKinds: [],
+      duplicateCount: issue.accounts.length,
+      sources: issue.accounts.map((acc) => ({
+        workspacePath: `github://${repoSlug}`,
+        workspaceName: repoSlug,
+        githubAccount: acc,
+        planId: "github-issues",
+        waveId: repoSlug,
+        code: `#${issue.issueNumber}`,
+        title: issue.title,
+        status: isClosed ? "done" : "ready",
+        deliveryStage: isClosed ? "verified_dev" : "local",
+        attempts: 0,
+        tier: "standard",
+        risk: "R1",
+        ready: !isClosed,
+        ownerFiles: issue.htmlUrl ? [issue.htmlUrl] : [],
+        dependsOn: [],
+      })),
+    };
+  });
+
+  const waveBuckets = new Map<string, { total: number; done: number }>();
+  for (const t of ghTasks) {
+    const cur = waveBuckets.get(t.waveId) ?? { total: 0, done: 0 };
+    cur.total += 1;
+    if (t.status === "done") cur.done += 1;
+    waveBuckets.set(t.waveId, cur);
+  }
+
+  const doneCount = ghTasks.filter((t) => t.status === "done").length;
+  const openCount = ghTasks.length - doneCount;
+  const ghPlan = {
+    planId: "github-issues",
+    title: `GitHub Issues (${matchingIssues.length})`,
+    total: ghTasks.length,
+    done: doneCount,
+    blocked: 0,
+    inProgress: 0,
+    pct: ghTasks.length === 0 ? 0 : Math.round((doneCount / ghTasks.length) * 100),
+    frontier: ghTasks.filter((t) => t.ready).map((t) => t.code),
+    waves: [...waveBuckets.entries()].map(([repoSlug, counts]) => ({
+      id: repoSlug,
+      title: repoSlug,
+      done: counts.done,
+      total: counts.total,
+    })),
+    tasks: ghTasks,
+    workspacePath: "github://assigned",
+    workspaceName: "GitHub Issues",
+    source: "github" as const,
+    githubAccount: cached.accountsPolled.join(", "),
+  };
+
+  return {
+    ...snap,
+    availableGithubAccounts: [...mergedAccounts].sort((a, b) => a.localeCompare(b)),
+    plans: [...snap.plans, ghPlan],
+    tasks: [...snap.tasks, ...ghTasks],
+    health: {
+      ...snap.health,
+      readyTasks: (snap.health?.readyTasks ?? 0) + openCount,
+    },
+    stats: {
+      ...snap.stats,
+      totalRawTasks: snap.stats.totalRawTasks + ghTasks.length,
+      deduplicatedTasks: snap.stats.deduplicatedTasks + ghTasks.length,
+    },
+  };
+}
+
+async function handleFederatedSnapshotRoute(
+  url: URL,
+  res: ServerResponse,
+  ctx: RouteContext,
+  configPath: string
+): Promise<void> {
+  const parsed = parseFederatedFilterFromUrl(url);
+  if (parsed.error) {
+    sendJson(res, 400, { ok: false, error: parsed.error });
+    return;
+  }
+  const snap = await collectFederatedSnapshot({
+    registry: ctx.state.registry,
+    registryPath: ctx.registryPath,
+    activeRepoRoot: ctx.state.repoRoot,
+    activeStore: ctx.state.store,
+    filter: parsed.filter,
+  });
+  const cachedGithub = readCachedGitHubIssues(configPath);
+  const enriched = mergeCachedGithubIssues(snap, cachedGithub, parsed.filter);
+  sendJson(res, 200, enriched);
+}
+
+function parseStringArrayField(
+  raw: unknown,
+  field: string
+): { readonly value?: string[]; readonly error?: string } {
+  if (raw === undefined) return {};
+  if (!Array.isArray(raw) || raw.some((item) => typeof item !== "string")) {
+    return { error: `INVALID_${field.toUpperCase()}` };
+  }
+  return { value: raw.map((item) => item.trim()).filter(Boolean) };
+}
+
+function parseIntField(
+  raw: unknown,
+  field: string,
+  min: number
+): { readonly value?: number; readonly error?: string } {
+  if (raw === undefined) return {};
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < min) {
+    return { error: `INVALID_${field.toUpperCase()}` };
+  }
+  return { value: raw };
+}
+
+function parseScanConfigPatch(
+  body: Record<string, unknown>
+): { readonly patch?: Partial<WorkspaceDiscoveryConfig>; readonly error?: string } {
+  const scanRoots = parseStringArrayField(body.scanRoots, "scan_roots");
+  if (scanRoots.error) return { error: scanRoots.error };
+
+  const excludeRoots = parseStringArrayField(body.excludeRoots, "exclude_roots");
+  if (excludeRoots.error) return { error: excludeRoots.error };
+
+  const maxDepth = parseIntField(body.maxDepth, "max_depth", 0);
+  if (maxDepth.error) return { error: maxDepth.error };
+
+  const maxDirs = parseIntField(body.maxDirs, "max_dirs", 1);
+  if (maxDirs.error) return { error: maxDirs.error };
+
+  const scanTimeoutMs = parseIntField(body.scanTimeoutMs, "scan_timeout_ms", 1);
+  if (scanTimeoutMs.error) return { error: scanTimeoutMs.error };
+
+  return {
+    patch: {
+      ...(scanRoots.value !== undefined ? { scanRoots: scanRoots.value } : {}),
+      ...(excludeRoots.value !== undefined ? { excludeRoots: excludeRoots.value } : {}),
+      ...(maxDepth.value !== undefined ? { maxDepth: maxDepth.value } : {}),
+      ...(maxDirs.value !== undefined ? { maxDirs: maxDirs.value } : {}),
+      ...(scanTimeoutMs.value !== undefined ? { scanTimeoutMs: scanTimeoutMs.value } : {}),
+    },
+  };
+}
+
+async function handleUpdateRegistryConfig(
+  req: IncomingMessage,
+  res: ServerResponse,
+  ctx: RouteContext,
+  configPath: string
+): Promise<void> {
+  const body = await readJsonBody(req);
+  const parsed = parseScanConfigPatch(body);
+  if (parsed.error || !parsed.patch) {
+    sendJson(res, 400, { ok: false, error: parsed.error ?? "INVALID_CONFIG" });
+    return;
+  }
+
+  const config = writeWorkspaceConfig(parsed.patch, configPath);
+  if (body.rescan === true) {
+    ctx.state.registry = scanOsWorkspaces({ configPath });
+    saveRegistry(ctx.state.registry, ctx.registryPath);
+    await ctx.broadcast();
+    sendJson(res, 200, { ok: true, configPath, config, registry: ctx.state.registry });
+    return;
+  }
+  sendJson(res, 200, { ok: true, configPath, config });
+}
+
+async function handleConfiguredScanRegistry(
+  req: IncomingMessage,
+  res: ServerResponse,
+  ctx: RouteContext,
+  configPath: string
+): Promise<void> {
+  const body = await readJsonBody(req);
+  const parsed = parseScanConfigPatch(body);
+  if (parsed.error || !parsed.patch) {
+    sendJson(res, 400, { ok: false, error: parsed.error ?? "INVALID_CONFIG" });
+    return;
+  }
+
+  const scanOptions: ScanWorkspacesOptions = {
+    configPath,
+    ...parsed.patch,
+  };
+
+  ctx.state.registry = scanOsWorkspaces(scanOptions);
+  saveRegistry(ctx.state.registry, ctx.registryPath);
+  await ctx.broadcast();
+  sendJson(res, 200, { ok: true, activeWorkspace: ctx.state.repoRoot, registry: ctx.state.registry });
+}
+
 /** Exact `METHOD /path` routes; anything else falls through to detail routes, the UI, or 405. */
-const ROUTES: ReadonlyMap<string, RouteHandler> = new Map<string, RouteHandler>([
-  ["GET /healthz", (_req, res, _url, ctx) => handleHealth(res, ctx.state)],
-  ["GET /.well-known/mw-capabilities", (_req, res, _url, _ctx) => handleCapabilities(res)],
-  ["GET /api/policy", (_req, res, _url, ctx) => handlePolicy(res, ctx.state)],
-  ["GET /api/automation/status", (_req, res, _url, ctx) => handleAutomationStatus(res, ctx)],
-  ["POST /api/automation/run", async (_req, res, _url, ctx) => handleAutomationRun(res, ctx)],
-  ["GET /api/snapshot", async (_req, res, _url, ctx) => handleSnapshot(res, ctx.state)],
-  ["GET /api/artifacts", async (_req, res, url, ctx) => handleArtifacts(url, res, ctx.state)],
-  ["GET /api/reconciliation", async (_req, res, url, ctx) => handleReconciliation(url, res, ctx.state)],
-  ["GET /api/stream", async (req, res, _url, ctx) => handleStream(req, res, ctx.state, ctx.sseClients)],
-  ["GET /api/registry", (_req, res, _url, ctx) => handleGetRegistry(res, ctx.state)],
-  ["POST /api/registry/scan", async (_req, res, _url, ctx) =>
-    handleScanRegistry(res, ctx.state, ctx.registryPath, ctx.broadcast)],
-  ["POST /api/registry/select", async (req, res, _url, ctx) =>
-    handleSelectRegistry(req, res, ctx.state, ctx.registryPath, async () => {
-      ctx.resetDelta?.();
-      await ctx.broadcast();
-    })],
-  ["GET /api/ai/status", async (_req, res) => handleAiStatus(res)],
-  ["POST /api/ai/analyze", async (req, res, _url, ctx) => handleAiAnalyze(req, res, ctx.state)],
-  ["POST /api/heartbeat", async (req, res, _url, ctx) => handleHeartbeat(req, res, ctx.state, ctx.broadcast)],
-  ["POST /api/leases/reap", async (req, res, _url, ctx) => handleLeasesReap(req, res, ctx.state, ctx.broadcast)],
-  ["POST /api/agents/sync", async (req, res, _url, ctx) => handleAgentsSync(req, res, ctx.state, ctx.broadcast)],
-  ["GET /api/swarm", (_req, res, _url, ctx) => handleSwarmSnapshot(res, ctx.state)],
-  ["POST /api/swarm/title", async (req, res, _url, ctx) => handleSwarmTitle(req, res, ctx.state, ctx.broadcast)],
-  ["POST /api/swarm/add", async (req, res, _url, ctx) => handleSwarmAdd(req, res, ctx.state, ctx.broadcast)],
-  ["POST /api/swarm/post", async (req, res, _url, ctx) => handleSwarmPost(req, res, ctx.state, ctx.broadcast)],
-  ["POST /api/swarm/monitor", async (_req, res, _url, ctx) => handleSwarmMonitor(res, ctx.state, ctx.broadcast)],
-  ["POST /api/swarm/kill", async (req, res, _url, ctx) => handleSwarmKill(req, res, ctx.state, ctx.broadcast)],
-  ["POST /api/plans/init", async (req, res, _url, ctx) => handlePlanInit(req, res, ctx.state, ctx.broadcast)],
-]);
+function buildRoutes(configPath: string): ReadonlyMap<string, RouteHandler> {
+  return new Map<string, RouteHandler>([
+    ["GET /healthz", (_req, res, _url, ctx) => handleHealth(res, ctx.state)],
+    ["GET /.well-known/mw-capabilities", (_req, res, _url, _ctx) => handleCapabilities(res)],
+    ["GET /api/policy", (_req, res, _url, ctx) => handlePolicy(res, ctx.state)],
+    ["GET /api/automation/status", (_req, res, _url, ctx) => handleAutomationStatus(res, ctx)],
+    ["POST /api/automation/run", async (_req, res, _url, ctx) => handleAutomationRun(res, ctx)],
+    [
+      "GET /api/scheduler/status",
+      (_req, res, _url, ctx) => {
+        const scheduler = ctx.getSchedulerStatus?.() ?? {
+          enabled: false,
+          running: false,
+          intervalMs: DEFAULT_SYNC_SCHEDULER_INTERVAL_MS,
+          runs: 0,
+          lastRunAt: null,
+          lastSuccessAt: null,
+          lastError: null,
+          lastSyncedTasks: 0,
+          lastSyncedWorkspaces: 0,
+          lastPolledIssues: 0,
+          nextRunAt: null,
+        };
+        sendJson(res, 200, { ok: true, scheduler });
+      },
+    ],
+    [
+      "POST /api/scheduler/run",
+      async (_req, res, _url, ctx) => {
+        if (!ctx.runSchedulerNow) {
+          sendJson(res, 200, {
+            ok: false,
+            skipped: true,
+            error: "Cloud sync scheduler is not enabled or configured",
+          });
+          return;
+        }
+        const result = await ctx.runSchedulerNow();
+        sendJson(res, 200, { ok: result.ok, result });
+      },
+    ],
+    [
+      "GET /api/github/issues",
+      (_req, res) => sendJson(res, 200, { ok: true, ...readCachedGitHubIssues(configPath) }),
+    ],
+    [
+      "GET /api/snapshot",
+      async (_req, res, url, ctx) => {
+        const parsed = parseFederatedFilterFromUrl(url);
+        if (parsed.isFederated) {
+          await handleFederatedSnapshotRoute(url, res, ctx, configPath);
+          return;
+        }
+        await handleSnapshot(res, ctx.state);
+      },
+    ],
+    [
+      "GET /api/snapshot/federated",
+      async (_req, res, url, ctx) => handleFederatedSnapshotRoute(url, res, ctx, configPath),
+    ],
+    ["GET /api/artifacts", async (_req, res, url, ctx) => handleArtifacts(url, res, ctx.state)],
+    ["GET /api/reconciliation", async (_req, res, url, ctx) => handleReconciliation(url, res, ctx.state)],
+    ["GET /api/stream", async (req, res, _url, ctx) => handleStream(req, res, ctx.state, ctx.sseClients)],
+    ["GET /api/registry", (_req, res, _url, ctx) => handleGetRegistry(res, ctx.state)],
+    [
+      "GET /api/registry/config",
+      (_req, res) => sendJson(res, 200, { ok: true, configPath, config: readWorkspaceConfig(configPath) }),
+    ],
+    [
+      "POST /api/registry/config",
+      async (req, res, _url, ctx) => handleUpdateRegistryConfig(req, res, ctx, configPath),
+    ],
+    [
+      "POST /api/registry/scan",
+      async (req, res, _url, ctx) => handleConfiguredScanRegistry(req, res, ctx, configPath),
+    ],
+    [
+      "POST /api/registry/select",
+      async (req, res, _url, ctx) =>
+        handleSelectRegistry(req, res, ctx.state, ctx.registryPath, async () => {
+          ctx.resetDelta?.();
+          await ctx.broadcast();
+        }),
+    ],
+    ["GET /api/ai/status", async (_req, res) => handleAiStatus(res)],
+    ["POST /api/ai/analyze", async (req, res, _url, ctx) => handleAiAnalyze(req, res, ctx.state)],
+    ["POST /api/heartbeat", async (req, res, _url, ctx) => handleHeartbeat(req, res, ctx.state, ctx.broadcast)],
+    ["POST /api/leases/reap", async (req, res, _url, ctx) => handleLeasesReap(req, res, ctx.state, ctx.broadcast)],
+    ["POST /api/agents/sync", async (req, res, _url, ctx) => handleAgentsSync(req, res, ctx.state, ctx.broadcast)],
+    ["GET /api/swarm", (_req, res, _url, ctx) => handleSwarmSnapshot(res, ctx.state)],
+    ["POST /api/swarm/title", async (req, res, _url, ctx) => handleSwarmTitle(req, res, ctx.state, ctx.broadcast)],
+    ["POST /api/swarm/add", async (req, res, _url, ctx) => handleSwarmAdd(req, res, ctx.state, ctx.broadcast)],
+    ["POST /api/swarm/post", async (req, res, _url, ctx) => handleSwarmPost(req, res, ctx.state, ctx.broadcast)],
+    ["POST /api/swarm/monitor", async (_req, res, _url, ctx) => handleSwarmMonitor(res, ctx.state, ctx.broadcast)],
+    ["POST /api/swarm/kill", async (req, res, _url, ctx) => handleSwarmKill(req, res, ctx.state, ctx.broadcast)],
+    ["POST /api/plans/init", async (req, res, _url, ctx) => handlePlanInit(req, res, ctx.state, ctx.broadcast)],
+  ]);
+}
 
 const REINDEX_PREFIX = "/api/plans/";
 const REINDEX_SUFFIX = "/reindex";
@@ -208,7 +617,12 @@ async function handleReindexRequest(
   return true;
 }
 
-async function dispatchRequest(req: IncomingMessage, res: ServerResponse, ctx: RouteContext): Promise<void> {
+async function dispatchRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+  ctx: RouteContext,
+  routes: ReadonlyMap<string, RouteHandler>
+): Promise<void> {
   if (!isLoopbackHostHeader(req.headers.host)) {
     sendJson(res, 403, { error: "FORBIDDEN_HOST" });
     return;
@@ -232,7 +646,7 @@ async function dispatchRequest(req: IncomingMessage, res: ServerResponse, ctx: R
     }
   }
 
-  const handler = ROUTES.get(`${method} ${path}`);
+  const handler = routes.get(`${method} ${path}`);
   if (handler) return handler(req, res, url, ctx);
 
   if (await handleReindexRequest(method, path, res, ctx)) return;
@@ -280,6 +694,8 @@ export async function startObservatoryServer(
   const host = options.host ?? "127.0.0.1";
   const requestedPort = options.port ?? 4550;
   const uiDistDir = options.uiDistDir ?? join(process.cwd(), "ui", "dist");
+  const configPath = options.configPath ?? defaultConfigPath();
+  const routes = buildRoutes(configPath);
   const sseClients = new Set<ServerResponse>();
   const state = buildState(options);
   const { broadcast, resetDelta } = buildBroadcast(state, sseClients);
@@ -288,6 +704,51 @@ export async function startObservatoryServer(
     getRepoRoot: () => state.repoRoot,
     onMutated: broadcast,
   });
+
+  let cloudConfigured = false;
+  try {
+    const cfg = loadTaskosConfig({ configPath });
+    cloudConfigured = Boolean(cfg.cloud?.url && cfg.cloud.syncToken);
+  } catch {
+    cloudConfigured = false;
+  }
+
+  const shouldEnableCloudScheduler =
+    options.enableCloudScheduler !== undefined
+      ? options.enableCloudScheduler
+      : cloudConfigured && process.env.VITEST !== "true";
+
+  let cloudScheduler: TaskosSyncScheduler | null = null;
+  if (shouldEnableCloudScheduler) {
+    cloudScheduler = new TaskosSyncScheduler({
+      intervalMs: options.cloudSchedulerIntervalMs ?? DEFAULT_SYNC_SCHEDULER_INTERVAL_MS,
+      configPath,
+      registryPath: options.registryPath,
+      ...options.cloudSchedulerOptions,
+      enabled: true,
+      onTick: async (result) => {
+        state.registry = loadInitialRegistry({ registryPath: options.registryPath, repoRoot: state.repoRoot });
+        await broadcast();
+        await options.cloudSchedulerOptions?.onTick?.(result);
+      },
+    });
+    cloudScheduler.start();
+  }
+
+  const defaultDisabledStatus: TaskosSyncSchedulerStatus = {
+    enabled: false,
+    running: false,
+    intervalMs: options.cloudSchedulerIntervalMs ?? DEFAULT_SYNC_SCHEDULER_INTERVAL_MS,
+    runs: 0,
+    lastRunAt: null,
+    lastSuccessAt: null,
+    lastError: null,
+    lastSyncedTasks: 0,
+    lastSyncedWorkspaces: 0,
+    lastPolledIssues: 0,
+    nextRunAt: null,
+  };
+
   const ctx: RouteContext = {
     state,
     sseClients,
@@ -297,10 +758,12 @@ export async function startObservatoryServer(
     uiDistDir,
     getWatchdogStatus: watchdog.getStatus,
     runWatchdogNow: () => watchdog.runOnce(),
+    getSchedulerStatus: () => cloudScheduler?.getStatus() ?? defaultDisabledStatus,
+    runSchedulerNow: cloudScheduler ? () => cloudScheduler.runOnce() : undefined,
   };
 
   const server = createServer((req, res) => {
-    void dispatchRequest(req, res, ctx).catch((err: Error) => {
+    void dispatchRequest(req, res, ctx, routes).catch((err: Error) => {
       const status = err instanceof HttpRequestError ? err.status : 500;
       if (!res.headersSent) sendJson(res, status, { error: err.message });
     });
@@ -329,6 +792,7 @@ export async function startObservatoryServer(
     url: `http://${host}:${port}`,
     broadcast,
     close: async () => {
+      cloudScheduler?.stop();
       watchdog.stop();
       eventBus.close();
       clearInterval(pollTimer);

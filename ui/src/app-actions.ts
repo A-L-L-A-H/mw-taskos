@@ -8,7 +8,7 @@ interface Common {
   setBusy: (busy: boolean) => void;
   setTab: (tab: TabId) => void;
   showToast: Toast;
-  loadSnapshot: () => Promise<void>;
+  loadSnapshot: (workspaceOverride?: string, accountOverride?: string) => Promise<void>;
 }
 
 function errorText(err: unknown): string {
@@ -46,7 +46,7 @@ export function useWorkspaceActions(
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       setSelectedPlan(ALL_VALUE);
-      await common.loadSnapshot();
+      await common.loadSnapshot(value);
       common.showToast("Workspace switched successfully", "success");
     } catch (err) {
       common.showToast(`Failed to switch workspace: ${errorText(err)}`, "destructive");

@@ -50,12 +50,19 @@ function Metrics({
   if (snapshot === null) {
     return <SkeletonRows rows={4} label="Membuka buku gambar..." />;
   }
+  const githubPlan = snapshot.plans.find((p) => p.planId === "github-issues" || p.source === "github");
+  const githubCount = githubPlan?.total ?? 0;
+  const conflictCount = snapshot.stats?.conflictCount ?? snapshot.conflicts?.length ?? 0;
   return (
     <section className="obs-metrics" aria-label="Key metrics">
       <MetricTile
         label={selectedPlan === ALL_VALUE ? "Progres Semua Buku" : "Progres Buku Gambar"}
         value={activePlan ? `${activePlan.done}/${activePlan.total}` : "0/0"}
-        detail={activePlan ? `${activePlan.pct}% · ketahan ${activePlan.blocked}` : "belum ada buku"}
+        detail={
+          activePlan
+            ? `${activePlan.pct}% · ketahan ${activePlan.blocked}${githubCount > 0 ? ` · GH ${githubCount}` : ""}`
+            : "belum ada buku"
+        }
         accent="yellow"
         surface="paper"
         frame="torn"
@@ -82,7 +89,11 @@ function Metrics({
       <MetricTile
         label="Daftar Kelas & Stempel Sah"
         value={workspaces.length}
-        detail={`Repo: ${snapshot.repos.length} · Stempel 100: ${snapshot.proofs.length}`}
+        detail={
+          snapshot.mode === "federated"
+            ? `Buku: ${snapshot.plans.length} · Stempel: ${snapshot.proofs.length}${conflictCount > 0 ? ` · Konflik: ${conflictCount}` : ""}`
+            : `Repo: ${snapshot.repos.length} · Stempel 100: ${snapshot.proofs.length}`
+        }
         accent="magenta"
         surface="paper"
         frame="torn"

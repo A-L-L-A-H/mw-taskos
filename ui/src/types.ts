@@ -144,6 +144,18 @@ export interface ObservatoryTaskRow {
   readonly acceptanceCriteria: readonly string[];
   readonly depth: number;
   readonly onCriticalPath: boolean;
+  readonly workspacePath?: string;
+  readonly workspaceName?: string;
+  readonly githubAccount?: string;
+  readonly githubAccounts?: readonly string[];
+  readonly source?: "taskos" | "github";
+  readonly githubUrl?: string;
+  readonly githubRepo?: string;
+  readonly githubLabels?: readonly string[];
+  readonly githubAssignees?: readonly string[];
+  readonly hasConflict?: boolean;
+  readonly conflictKinds?: readonly string[];
+  readonly duplicateCount?: number;
 }
 
 export interface ObservatoryHealthSummary {
@@ -198,6 +210,10 @@ export interface ObservatoryPlanSnapshot {
   readonly frontier: readonly string[];
   readonly waves: readonly { id: string; title: string; done: number; total: number }[];
   readonly tasks: readonly ObservatoryTaskRow[];
+  readonly workspacePath?: string;
+  readonly workspaceName?: string;
+  readonly githubAccount?: string;
+  readonly source?: "taskos" | "github";
 }
 
 export interface ActiveLeaseRow {
@@ -256,6 +272,37 @@ export interface ObservatorySnapshot {
   readonly dag: readonly DagSnapshot[];
   readonly serviceSamples: readonly ServiceSample[];
   readonly episodeMetadata: readonly EpisodeMetadata[];
+  readonly mode?: "federated" | "single";
+  readonly availableGithubAccounts?: readonly string[];
+  readonly conflicts?: readonly {
+    readonly urn: string;
+    readonly kinds: readonly string[];
+    readonly reason: string;
+    readonly chosenWorkspacePath: string;
+  }[];
+  readonly stats?: {
+    readonly totalWorkspaces: number;
+    readonly matchedWorkspaces: number;
+    readonly failedWorkspaces: number;
+    readonly totalRawTasks: number;
+    readonly deduplicatedTasks: number;
+    readonly duplicateUrnCount: number;
+    readonly conflictCount: number;
+  };
+}
+
+export interface SchedulerStatus {
+  readonly enabled: boolean;
+  readonly running: boolean;
+  readonly intervalMs: number;
+  readonly runs: number;
+  readonly lastRunAt: string | null;
+  readonly lastSuccessAt: string | null;
+  readonly lastError: string | null;
+  readonly lastSyncedTasks: number;
+  readonly lastSyncedWorkspaces: number;
+  readonly lastPolledIssues: number;
+  readonly nextRunAt: string | null;
 }
 
 export interface WorkspaceRegistryEntry {
@@ -266,6 +313,8 @@ export interface WorkspaceRegistryEntry {
   readonly gitRepoCount: number;
   readonly score: number;
   readonly lastSeenAt: string;
+  readonly githubAccount?: string;
+  readonly githubAccounts?: readonly string[];
 }
 
 export interface WorkspaceRegistry {
