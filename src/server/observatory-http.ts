@@ -9,6 +9,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { BrainStorageDriver } from "../brain/storage.js";
 import type { WorkspaceRegistry } from "./workspace-registry.js";
 import type { WatchdogStatus, WatchdogTickResult } from "./watchdog.js";
+import type { TaskosSyncSchedulerStatus, TaskosSyncSchedulerTickResult } from "../sync/scheduler.js";
 import { EMBEDDED_UI_ASSETS } from "./generated/embedded-ui.js";
 
 export class HttpRequestError extends Error {
@@ -61,6 +62,8 @@ export interface RouteContext {
   readonly uiDistDir: string;
   readonly getWatchdogStatus?: () => WatchdogStatus;
   readonly runWatchdogNow?: () => Promise<WatchdogTickResult>;
+  readonly getSchedulerStatus?: () => TaskosSyncSchedulerStatus;
+  readonly runSchedulerNow?: () => Promise<TaskosSyncSchedulerTickResult>;
 }
 
 export type RouteHandler = (

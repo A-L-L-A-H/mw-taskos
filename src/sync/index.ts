@@ -26,3 +26,11 @@ export {
   type RunSyncCommandArgs,
   type SyncStatusReport,
 } from "./cli-command.js";
+export {
+  DEFAULT_SYNC_SCHEDULER_INTERVAL_MS,
+  TaskosSyncScheduler,
+  type CloudSyncClientLike,
+  type TaskosSyncSchedulerOptions,
+  type TaskosSyncSchedulerStatus,
+  type TaskosSyncSchedulerTickResult,
+} from "./scheduler.js";

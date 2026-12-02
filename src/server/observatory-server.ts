@@ -72,6 +72,13 @@ import {
   type WorkspaceDiscoveryConfig,
   type WorkspaceRegistry,
 } from "./workspace-registry.js";
+import {
+  DEFAULT_SYNC_SCHEDULER_INTERVAL_MS,
+  TaskosSyncScheduler,
+  loadTaskosConfig,
+  type TaskosSyncSchedulerOptions,
+  type TaskosSyncSchedulerStatus,
+} from "../sync/index.js";
 
 export interface ObservatoryServerOptions {
   readonly repoRoot: string;
@@ -83,6 +90,9 @@ export interface ObservatoryServerOptions {
   readonly configPath?: string;
   readonly registry?: WorkspaceRegistry;
   readonly pidFilePath?: string;
+  readonly enableCloudScheduler?: boolean;
+  readonly cloudSchedulerIntervalMs?: number;
+  readonly cloudSchedulerOptions?: Partial<TaskosSyncSchedulerOptions>;
 }
 
 export interface ObservatoryServerHandle {
@@ -261,6 +271,40 @@ function buildRoutes(configPath: string): ReadonlyMap<string, RouteHandler> {
     ["GET /api/policy", (_req, res, _url, ctx) => handlePolicy(res, ctx.state)],
     ["GET /api/automation/status", (_req, res, _url, ctx) => handleAutomationStatus(res, ctx)],
     ["POST /api/automation/run", async (_req, res, _url, ctx) => handleAutomationRun(res, ctx)],
+    [
+      "GET /api/scheduler/status",
+      (_req, res, _url, ctx) => {
+        const scheduler = ctx.getSchedulerStatus?.() ?? {
+          enabled: false,
+          running: false,
+          intervalMs: DEFAULT_SYNC_SCHEDULER_INTERVAL_MS,
+          runs: 0,
+          lastRunAt: null,
+          lastSuccessAt: null,
+          lastError: null,
+          lastSyncedTasks: 0,
+          lastSyncedWorkspaces: 0,
+          lastPolledIssues: 0,
+          nextRunAt: null,
+        };
+        sendJson(res, 200, { ok: true, scheduler });
+      },
+    ],
+    [
+      "POST /api/scheduler/run",
+      async (_req, res, _url, ctx) => {
+        if (!ctx.runSchedulerNow) {
+          sendJson(res, 200, {
+            ok: false,
+            skipped: true,
+            error: "Cloud sync scheduler is not enabled or configured",
+          });
+          return;
+        }
+        const result = await ctx.runSchedulerNow();
+        sendJson(res, 200, { ok: result.ok, result });
+      },
+    ],
     [
       "GET /api/snapshot",
       async (_req, res, url, ctx) => {
@@ -501,6 +545,51 @@ export async function startObservatoryServer(
     getRepoRoot: () => state.repoRoot,
     onMutated: broadcast,
   });
+
+  let cloudConfigured = false;
+  try {
+    const cfg = loadTaskosConfig({ configPath });
+    cloudConfigured = Boolean(cfg.cloud?.url && cfg.cloud.syncToken);
+  } catch {
+    cloudConfigured = false;
+  }
+
+  const shouldEnableCloudScheduler =
+    options.enableCloudScheduler !== undefined
+      ? options.enableCloudScheduler
+      : cloudConfigured && process.env.VITEST !== "true";
+
+  let cloudScheduler: TaskosSyncScheduler | null = null;
+  if (shouldEnableCloudScheduler) {
+    cloudScheduler = new TaskosSyncScheduler({
+      intervalMs: options.cloudSchedulerIntervalMs ?? DEFAULT_SYNC_SCHEDULER_INTERVAL_MS,
+      configPath,
+      registryPath: options.registryPath,
+      ...options.cloudSchedulerOptions,
+      enabled: true,
+      onTick: async (result) => {
+        state.registry = loadInitialRegistry({ registryPath: options.registryPath, repoRoot: state.repoRoot });
+        await broadcast();
+        await options.cloudSchedulerOptions?.onTick?.(result);
+      },
+    });
+    cloudScheduler.start();
+  }
+
+  const defaultDisabledStatus: TaskosSyncSchedulerStatus = {
+    enabled: false,
+    running: false,
+    intervalMs: options.cloudSchedulerIntervalMs ?? DEFAULT_SYNC_SCHEDULER_INTERVAL_MS,
+    runs: 0,
+    lastRunAt: null,
+    lastSuccessAt: null,
+    lastError: null,
+    lastSyncedTasks: 0,
+    lastSyncedWorkspaces: 0,
+    lastPolledIssues: 0,
+    nextRunAt: null,
+  };
+
   const ctx: RouteContext = {
     state,
     sseClients,
@@ -510,6 +599,8 @@ export async function startObservatoryServer(
     uiDistDir,
     getWatchdogStatus: watchdog.getStatus,
     runWatchdogNow: () => watchdog.runOnce(),
+    getSchedulerStatus: () => cloudScheduler?.getStatus() ?? defaultDisabledStatus,
+    runSchedulerNow: cloudScheduler ? () => cloudScheduler.runOnce() : undefined,
   };
 
   const server = createServer((req, res) => {
@@ -542,6 +633,7 @@ export async function startObservatoryServer(
     url: `http://${host}:${port}`,
     broadcast,
     close: async () => {
+      cloudScheduler?.stop();
       watchdog.stop();
       eventBus.close();
       clearInterval(pollTimer);
