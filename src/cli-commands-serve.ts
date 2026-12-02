@@ -259,6 +259,13 @@ export async function cmdAsk(explicitRepo: string | undefined, args: ParsedArgs,
 export async function cmdSync(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
   const target = ((args.flags.target as string | undefined) ?? "md").trim();
   const check = args.flags.check === true;
+
+  if (target === "cloud") {
+    const { runSyncCommand } = await import("./sync/index.js");
+    await runSyncCommand({ repoRoot, positional: args.positional, flags: args.flags, json });
+    return;
+  }
+
   const bundle = await firstBundle(repoRoot, args.flags.plan as string | undefined);
 
   if (target === "md") {

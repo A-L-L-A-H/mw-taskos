@@ -88,7 +88,7 @@ export async function cmdHeartbeat(
   const target = args.positional[0];
   const agent = (args.flags.agent as string | undefined) ?? "universal-agent";
   const sessionId = (args.flags.session as string | undefined) ?? `hb-${agent}`;
-  const status = (args.flags.status as string | undefined) ?? "working";
+  const status = typeof args.flags.status === "string" && args.flags.status.trim() ? args.flags.status : "working";
   const note = (args.flags.note as string | undefined) ?? "";
   const tier = (args.flags.tier as string | undefined) ?? "fast";
 

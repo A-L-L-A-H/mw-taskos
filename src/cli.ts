@@ -86,6 +86,7 @@ import {
 } from "./cli-commands-exec.js";
 import { cmdServe, cmdMcp, cmdRegistry, cmdAsk, cmdSync, cmdReconcile, cmdIntake, cmdExportSwarm, openBrowserUrl } from "./cli-commands-serve.js";
 import { cmdDoctor } from "./cli-commands-doctor.js";
+import { runSyncCommand } from "./sync/index.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -120,7 +121,6 @@ const BOOLEAN_FLAGS = new Set([
   "no-start",
   "uninstall",
   "force",
-  "status",
 ]);
 
 function parseArgs(argv: readonly string[]): ParsedArgs {
@@ -258,6 +258,9 @@ const COMMANDS: Record<string, (ctx: CommandCtx) => Promise<void>> = {
   block: ({ repoRoot, args, json }) => cmdBlock(repoRoot, args, json),
   sleep: ({ repoRoot, json }) => cmdSleep(repoRoot, json),
   sync: ({ repoRoot, args, json }) => cmdSync(repoRoot, args, json),
+  "cloud-sync": async ({ repoRoot, args, json }) => {
+    await runSyncCommand({ repoRoot, positional: args.positional, flags: args.flags, json });
+  },
   reconcile: ({ repoRoot, args, json }) => cmdReconcile(repoRoot, args, json),
   intake: ({ repoRoot, args, json }) => cmdIntake(repoRoot, args, json),
   "export-swarm": ({ repoRoot, args, json }) => cmdExportSwarm(repoRoot, args, json),
