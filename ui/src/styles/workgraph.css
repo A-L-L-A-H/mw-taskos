@@ -28,7 +28,7 @@
   display: flex;
   gap: var(--mw-space-3);
   flex-wrap: wrap;
-  font-size: 0.65rem;
+  font-size: var(--riot-font-size-xs, 0.75rem);
   font-family: var(--mw-font-mono);
   color: var(--mw-ink-soft);
   background: var(--mw-surface);
@@ -50,19 +50,19 @@
 }
 
 .obs-workgraph-table .mw-ui-table {
-  font-size: 0.7rem;
+  font-size: var(--riot-font-size-xs, 0.75rem);
 }
 
 .obs-workgraph-table .mw-ui-table th {
   font-family: var(--mw-font-mono);
-  font-size: 0.65rem;
+  font-size: var(--riot-font-size-xs, 0.75rem);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
 .obs-workgraph-table .mw-ui-table td {
   font-family: var(--mw-font-mono);
-  font-size: 0.65rem;
+  font-size: var(--riot-font-size-xs, 0.75rem);
 }
 
 .obs-workgraph-table .mw-ui-table-row:hover {
@@ -131,7 +131,7 @@
   background: var(--mw-surface);
   color: var(--mw-surface-foreground);
   font-family: var(--mw-font-mono, monospace);
-  font-size: 0.68rem;
+  font-size: var(--riot-font-size-xs, 0.75rem);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   cursor: pointer;
@@ -149,7 +149,7 @@
   right: 116px;
   z-index: 10;
   font-family: var(--mw-font-mono, monospace);
-  font-size: 0.68rem;
+  font-size: var(--riot-font-size-xs, 0.75rem);
   color: var(--mw-ink-soft);
 }
 

@@ -355,9 +355,9 @@ export function ObservatoryShell(props: {
             size="sm"
             variant={tab === "riot" ? "magenta" : "outline"}
             onClick={() => onTabChange(tab === "riot" ? "flow" : "riot")}
-            title="Buka Panggung Pameran Riot ala Persona-5"
+            title="Buka Activity View ala Persona-5"
           >
-            {tab === "riot" ? "Pameran Riot: ON" : "Pameran Riot"}
+            {tab === "riot" ? "Activity View: ON" : "Activity View"}
           </Button>
         </div>
       </div>

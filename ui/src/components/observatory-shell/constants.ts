@@ -36,7 +36,7 @@ export const TAB_GROUPS: readonly TabGroup[] = [
 
 export const TAB_LABELS: Record<TabId, string> = {
   flow: "Meja Kerja (Flow)",
-  riot: "Pameran Riot",
+  riot: "Activity View",
   command: "Papan Piket",
   timeline: "Jejak Gambar",
   swarm: "Kelas Swarm",

@@ -42,10 +42,10 @@ const STATUS_STYLE = {
 
 const GROUP_LABEL_STYLE = {
   fontFamily: "var(--mw-font-mono, monospace)",
-  fontSize: "0.6rem",
-  letterSpacing: "0.12em",
+  fontSize: "var(--riot-font-size-cap, 0.75rem)",
+  letterSpacing: "var(--riot-letter-spacing-cap, 0.08em)",
   textTransform: "uppercase",
-  color: "var(--mw-ink-soft)",
+  color: "var(--riot-fg-soft)",
   marginRight: "0.15rem",
 } as const;
 
@@ -105,7 +105,7 @@ function WorkspaceSelect({
         value={selectedWorkspace}
         onChange={(e) => void onChange(e.target.value)}
       >
-        <option value={ALL_VALUE}>SEMUA KELAS ({workspaces.length || 1})</option>
+        <option value={ALL_VALUE}>SEMUA KELAS ({workspaces.length})</option>
         {workspaces.map((w) => (
           <option key={w.path} value={w.path}>
             {w.name} ({w.kind}{w.planIds.length ? ` · ${w.planIds.length} buku` : ""})
