@@ -369,7 +369,7 @@ A: Ada strict write-ownership + claim-time baseline dirty-file capture + `scope-
 A: Untuk memakai: cukup single binary. Untuk membangun: Node ≥ 24 dan Bun 1.4.5.
 
 **Q: Skill agent disinkron ke mana saat `setup`?**  
-A: `~/.gemini/config/skills/plan-taskos` dan `~/.agents/skills/plan-taskos`.
+A: Ke setiap agent yang terdeteksi, lewat tabel adapter: `~/.agents/skills/plan-taskos` (standar universal), `~/.gemini/config/skills/plan-taskos`, `~/.claude/skills/plan-taskos`, `~/.codex/skills/plan-taskos`, `~/.kiro/skills/plan-taskos`, `~/.qoder/skills/plan-taskos`, dan lainnya. Steering ditulis terpisah untuk Kiro, xkcode, Cursor, dan Windsurf.
 
 ---
 
