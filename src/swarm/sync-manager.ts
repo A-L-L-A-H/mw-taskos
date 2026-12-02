@@ -2,7 +2,16 @@
  * Sync Manager - Skill, steering, and MCP sync for agent ecosystem
  */
 
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { BUILTIN_AGENT_ADAPTERS } from "./builtin-adapters.js";
@@ -115,15 +124,28 @@ export async function syncEcosystemSkillsAndSteering(options: {
 
   if (options.skillSource) {
     for (const dest of skillTargets) {
-      mkdirSync(dirname(dest), { recursive: true });
-      cpSync(options.skillSource, dest, { recursive: true, force: true });
+      try {
+        // A previous run (or another tool) may have left a *file* at the skill path.
+        // cpSync() refuses to replace a non-directory, so clear it first.
+        if (existsSync(dest) && !lstatSync(dest).isDirectory()) {
+          rmSync(dest, { force: true });
+        }
+        mkdirSync(dirname(dest), { recursive: true });
+        cpSync(options.skillSource, dest, { recursive: true, force: true });
+      } catch {
+        // One unwritable target must never abort the whole sync.
+      }
     }
   }
 
   const steeringBody = buildUniversalSteeringContent(options.skillSource);
   for (const st of steeringTargets) {
-    mkdirSync(dirname(st), { recursive: true });
-    writeFileSync(st, steeringBody, "utf8");
+    try {
+      mkdirSync(dirname(st), { recursive: true });
+      writeFileSync(st, steeringBody, "utf8");
+    } catch {
+      // Ignore per-target write failures.
+    }
   }
 
   for (const mcpPath of mcpTargets) {
