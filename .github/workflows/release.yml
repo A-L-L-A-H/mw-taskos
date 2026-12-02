@@ -126,22 +126,6 @@ jobs:
             sleep 10
           done
 
-      - name: Approve any action_required runs for this release-please PR
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          pr_num="$(gh pr list --repo "$GH_REPO" --base main --head release-please--branches--main --state all --json number --jq '.[0].number // empty')"
-          if [ -n "$pr_num" ]; then
-            # Find check runs in action_required state for this PR
-            runs="$(gh api repos/$GH_REPO/pulls/$pr_num/check-runs --jq '.check_runs[] | select(.status=="in_progress" and .conclusion=="action_required") | .id')"
-            for run_id in $runs; do
-              echo "Approving action_required run $run_id..."
-              gh api -X POST repos/$GH_REPO/actions/runs/$run_id/approve || true
-            done
-          fi
-
   container:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created }}

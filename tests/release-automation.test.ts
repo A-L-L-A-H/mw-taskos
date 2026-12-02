@@ -16,9 +16,10 @@ describe("Release Automation Configuration", () => {
     expect(content).toContain("release-please");
   });
 
-  it("release.yml approves action_required runs for bot PRs", () => {
+  it("release.yml does not call unsupported action run approval endpoint", () => {
     const content = fs.readFileSync(releaseYmlPath, "utf8");
-    expect(content).toContain("/approve");
+    expect(content).not.toContain("/approve");
+    expect(content).not.toContain("pulls/$pr_num/check-runs");
   });
 
   it("promote.yml contains post-merge dispatch for release.yml", () => {
