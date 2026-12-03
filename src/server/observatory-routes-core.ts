@@ -7,6 +7,7 @@ import { loadWorkspacePolicy } from "../core/policy.js";
 import { reconcilePlan } from "../reconciliation/index.js";
 import { collectObservatorySnapshot } from "./discovery.js";
 import { sendJson, type MutableServerState, type RouteContext } from "./observatory-http.js";
+import { APP_VERSION } from "../core/version.js";
 
 export const CAPABILITY_ENDPOINTS: readonly string[] = [
   "/healthz",
@@ -59,7 +60,7 @@ export function handleHealth(res: ServerResponse, state: MutableServerState): vo
   sendJson(res, 200, {
     ok: true,
     service: "plan-taskos-observatory",
-    version: "1.0.0",
+    version: APP_VERSION,
     repoRoot: state.repoRoot,
   });
 }

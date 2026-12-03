@@ -1,0 +1,93 @@
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const repoRoot = process.cwd();
+const CANONICAL_VERSION = "1.2.0";
+const SCHEMA_VERSION = "1.0.0";
+
+function read(relativePath: string): string {
+  return readFileSync(join(repoRoot, relativePath), "utf8");
+}
+
+describe("canonical version consistency", () => {
+  it("keeps package.json, release manifest, and release-please config aligned on 1.2.0", () => {
+    const pkg = JSON.parse(read("package.json")) as { version: string };
+    const manifest = JSON.parse(read(".release-please-manifest.json")) as Record<string, string>;
+    const releaseConfig = JSON.parse(read("release-please-config.json")) as {
+      packages?: Record<string, { "version-file"?: string; "extra-files"?: string[] }>;
+    };
+
+    expect(pkg.version).toBe(CANONICAL_VERSION);
+    expect(manifest["."]).toBe(CANONICAL_VERSION);
+    const pkgConfig = releaseConfig.packages?.["."];
+    expect(pkgConfig?.["version-file"]).toBe("package.json");
+    expect(pkgConfig?.["extra-files"]).toContain("src/core/version.ts");
+  });
+
+  it("exposes one canonical runtime version constant", async () => {
+    const module = await import("../src/core/version.js");
+    expect(module.APP_VERSION).toBe(CANONICAL_VERSION);
+    expect(module.SERVICE_VERSION).toBe(CANONICAL_VERSION);
+
+    const source = read("src/core/version.ts");
+    expect(source.match(/export const APP_VERSION/g)).toHaveLength(1);
+  });
+
+  it("keeps generated runtime version files in sync", () => {
+    const sync = spawnSync(process.execPath, ["scripts/build/sync-version.mjs", "--check"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+    });
+    expect(sync.status).toBe(0);
+  });
+
+  it("reports 1.2.0 from healthz and MCP initialize", async () => {
+    const { handleHealth } = await import("../src/server/observatory-routes-core.js");
+    const { createServer } = await import("node:http");
+
+    let healthBody = "";
+    const server = createServer((_req, res) => {
+      handleHealth(res, { repoRoot } as Parameters<typeof handleHealth>[1]);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("missing test server port");
+      healthBody = await new Promise<string>((resolve, reject) => {
+        import("node:http").then(({ get }) => {
+          get(`http://127.0.0.1:${address.port}/healthz`, (res) => {
+            const chunks: Buffer[] = [];
+            res.on("data", (chunk: Buffer) => chunks.push(chunk));
+            res.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+          }).on("error", reject);
+        }, reject);
+      });
+    } finally {
+      await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    }
+
+    expect(JSON.parse(healthBody).version).toBe(CANONICAL_VERSION);
+
+    const mcpSource = read("src/mcp/stdio-server.ts");
+    expect(mcpSource).toContain('serverInfo: { name: "plan-taskos", version: APP_VERSION }');
+  });
+
+  it("reports 1.2.0 from the CLI version flag", () => {
+    const cliSource = read("src/cli.ts");
+    expect(cliSource).toContain("process.stdout.write(`@moonwitness/plan-taskos ${APP_VERSION}\\n`)");
+    expect(cliSource).not.toContain("@moonwitness/plan-taskos 1.0.0");
+  });
+
+  it("leaves schema and document versions at 1.0.0", () => {
+    const manifestSchema = JSON.parse(read("schemas/manifest.schema.json")) as {
+      properties?: Record<string, { const?: string }>;
+    };
+    expect(manifestSchema.properties?.schema_version?.const).toBe(SCHEMA_VERSION);
+
+    const embedded = read("src/core/embedded-schemas.ts");
+    const embeddedConst = embedded.match(/"const"\s*:\s*"([^"]+)"/);
+    expect(embeddedConst?.[1]).toBe(SCHEMA_VERSION);
+  });
+});

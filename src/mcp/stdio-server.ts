@@ -11,6 +11,7 @@ import { createInterface } from "node:readline";
 import { openBrainStore, type BrainStorageDriver } from "../brain/storage.js";
 import { initializeBrainSchema } from "../brain/schema.js";
 import { callTool, MCP_TOOLS } from "./tools.js";
+import { APP_VERSION } from "../core/version.js";
 
 interface JsonRpcRequest {
   jsonrpc: "2.0";
@@ -93,7 +94,7 @@ const METHOD_HANDLERS: ReadonlyMap<string, MethodHandler> = new Map<string, Meth
       respond(req.id ?? null, {
         protocolVersion: PROTOCOL_VERSION,
         capabilities: { tools: {} },
-        serverInfo: { name: "plan-taskos", version: "1.0.0" },
+        serverInfo: { name: "plan-taskos", version: APP_VERSION },
       });
       return { shutdown: false };
     },
