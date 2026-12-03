@@ -34,13 +34,33 @@ const ACTIVE_STATES = new Set(["in_progress", "review"]);
 const BLOCKED_STATES = new Set(["blocked"]);
 const SKIPPED_STATES = new Set(["skipped", "cancelled"]);
 
-function deriveState(task: PlanTaskIR, unmetDeps: readonly string[]): DagNodeState {
+function deriveState(
+  task: PlanTaskIR,
+  unmetDeps: readonly string[],
+  options?: SelectFrontierOptions
+): DagNodeState {
   const status = task.lifecycle.status;
   if (DONE_STATES.has(status)) return "done";
   if (SKIPPED_STATES.has(status)) return "skipped";
   if (ACTIVE_STATES.has(status)) return "active";
   if (BLOCKED_STATES.has(status)) return "blocked";
   if (unmetDeps.length > 0) return "blocked";
+  
+  // Check if task is leased by another agent
+  const activeLeases = options?.activeLeases ?? new Set<string>();
+  if (activeLeases.has(task.code)) return "blocked";
+  
+  // Check if task touches dirty files
+  const dirtyFiles = options?.dirtyFiles ?? [];
+  if (dirtyFiles.length > 0) {
+    const ownerFiles = [...task.governance.owner_files, ...(task.governance.owner_globs ?? [])];
+    for (const ownerFile of ownerFiles) {
+      for (const dirty of dirtyFiles) {
+        if (globsMayOverlap(ownerFile, dirty)) return "blocked";
+      }
+    }
+  }
+  
   return "ready";
 }
 
@@ -193,13 +213,10 @@ export function buildWorkGraphDag(
 
   const depths = computeDepths(tasks, tasksByCode, cyclicCodes);
 
-  const _activeLeases = options?.activeLeases ?? new Set<string>();
-  const _dirtyFiles = options?.dirtyFiles ?? [];
-
   const nodes: DagNode[] = [];
   for (const task of tasks) {
     const unmet = unmetDependencies(task, tasksByCode);
-    const state = deriveState(task, unmet);
+    const state = deriveState(task, unmet, options);
     nodes.push({
       code: task.code,
       urn: task.urn,

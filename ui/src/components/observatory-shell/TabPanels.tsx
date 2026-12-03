@@ -63,6 +63,7 @@ export interface ViewProps {
   readonly onSelectPlan?: (planId: string) => void;
   readonly onSelectGithubAccount?: (account: string) => void;
   readonly onTriggerSchedulerSync?: () => void;
+  readonly onProbeAi?: () => void;
 }
 
 const EMPTY_SWARM = {
@@ -204,14 +205,15 @@ function IntelPanel({
   aiStatus,
   activePlan,
   onRefreshSnapshot,
-}: Pick<ViewProps, "aiStatus" | "activePlan" | "onRefreshSnapshot">) {
+  onProbeAi,
+}: Pick<ViewProps, "aiStatus" | "activePlan" | "onRefreshSnapshot" | "onProbeAi">) {
   const safePlanId = activePlan?.planId === ALL_VALUE ? undefined : activePlan?.planId;
   return (
     <TabsContent value="intel">
       <IntelligenceView
         aiStatus={aiStatus}
         activePlanId={safePlanId}
-        onRefreshStatus={onRefreshSnapshot}
+        onProbeAi={onProbeAi ?? onRefreshSnapshot}
       />
     </TabsContent>
   );
@@ -338,6 +340,7 @@ export function TabPanels({ views }: { views: ViewProps }) {
     selectedGithubAccount, activePlan, dagNodes, cycles, criticalPathIds, changedTaskCodes,
     focusMode, sseState, onReap, onRefreshSnapshot, onRefreshRegistry, onToggleFocusMode,
     onNavigateTab, onInspectTaskCode, onSelectPlan, onSelectGithubAccount, onTriggerSchedulerSync,
+    onProbeAi,
   } = views;
   return (
     <Suspense fallback={<SkeletonRows rows={4} label="Membuka halaman kelas..." />}>
@@ -374,7 +377,7 @@ export function TabPanels({ views }: { views: ViewProps }) {
       <TimelinePanel snapshot={snapshot} />
       <SwarmPanel snapshot={snapshot} activePlan={activePlan} onRefreshSnapshot={onRefreshSnapshot} />
       <RadarPanel snapshot={snapshot} onRefreshSnapshot={onRefreshSnapshot} />
-      <IntelPanel aiStatus={aiStatus} activePlan={activePlan} onRefreshSnapshot={onRefreshSnapshot} />
+      <IntelPanel aiStatus={aiStatus} activePlan={activePlan} onRefreshSnapshot={onRefreshSnapshot} onProbeAi={onProbeAi} />
       <ConnectPanel snapshot={snapshot} />
       <ReconciliationPanel activePlan={activePlan} />
       <WorkGraphPanel

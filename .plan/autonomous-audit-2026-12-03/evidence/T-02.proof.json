@@ -1,0 +1,57 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W0/T-02",
+  "code": "T-02",
+  "parent_proof_hashes": [],
+  "commands": [
+    {
+      "cmd": "node dist/cli.js --version",
+      "exit_code": 0,
+      "duration_ms": 407,
+      "stdout_sha256": "acf7b9a5764d67913a1d4cf7546ef24ebd0bffc984798327ddf325c677f54302",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "@moonwitness/plan-taskos 1.2.0\n\n"
+    },
+    {
+      "cmd": "bun run test -- tests/version-consistency.test.ts",
+      "exit_code": 0,
+      "duration_ms": 4009,
+      "stdout_sha256": "c3ac0c2a5e765ca42f6111a25bee2fd26e365f289d7028bf5f46b32bc914276d",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n RUN  v5.1.2 Z:/repo/mw-taskos\n\n\n Test Files  1 passed (1)\n      Tests  6 passed (6)\n   Start at  09:45:32\n   Duration  456ms (tests 92%, import 5%, worker 2%, transform 2%)\n\n\n"
+    }
+  ],
+  "diff_files": [
+    ".plan/autonomous-audit-2026-12-03/waves/W0.json",
+    ".plan/memory/episodes.jsonl",
+    "package.json",
+    "release-please-config.json",
+    "src/cli.ts",
+    "src/mcp/stdio-server.ts",
+    "src/server/observatory-routes-core.ts",
+    ".plan/autonomous-audit-2026-12-03/evidence/T-03.proof.json",
+    "scripts/build/sync-version.mjs",
+    "src/core/version.ts",
+    "tests/version-consistency.test.ts"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "plan-taskos --version shows 1.2.0",
+      "satisfied": true
+    },
+    {
+      "criterion": "healthz dan MCP initialize melaporkan 1.2.0",
+      "satisfied": true
+    },
+    {
+      "criterion": "Schema/document version 1.0.0 tidak diubah",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "deep",
+  "agent_runtime": "cli",
+  "verified_at": "2026-12-03T02:45:33.075Z",
+  "envelope_sha256": "c2decb680110968ba662155c853914d93fc6438207bc209e3002f4799b9b250e"
+}

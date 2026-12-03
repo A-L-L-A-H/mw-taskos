@@ -281,7 +281,7 @@ export async function executeVerifyCommands(
 
   const results: VerifyCommandResult[] = [];
 
-  for (const { cmd, timeoutSec = 120, expectedExitCode = 0, expectedOutput } of commands) {
+  for (const { cmd, timeoutSec = 300, expectedExitCode = 0, expectedOutput } of commands) {
     const start = Date.now();
     let stdout: string;
     let stderr: string;

@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W1/T-25",
+  "code": "T-25",
+  "parent_proof_hashes": [],
+  "commands": [
+    {
+      "cmd": "bun run test -- tests/merkle-dag.test.ts",
+      "exit_code": 0,
+      "duration_ms": 4180,
+      "stdout_sha256": "9cfea7ad7551a25bcee9626588538f6cbb823a5232c9df04e198e8100d0737e8",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n RUN  v5.1.2 Z:/repo/mw-taskos\n\n\n Test Files  1 passed (1)\n      Tests  26 passed (26)\n   Start at  09:45:57\n   Duration  207ms (import 40%, tests 28%, transform 23%, worker 9%)\n\n\n"
+    }
+  ],
+  "diff_files": [
+    ".plan/autonomous-audit-2026-12-03/waves/W0.json",
+    ".plan/memory/episodes.jsonl",
+    "src/brain/merkle-dag.ts",
+    "src/runner/proof-runner/collect-parent-proofs.ts",
+    "tests/merkle-dag.test.ts",
+    ".plan/autonomous-audit-2026-12-03/evidence/T-02.proof.json",
+    ".plan/autonomous-audit-2026-12-03/evidence/T-03.proof.json",
+    ".plan/autonomous-audit-2026-12-03/evidence/T-11.proof.json"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "Accept skipped",
+      "satisfied": true
+    },
+    {
+      "criterion": "Reject sentinel tampering",
+      "satisfied": true
+    },
+    {
+      "criterion": "Collector dan verifier keduanya diubah",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "fast",
+  "agent_runtime": "cli",
+  "verified_at": "2026-12-03T02:45:57.879Z",
+  "envelope_sha256": "7b25d4faba4e33761dd76eaca6ff1edcad54f1b588227d5851d9a6a41c0c096d"
+}

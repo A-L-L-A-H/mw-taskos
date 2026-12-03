@@ -66,6 +66,7 @@ import { exportSwarmWaveManifest } from "./adapters/swarm.adapter.js";
 import { parseGitHubIssueToIntakeDraft } from "./adapters/github.adapter.js";
 import { runStdioServer } from "./mcp/stdio-server.js";
 import type { LoadedPlanBundle, PlanTaskIR } from "./core/types.js";
+import { APP_VERSION } from "./core/version.js";
 import { reconcilePlan } from "./reconciliation/index.js";
 
 import { printHelp } from "./cli-help.js";
@@ -286,7 +287,7 @@ async function runCrayonQuickLauncher(): Promise<void> {
   process.stdout.write(
     [
       "================================================================",
-      "  TASKOS: BUKU GAMBAR 24 CRAYON (v1.0.0)",
+      `  TASKOS: BUKU GAMBAR 24 CRAYON (v${APP_VERSION})`,
       "  Mewarnai di dalam garis. 24 Agen AI akur di satu buku gambar.",
       "================================================================",
       `  Membuka Panggung Pameran Riot di ${url}/?tab=riot ...`,
@@ -309,7 +310,7 @@ async function main(): Promise<void> {
     return;
   }
   if (argv[0] === "--version" || argv[0] === "-v") {
-    process.stdout.write("@moonwitness/plan-taskos 1.0.0\n");
+    process.stdout.write(`@moonwitness/plan-taskos ${APP_VERSION}\n`);
     return;
   }
 

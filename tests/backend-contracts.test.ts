@@ -106,7 +106,7 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
   it("exposes /healthz v1.0.0, capabilities, /api/policy, and /api/automation/*", async () => {
     const health = await sendRawHttp({ port, method: "GET", path: "/healthz" });
     expect(health.status).toBe(200);
-    expect(health.json.version).toBe("1.0.0");
+    expect(health.json.version).toBe("1.2.0");
 
     const caps = await sendRawHttp({ port, method: "GET", path: "/.well-known/mw-capabilities" });
     expect(caps.status).toBe(200);

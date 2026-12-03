@@ -1,10 +1,13 @@
 import { describe, it, expect } from "vitest";
 import type { ProofEnvelopeDraft } from "../src/brain/merkle-dag.js";
-import { hashProofLeaf, sealProofEnvelope, computeMerkleRoot, emptyMerkleRoot, verifyProofChain } from "../src/brain/merkle-dag.js";
+import { hashProofLeaf, sealProofEnvelope, computeMerkleRoot, emptyMerkleRoot, verifyProofChain, skippedDependencyProofHash } from "../src/brain/merkle-dag.js";
 import { createHash } from "node:crypto";
 import { canonicalJson } from "../src/core/redaction.js";
 import { proveDisjointOwnership } from "../src/core/disjoint-prover.js";
 import type { PlanTaskIR } from "../src/core/types.js";
+import { collectParentProofStatus } from "../src/runner/proof-runner/collect-parent-proofs.js";
+import type { BrainStorageDriver } from "../src/brain/storage.js";
+import type { LoadedPlanBundle } from "../src/core/types.js";
 
 // --- merkle-dag.test.ts ---
 describe("merkle-dag: RFC 6962 leaf/node hashing, parallel sealing, tamper verification", () => {
@@ -205,6 +208,98 @@ describe("merkle-dag: RFC 6962 leaf/node hashing, parallel sealing, tamper verif
       .update(Buffer.concat([Buffer.from([0x00]), Buffer.from(canonical, "utf8")]))
       .digest("hex");
     expect(ourLeaf).toBe(expected);
+  });
+
+  it("skippedDependencyProofHash is deterministic, 64-hex, and varies by code/status", () => {
+    const skipped = skippedDependencyProofHash("T00", "skipped");
+    expect(skipped).toBe(skippedDependencyProofHash("T00", "skipped"));
+    expect(skipped).toMatch(/^[0-9a-f]{64}$/);
+    expect(skipped).not.toBe(skippedDependencyProofHash("T00", "cancelled"));
+    expect(skipped).not.toBe(skippedDependencyProofHash("T01", "skipped"));
+    // Tagged domain separation prevents a real RFC 6962 leaf from matching.
+    expect(skipped).not.toBe(hashProofLeaf(baseDraft));
+  });
+
+  it("verifyProofChain accepts skipped/cancelled dependency sentinels", () => {
+    const childDraft = { ...baseDraft, graph: { depends_on: ["T00", "T99"] } };
+    const childSealed = sealProofEnvelope(childDraft, [
+      skippedDependencyProofHash("T00", "skipped"),
+      skippedDependencyProofHash("T99", "cancelled"),
+    ]);
+    const tasks = [
+      {
+        task_urn: childSealed.task_urn,
+        code: childSealed.code,
+        graph: { depends_on: ["T00", "T99"] },
+      },
+    ];
+    const result = verifyProofChain([childSealed], tasks, {
+      skippedDependencies: { T00: "skipped", T99: "cancelled" },
+    });
+    expect(result.valid).toBe(true);
+    expect(result.failedProofs).toEqual([]);
+  });
+
+  it("verifyProofChain accepts task-metadata skipped dependency sentinels", () => {
+    const childDraft = { ...baseDraft, graph: { depends_on: ["T00"] } };
+    const childSealed = sealProofEnvelope(childDraft, [
+      skippedDependencyProofHash("T00", "skipped"),
+    ]);
+    const result = verifyProofChain([childSealed], [
+      {
+        task_urn: childSealed.task_urn,
+        code: childSealed.code,
+        graph: { depends_on: ["T00"] },
+      },
+    ], { skippedDependencies: { T00: "skipped" } });
+    expect(result.valid).toBe(true);
+  });
+
+  it("verifyProofChain rejects tampered skipped-dependency sentinels", () => {
+    const childDraft = { ...baseDraft, graph: { depends_on: ["T00"] } };
+    const tamperedCases = [
+      { hashes: [skippedDependencyProofHash("T00", "cancelled")], status: "skipped" as const },
+      { hashes: [skippedDependencyProofHash("T01", "skipped")], status: "skipped" as const },
+      { hashes: ["a".repeat(64)], status: "skipped" as const },
+      { hashes: [skippedDependencyProofHash("T00", "skipped")], status: "cancelled" as const },
+    ];
+    for (const [index, { hashes, status }] of tamperedCases.entries()) {
+      const childSealed = sealProofEnvelope(
+        { ...childDraft, code: `T1${index}`, task_urn: `${baseDraft.task_urn}-t${index}` },
+        hashes
+      );
+      const result = verifyProofChain([childSealed], [
+        {
+          task_urn: childSealed.task_urn,
+          code: childSealed.code,
+          graph: { depends_on: ["T00"] },
+        },
+      ], { skippedDependencies: { T00: status } });
+      expect(result.valid).toBe(false);
+      expect(result.failedProofs[0].reason).toBe("MISSING_PARENT_PROOF_FOR_DEPENDENCY:T00");
+    }
+  });
+
+  it("collectParentProofStatus emits sentinels for skipped/cancelled dependencies", async () => {
+    const skippedTask = task("T00", ["a.ts"], [], "skipped");
+    const cancelledTask = task("T01", ["b.ts"], [], "cancelled");
+    const targetTask = task("T02", ["c.ts"], ["T00", "T01"]);
+    const bundle = {
+      waves: [{ tasks: [skippedTask, cancelledTask, targetTask] }],
+    } as unknown as LoadedPlanBundle;
+    const store = {
+      get: () => {
+        throw new Error("proof_ledger must not be queried for skipped/cancelled dependencies");
+      },
+    } as unknown as BrainStorageDriver;
+    const result = await collectParentProofStatus(store, targetTask, bundle, "test-plan");
+    expect(result.satisfied).toBe(true);
+    expect(result.missingDeps).toEqual([]);
+    expect(result.skippedDependencies).toEqual({ T00: "skipped", T01: "cancelled" });
+    expect(result.hashes).toEqual([
+      skippedDependencyProofHash("T00", "skipped"),
+      skippedDependencyProofHash("T01", "cancelled"),
+    ].sort());
   });
 });
 

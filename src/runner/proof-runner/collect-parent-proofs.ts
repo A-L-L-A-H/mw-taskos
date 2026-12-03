@@ -4,11 +4,13 @@
 
 import type { BrainStorageDriver } from "../../brain/storage.js";
 import type { PlanTaskIR, LoadedPlanBundle } from "../../core/types.js";
+import { skippedDependencyProofHash } from "../../brain/merkle-dag.js";
 
 export interface ParentProofCheckResult {
   readonly satisfied: boolean;
   readonly missingDeps: readonly string[];
   readonly hashes: readonly string[];
+  readonly skippedDependencies?: Readonly<Record<string, "skipped" | "cancelled">>;
 }
 
 export async function collectParentProofStatus(
@@ -19,6 +21,7 @@ export async function collectParentProofStatus(
 ): Promise<ParentProofCheckResult> {
   const hashes: string[] = [];
   const missingDeps: string[] = [];
+  const skippedDependencies: Record<string, "skipped" | "cancelled"> = {};
   const allTasks = bundle.waves.flatMap((w) => w.tasks);
 
   for (const depCode of task.graph.depends_on) {
@@ -41,6 +44,10 @@ export async function collectParentProofStatus(
       } else {
         missingDeps.push(depCode);
       }
+    } else if (status === "skipped" || status === "cancelled") {
+      // Emit sentinel hash for skipped/cancelled dependencies
+      hashes.push(skippedDependencyProofHash(depCode, status));
+      skippedDependencies[depCode] = status;
     }
   }
 
@@ -48,6 +55,7 @@ export async function collectParentProofStatus(
     satisfied: missingDeps.length === 0,
     missingDeps,
     hashes: hashes.sort(),
+    skippedDependencies,
   };
 }
 

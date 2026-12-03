@@ -1,6 +1,6 @@
 {
   "name": "@moonwitness/plan-taskos",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "TaskOS: Buku Gambar 24 Crayon — Standalone Cognitive WorkGraph OS CLI, stdio MCP server, SQLite Brain, DAG-Merkle proof runner, and Realtime Observatory UI.",
   "license": "ISC",
   "sideEffects": false,
@@ -57,7 +57,7 @@
     "build:bin:mac-x64": "node scripts/build/sync-schemas.mjs && node scripts/build/sync-ui.mjs && bun build --compile --minify --target=bun-darwin-x64 src/cli.ts --outfile .bin/plan-taskos-darwin-x64",
     "build:bin:all": "bun run build:bin && bun run build:bin:win && bun run build:bin:linux && bun run build:bin:mac-arm64 && bun run build:bin:mac-x64 && node scripts/build/checksums.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.check.json",
-    "lint": "tsc --noEmit -p tsconfig.check.json",
+    "lint": "eslint . --ext .ts,.tsx,.mjs --config eslint.config.mjs",
     "format:check": "node scripts/build/build-guard.mjs",
     "test": "tsc --noEmit -p tsconfig.check.json && vitest run --config test/vitest.config.ts",
     "test:coverage": "vitest run --config test/vitest.config.ts --coverage",
@@ -73,6 +73,9 @@
     "@types/node": "^26.6.4",
     "@vitest/coverage-v8": "^5.0.3",
     "typescript": "~5.7.3",
-    "vitest": "^5.0.3"
+    "vitest": "^5.0.3",
+    "eslint": "^9.17.0",
+    "@eslint/js": "^9.17.0",
+    "typescript-eslint": "^8.18.0"
   }
 }

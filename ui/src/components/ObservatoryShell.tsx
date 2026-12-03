@@ -542,6 +542,7 @@ export function ObservatoryShell(props: {
               onSelectPlan: onPlanChange,
               onSelectGithubAccount: onGithubAccountChange,
               onTriggerSchedulerSync,
+              onProbeAi: onRetryAi,
             }}
           />
         </Tabs>

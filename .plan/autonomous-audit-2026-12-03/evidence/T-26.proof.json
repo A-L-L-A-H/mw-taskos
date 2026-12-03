@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W0/T-26",
+  "code": "T-26",
+  "parent_proof_hashes": [],
+  "commands": [
+    {
+      "cmd": "bun run test -- tests/obs/obs-ui.test.ts",
+      "exit_code": 0,
+      "duration_ms": 3736,
+      "stdout_sha256": "4694d541746aba930ffb3aa9badd575f266bc7a0e0423738986e8d2f4936052b",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n RUN  v5.1.2 Z:/repo/mw-taskos\n\n\n Test Files  1 passed (1)\n      Tests  56 passed (56)\n   Start at  09:46:14\n   Duration  184ms (import 45%, tests 29%, transform 19%, worker 7%)\n\n\n"
+    }
+  ],
+  "diff_files": [
+    ".plan/autonomous-audit-2026-12-03/waves/W0.json",
+    ".plan/autonomous-audit-2026-12-03/waves/W1.json",
+    ".plan/memory/episodes.jsonl",
+    "tests/obs/obs-ui.test.ts",
+    "ui/src/components/command-view/AgentsLeases.tsx",
+    "ui/src/components/panels/OperationsDialogs.tsx",
+    "ui/src/components/views/CommandView.tsx",
+    "ui/src/components/views/SwarmView.tsx",
+    ".plan/autonomous-audit-2026-12-03/evidence/T-02.proof.json",
+    ".plan/autonomous-audit-2026-12-03/evidence/T-03.proof.json",
+    ".plan/autonomous-audit-2026-12-03/evidence/T-11.proof.json",
+    ".plan/autonomous-audit-2026-12-03/evidence/T-25.proof.json"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "Klik Release, Kill worker, Reap expired selalu menampilkan dialog",
+      "satisfied": true
+    },
+    {
+      "criterion": "Cancel tidak mengirim request",
+      "satisfied": true
+    },
+    {
+      "criterion": "Tidak ada perubahan endpoint lain",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "fast",
+  "agent_runtime": "cli",
+  "verified_at": "2026-12-03T02:46:14.840Z",
+  "envelope_sha256": "1955990cbb508c023312df0e2bdff094a4877d2ce12a0ed6d0de4cd8dd7cf935"
+}
