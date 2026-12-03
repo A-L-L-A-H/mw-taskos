@@ -10,11 +10,11 @@
       "kind": "task",
       "title": "Validasi argumen MCP",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "fast",
         "risk_tier": "R1",
-        "attempts": 0
+        "attempts": 3
       },
       "governance": {
         "owner_files": [
@@ -69,11 +69,11 @@
       "kind": "task",
       "title": "Konfirmasi exec verify CLI",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "fast",
         "risk_tier": "R1",
-        "attempts": 0
+        "attempts": 3
       },
       "governance": {
         "owner_files": [
@@ -126,11 +126,11 @@
       "kind": "task",
       "title": "Linter sungguhan",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "fast",
         "risk_tier": "R1",
-        "attempts": 0
+        "attempts": 3
       },
       "governance": {
         "owner_files": [
@@ -187,11 +187,11 @@
       "kind": "task",
       "title": "Gate performa CI",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "fast",
         "risk_tier": "R1",
-        "attempts": 0
+        "attempts": 3
       },
       "governance": {
         "owner_files": [
@@ -243,11 +243,11 @@
       "kind": "task",
       "title": "Koreksi dokumentasi D1/Turso",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "fast",
         "risk_tier": "R1",
-        "attempts": 0
+        "attempts": 3
       },
       "governance": {
         "owner_files": [
@@ -296,11 +296,11 @@
       "kind": "task",
       "title": "Dokumentasi runtime",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "fast",
         "risk_tier": "R1",
-        "attempts": 0
+        "attempts": 3
       },
       "governance": {
         "owner_files": [

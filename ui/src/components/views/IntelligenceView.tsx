@@ -8,13 +8,13 @@ import type { AiAnalysisResult, AiProviderStatus } from "../../types";
 interface Props {
   readonly aiStatus: AiProviderStatus | null;
   readonly activePlanId: string | undefined;
-  readonly onRefreshStatus: () => void;
+  readonly onProbeAi: () => void;
 }
 
 type AnalysisMode = "diagnose" | "dispatch" | "health" | "ask";
 type AnalysisRunner = (mode: AnalysisMode, prompt?: string) => Promise<void>;
 
-function StatusActions({ aiStatus, onRefreshStatus }: Pick<Props, "aiStatus" | "onRefreshStatus">) {
+function StatusActions({ aiStatus, onProbeAi }: Pick<Props, "aiStatus" | "onProbeAi">) {
   const isMagpie = aiStatus?.baseUrl?.includes("3425");
   const online = aiStatus?.online;
   const onlineLabel = online ? `ONLINE (${aiStatus.latencyMs}ms)` : "OFFLINE";
@@ -28,7 +28,7 @@ function StatusActions({ aiStatus, onRefreshStatus }: Pick<Props, "aiStatus" | "
       <StatusPill variant={online ? "online" : "offline-svc"} size="sm" pulse>
         {onlineLabel}
       </StatusPill>
-      <Button size="xs" variant="outline" onClick={onRefreshStatus}>
+      <Button size="xs" variant="outline" onClick={onProbeAi}>
         Probe :3425
       </Button>
     </div>
@@ -92,7 +92,7 @@ function AnalysisResultView({ result }: { result: AiAnalysisResult }) {
   );
 }
 
-export function IntelligenceView({ aiStatus, activePlanId, onRefreshStatus }: Props) {
+export function IntelligenceView({ aiStatus, activePlanId, onProbeAi }: Props) {
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AiAnalysisResult | null>(null);
@@ -145,7 +145,7 @@ export function IntelligenceView({ aiStatus, activePlanId, onRefreshStatus }: Pr
         description={description}
         surface="default"
         frame="scuffed"
-        actions={<StatusActions aiStatus={aiStatus} onRefreshStatus={onRefreshStatus} />}
+        actions={<StatusActions aiStatus={aiStatus} onProbeAi={onProbeAi} />}
       >
         <AdvisorActions loading={loading} run={runAnalysis} />
         <AnalysisForm question={question} setQuestion={setQuestion} loading={loading} run={runAnalysis} />

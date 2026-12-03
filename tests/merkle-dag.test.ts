@@ -251,12 +251,7 @@ describe("merkle-dag: RFC 6962 leaf/node hashing, parallel sealing, tamper verif
         code: childSealed.code,
         graph: { depends_on: ["T00"] },
       },
-      {
-        task_urn: "urn:mw:work:moonwitness/test:W1/T00",
-        code: "T00",
-        status: "skipped",
-      },
-    ]);
+    ], { skippedDependencies: { T00: "skipped" } });
     expect(result.valid).toBe(true);
   });
 

@@ -27,6 +27,21 @@ const LEAF_PREFIX = 0x00;
 const NODE_PREFIX = 0x01;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 
+// Domain-separated tag for skipped/cancelled dependency sentinels
+const SKIPPED_TAG = "skipped:";
+const CANCELLED_TAG = "cancelled:";
+
+/**
+ * Generate a deterministic sentinel hash for a skipped or cancelled dependency.
+ * This provides domain separation from real RFC 6962 leaf hashes so a real
+ * proof envelope can never collide with a skipped-dependency sentinel.
+ */
+export function skippedDependencyProofHash(depCode: string, status: "skipped" | "cancelled"): string {
+  const tag = status === "skipped" ? SKIPPED_TAG : CANCELLED_TAG;
+  const input = Buffer.from(tag + depCode, "utf8");
+  return createHash("sha256").update(input).digest("hex");
+}
+
 // ---------------------------------------------------------------------------
 // Shapes
 // ---------------------------------------------------------------------------
@@ -52,6 +67,7 @@ export interface ProofEnvelope extends ProofEnvelopeDraft {
 
 export interface VerifyOptions {
   readonly taskUrnByProofHash?: Map<string, string>;
+  readonly skippedDependencies?: Readonly<Record<string, "skipped" | "cancelled">>;
 }
 
 export interface VerifyResult {
@@ -184,6 +200,7 @@ export function verifyProofChain(
   options: VerifyOptions = {}
 ): VerifyResult {
   const taskUrnByProofHash = options.taskUrnByProofHash ?? new Map<string, string>();
+  const skippedDependencies = options.skippedDependencies ?? {};
   const proofByHash = new Map<string, ProofEnvelope>();
   const proofHashByTaskUrn = new Map<string, string>();
 
@@ -215,6 +232,21 @@ export function verifyProofChain(
     const task = tasks.find((t) => t.task_urn === proof.task_urn);
     const deps = task?.graph?.depends_on ?? [];
     for (const depCode of deps) {
+      // Check if this is a skipped/cancelled dependency
+      const skippedStatus = skippedDependencies[depCode];
+      if (skippedStatus) {
+        const expectedSentinel = skippedDependencyProofHash(depCode, skippedStatus);
+        if (!proof.parent_proof_hashes.includes(expectedSentinel)) {
+          failed.push({
+            envelope_sha256: proof.envelope_sha256,
+            task_urn: proof.task_urn,
+            reason: `MISSING_PARENT_PROOF_FOR_DEPENDENCY:${depCode}`,
+          });
+          break;
+        }
+        continue;
+      }
+      
       // Resolve dependency code -> task_urn -> proof hash.
       const depTask = tasks.find((t) => t.code === depCode);
       const depUrn = depTask?.task_urn;

@@ -142,8 +142,8 @@
       "kind": "task",
       "title": "Sambungkan tombol Probe AI",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "fast",
         "risk_tier": "R1",
         "attempts": 0
