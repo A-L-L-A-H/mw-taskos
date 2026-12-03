@@ -192,6 +192,11 @@ describe("Magpie Tool-Calling Runner (scope-gate + mesh + pruning)", () => {
       "sh -c 'git push origin main'",
       'OUT=../outside; echo pwned > $OUT',
       'printf x > ../outside',
+      'echo "\\\\" > ../outside',
+      'G=git; $G push origin main',
+      'command git push origin main',
+      "env sh -c 'git push origin main'",
+      'git "reset" --hard',
     ];
     for (const cmd of cases) {
       const res = await runScopedShellCommand(repo, cmd, false);

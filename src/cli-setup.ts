@@ -193,7 +193,7 @@ export async function cmdSetup(
 
   const skillSource = findSkillSourceDir(cliEntryPath, activeWorkspace);
   const spec = resolveServiceSpec({ host, port, repoRoot: activeWorkspace, cliEntryPath });
-  const mcpArgs = [...spec.prefixArgs, "mcp", "--allow-write", "--repo", activeWorkspace];
+  const mcpArgs = [...spec.prefixArgs, "mcp", "--allow-write"];
   const skills = await syncEcosystemSkillsAndSteering({
     skillSource,
     mcpServerSpec: { command: spec.executable, args: mcpArgs },

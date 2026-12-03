@@ -29,6 +29,7 @@ export const BUILTIN_AGENT_ADAPTERS: readonly AgentAdapterSpec[] = [
     processNeedles: ["antigravity", "gemini"],
     detectRelPaths: [".gemini", ".antigravity", ".antigravity-ide"],
     skillRelPath: ".gemini/config/skills/plan-taskos",
+    mcpConfigRelPath: ".gemini/config/mcp_config.json",
     universalStandard: true,
   },
   {
@@ -38,6 +39,7 @@ export const BUILTIN_AGENT_ADAPTERS: readonly AgentAdapterSpec[] = [
     processNeedles: ["claude"],
     detectRelPaths: [".claude", ".claude.json"],
     skillRelPath: ".claude/skills/plan-taskos",
+    mcpConfigRelPath: ".claude.json",
   },
   {
     id: "codex",
@@ -46,6 +48,7 @@ export const BUILTIN_AGENT_ADAPTERS: readonly AgentAdapterSpec[] = [
     processNeedles: ["codex"],
     detectRelPaths: [".codex"],
     skillRelPath: ".codex/skills/plan-taskos",
+    mcpConfigRelPath: ".codex/config.toml",
   },
   {
     id: "kiro",
@@ -81,6 +84,7 @@ export const BUILTIN_AGENT_ADAPTERS: readonly AgentAdapterSpec[] = [
     processNeedles: ["cursor"],
     detectRelPaths: [".cursor", ".cursorrules"],
     steeringRelPath: ".cursor/rules/plan-taskos.mdc",
+    mcpConfigRelPath: ".cursor/mcp.json",
   },
   {
     id: "qoder",

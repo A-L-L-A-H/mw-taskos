@@ -35,32 +35,100 @@ function buildUniversalSteeringContent(skillSource: string | null): string {
   ].join("\n");
 }
 
-function mergeJsonMcpServer(
+export interface McpServerSyncSpec {
+  readonly command: string;
+  readonly args: readonly string[];
+}
+
+function escapeTomlBasicString(value: string): string {
+  return value.replaceAll("\\", "\\\\").replaceAll("\"", "\\\"");
+}
+
+function formatTomlMcpSection(spec: McpServerSyncSpec): string {
+  const argsList = spec.args.map((a) => `"${escapeTomlBasicString(a)}"`).join(", ");
+  return [
+    "[mcp_servers.plan-taskos]",
+    `command = "${escapeTomlBasicString(spec.command)}"`,
+    `args = [${argsList}]`,
+  ].join("\n");
+}
+
+export function mergeJsonMcpServer(
   filePath: string,
-  serverSpec: { readonly command: string; readonly args: readonly string[] }
+  serverSpec: McpServerSyncSpec
 ): boolean {
   try {
     let parsed: Record<string, unknown> = {};
     if (existsSync(filePath)) {
-      const raw = readFileSync(filePath, "utf8").trim();
+      const raw = readFileSync(filePath, "utf8").replace(/^\uFEFF/, "").trim();
       if (raw) parsed = JSON.parse(raw) as Record<string, unknown>;
     }
     const existingServers = (parsed.mcpServers as Record<string, unknown> | undefined) ?? {};
-    if (existingServers["plan-taskos"]) {
+    const isClaudeConfig = filePath.toLowerCase().endsWith(".claude.json");
+    const desiredEntry: Record<string, unknown> = {
+      ...(isClaudeConfig ? { type: "stdio" } : {}),
+      command: serverSpec.command,
+      args: [...serverSpec.args],
+    };
+    const current = existingServers["plan-taskos"] as Record<string, unknown> | undefined;
+    if (
+      current &&
+      current.command === desiredEntry.command &&
+      JSON.stringify(current.args ?? []) === JSON.stringify(desiredEntry.args) &&
+      (!isClaudeConfig || current.type === "stdio")
+    ) {
       return false;
     }
     const next = {
       ...parsed,
       mcpServers: {
         ...existingServers,
-        "plan-taskos": {
-          command: serverSpec.command,
-          args: [...serverSpec.args],
-        },
+        "plan-taskos": desiredEntry,
       },
     };
     mkdirSync(dirname(filePath), { recursive: true });
     writeFileSync(filePath, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function mergeTomlMcpServer(
+  filePath: string,
+  serverSpec: McpServerSyncSpec
+): boolean {
+  try {
+    const raw = existsSync(filePath) ? readFileSync(filePath, "utf8").replace(/^\uFEFF/, "") : "";
+    const newline = raw.includes("\r\n") ? "\r\n" : "\n";
+    const desiredSection = formatTomlMcpSection(serverSpec).replaceAll("\n", newline);
+    const headerRegex = /^\[mcp_servers\.(?:"plan-taskos"|plan-taskos)\]\s*$/m;
+    const match = headerRegex.exec(raw);
+
+    let updated: string;
+    if (!match) {
+      const trimmed = raw.replace(/\s+$/, "");
+      updated = trimmed
+        ? `${trimmed}${newline}${newline}${desiredSection}${newline}`
+        : `${desiredSection}${newline}`;
+    } else {
+      const start = match.index;
+      const afterHeader = start + match[0].length;
+      const rest = raw.slice(afterHeader);
+      const nextHeaderMatch = /\r?\n\[[^\r\n]+\]/.exec(rest);
+      const end = nextHeaderMatch ? afterHeader + nextHeaderMatch.index + (nextHeaderMatch[0].startsWith("\r\n") ? 2 : 1) : raw.length;
+      const currentSection = raw.slice(start, end).trimEnd();
+      if (currentSection === desiredSection) {
+        return false;
+      }
+      const before = raw.slice(0, start);
+      const after = raw.slice(end);
+      updated = `${before}${desiredSection}${newline}${after ? (after.startsWith("\n") || after.startsWith("\r\n") ? "" : newline) + after : ""}`;
+    }
+
+    if (updated === raw) return false;
+    mkdirSync(dirname(filePath), { recursive: true });
+    writeFileSync(filePath, updated, "utf8");
     return true;
   } catch {
     return false;
@@ -158,7 +226,11 @@ export async function syncEcosystemSkillsAndSteering(options: {
   }
 
   for (const mcpPath of mcpTargets) {
-    mergeJsonMcpServer(mcpPath, options.mcpServerSpec);
+    if (mcpPath.toLowerCase().endsWith(".toml")) {
+      mergeTomlMcpServer(mcpPath, options.mcpServerSpec);
+    } else {
+      mergeJsonMcpServer(mcpPath, options.mcpServerSpec);
+    }
   }
 
   return {

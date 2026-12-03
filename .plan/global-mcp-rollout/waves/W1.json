@@ -1,0 +1,190 @@
+{
+    "schema_version":  "1.0.0",
+    "plan_id":  "global-mcp-rollout",
+    "wave_id":  "W1",
+    "title":  "Wave 1: Multi-Format MCP Sync \u0026 Verification",
+    "tasks":  [
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:global-mcp-rollout:W1/T01",
+                      "code":  "T01",
+                      "kind":  "task",
+                      "title":  "Add JSON upgrade and TOML MCP config sync",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "fast",
+                                        "risk_tier":  "R1",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "src/swarm/sync-manager.ts",
+                                                             "src/swarm/builtin-adapters.ts",
+                                                             "test/sync-manager-mcp.test.ts"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never overwrite unrelated mcpServers or TOML sections"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/global-mcp-rollout/specs/W1.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/global-mcp-rollout/ADR-001-global-mcp-rollout.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx vitest run --config test/vitest.config.ts test/sync-manager-mcp.test.ts",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "JSON and TOML MCP merging preserves existing entries and upgrades plan-taskos cleanly"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T01"
+                                      }
+                  },
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:global-mcp-rollout:W1/T02",
+                      "code":  "T02",
+                      "kind":  "task",
+                      "title":  "Use dynamic cwd in setup and roll out global MCP configs",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "fast",
+                                        "risk_tier":  "R1",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "src/cli-setup.ts"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never hardcode --repo in global MCP args synced to user agent configs"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+                                                       "T01"
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/global-mcp-rollout/specs/W1.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/global-mcp-rollout/ADR-001-global-mcp-rollout.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx tsc --noEmit -p tsconfig.check.json",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "Compiled binary installed and plan-taskos setup syncs global configs cleanly"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T02"
+                                      }
+                  },
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:global-mcp-rollout:W1/T03",
+                      "code":  "T03",
+                      "kind":  "task",
+                      "title":  "Verify stdio MCP tools/list and global agent configs",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "fast",
+                                        "risk_tier":  "R1",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "test/mcp-stdio-smoke.test.ts"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never leave invalid JSON or TOML in agent configs"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+                                                       "T02"
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/global-mcp-rollout/specs/W1.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/global-mcp-rollout/ADR-001-global-mcp-rollout.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx vitest run --config test/vitest.config.ts test/mcp-stdio-smoke.test.ts test/sync-manager-mcp.test.ts",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "MCP stdio tools/list returns Magpie and Mesh tools and global config files parse cleanly"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T03"
+                                      }
+                  }
+              ]
+}

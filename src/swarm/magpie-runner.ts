@@ -367,6 +367,12 @@ export function pruneToolHistory(messages: ChatMessage[]): void {
   }
 }
 
+function isEscapedAt(cmd: string, idx: number): boolean {
+  let backslashes = 0;
+  for (let k = idx - 1; k >= 0 && cmd[k] === "\\"; k--) backslashes++;
+  return backslashes % 2 === 1;
+}
+
 export function hasUnquotedShellAndAnd(cmd: string): boolean {
   let inSingle = false;
   let inDouble = false;
@@ -377,7 +383,7 @@ export function hasUnquotedShellAndAnd(cmd: string): boolean {
       inSingle = !inSingle;
       continue;
     }
-    if (ch === '"' && !inSingle && prev !== "\\" && prev !== "`") {
+    if (ch === '"' && !inSingle && !isEscapedAt(cmd, i) && prev !== "`") {
       inDouble = !inDouble;
       continue;
     }
@@ -498,19 +504,56 @@ function splitCommandSegments(tokens: string[]): string[][] {
   return segments;
 }
 
+const WRAPPER_BINS = new Set(["command", "env", "exec", "nohup", "nice", "timeout", "stdbuf", "sudo", "time"]);
+const WRAPPER_VALUE_FLAGS = new Set(["-u", "--unset", "-C", "--chdir", "-n", "-i", "-o", "-e", "-s", "-k"]);
+
+function unwrapSegmentCommand(seg: string[]): { cmdIndex: number; baseCmd: string } | null {
+  let idx = 0;
+  while (idx < seg.length) {
+    const tok = seg[idx];
+    if (tok.includes("=") && !tok.startsWith("-")) {
+      idx++;
+      continue;
+    }
+    const base = path.posix.basename(tok.replace(/\\/g, "/")).replace(/\.exe$/i, "").toLowerCase();
+    if (WRAPPER_BINS.has(base)) {
+      idx++;
+      while (idx < seg.length) {
+        const arg = seg[idx];
+        if (arg === "--") {
+          idx++;
+          break;
+        }
+        if (WRAPPER_VALUE_FLAGS.has(arg)) {
+          idx += 2;
+          continue;
+        }
+        if (base === "timeout" && /^\d+(?:\.\d+)?[smhd]?$/.test(arg)) {
+          idx++;
+          continue;
+        }
+        if (arg.startsWith("-") || (arg.includes("=") && !arg.startsWith("-"))) {
+          idx++;
+          continue;
+        }
+        break;
+      }
+      continue;
+    }
+    return { cmdIndex: idx, baseCmd: base };
+  }
+  return null;
+}
+
 /**
  * Check if a tokenized command contains a push/PR operation
  * by examining the argv tokens across all chained command segments.
  */
 function containsPushOperation(tokens: string[]): boolean {
   for (const seg of splitCommandSegments(tokens)) {
-    let cmdIndex = 0;
-    while (cmdIndex < seg.length && seg[cmdIndex].includes("=") && !seg[cmdIndex].startsWith("-")) {
-      cmdIndex++;
-    }
-    if (cmdIndex >= seg.length) continue;
-
-    const baseCmd = path.posix.basename(seg[cmdIndex].replace(/\\/g, "/")).replace(/\.exe$/i, "").toLowerCase();
+    const unwrapped = unwrapSegmentCommand(seg);
+    if (!unwrapped) continue;
+    const { cmdIndex, baseCmd } = unwrapped;
     if (baseCmd === "git") {
       for (let i = cmdIndex + 1; i < seg.length; i++) {
         if (seg[i] === "push") return true;
@@ -532,14 +575,9 @@ function containsPushOperation(tokens: string[]): boolean {
  */
 function containsBroadStageOperation(tokens: string[]): boolean {
   for (const seg of splitCommandSegments(tokens)) {
-    let cmdIndex = 0;
-    while (cmdIndex < seg.length && seg[cmdIndex].includes("=") && !seg[cmdIndex].startsWith("-")) {
-      cmdIndex++;
-    }
-    if (cmdIndex >= seg.length) continue;
-
-    const baseCmd = path.posix.basename(seg[cmdIndex].replace(/\\/g, "/")).replace(/\.exe$/i, "").toLowerCase();
-    if (baseCmd !== "git") continue;
+    const unwrapped = unwrapSegmentCommand(seg);
+    if (!unwrapped || unwrapped.baseCmd !== "git") continue;
+    const { cmdIndex } = unwrapped;
 
     for (let i = cmdIndex + 1; i < seg.length; i++) {
       if (seg[i] === "add") {
@@ -638,7 +676,7 @@ function containsShellBypassOrAlias(cmd: string, tokens: string[], allowPush: bo
       inSingle = !inSingle;
       continue;
     }
-    if (ch === '"' && !inSingle && cmd[i - 1] !== "\\") {
+    if (ch === '"' && !inSingle && !isEscapedAt(cmd, i)) {
       inDouble = !inDouble;
       continue;
     }
@@ -653,13 +691,13 @@ function containsShellBypassOrAlias(cmd: string, tokens: string[], allowPush: bo
   }
 
   for (const seg of splitCommandSegments(tokens)) {
-    let cmdIndex = 0;
-    while (cmdIndex < seg.length && seg[cmdIndex].includes("=") && !seg[cmdIndex].startsWith("-")) {
-      cmdIndex++;
+    const unwrapped = unwrapSegmentCommand(seg);
+    if (!unwrapped) continue;
+    const { cmdIndex, baseCmd } = unwrapped;
+    const rawCmdTok = seg[cmdIndex] ?? "";
+    if (rawCmdTok.includes("$") || rawCmdTok.includes("%")) {
+      return "BLOCKED: variable expansion in command position is forbidden.";
     }
-    if (cmdIndex >= seg.length) continue;
-
-    const baseCmd = path.posix.basename(seg[cmdIndex].replace(/\\/g, "/")).replace(/\.exe$/i, "").toLowerCase();
     if (baseCmd === "eval") {
       return "BLOCKED: shell `eval` is forbidden.";
     }
@@ -669,6 +707,7 @@ function containsShellBypassOrAlias(cmd: string, tokens: string[], allowPush: bo
     if (baseCmd === "git" || baseCmd === "gh") {
       let gitSubcmd: string | null = null;
       let skipNext = false;
+      const subArgs: string[] = [];
       for (let i = cmdIndex + 1; i < seg.length; i++) {
         const arg = seg[i];
         if (/\$\{?[A-Za-z_][A-Za-z0-9_]*\}?/.test(arg) && !/^\$LASTEXITCODE$/i.test(arg)) {
@@ -678,17 +717,27 @@ function containsShellBypassOrAlias(cmd: string, tokens: string[], allowPush: bo
           if (/^alias(\.|=|$)/i.test(arg)) {
             return "BLOCKED: git alias definitions/overrides are forbidden.";
           }
-          if (skipNext) {
-            skipNext = false;
-            continue;
+          if (!gitSubcmd) {
+            if (skipNext) {
+              skipNext = false;
+              continue;
+            }
+            if (GIT_VALUE_FLAGS.has(arg)) {
+              skipNext = true;
+              continue;
+            }
+            if (arg.startsWith("-")) continue;
+            gitSubcmd = arg;
+          } else {
+            subArgs.push(arg);
           }
-          if (GIT_VALUE_FLAGS.has(arg)) {
-            skipNext = true;
-            continue;
-          }
-          if (arg.startsWith("-")) continue;
-          if (!gitSubcmd) gitSubcmd = arg;
         }
+      }
+      if (baseCmd === "git" && gitSubcmd === "reset" && subArgs.some((a) => a === "--hard")) {
+        return "BLOCKED: destructive `git reset --hard` is forbidden.";
+      }
+      if (baseCmd === "git" && gitSubcmd === "clean" && subArgs.some((a) => /^-[a-zA-Z]*f/.test(a) || a === "--force")) {
+        return "BLOCKED: destructive `git clean -f` is forbidden.";
       }
       if (baseCmd === "git" && !allowPush && gitSubcmd && gitSubcmd !== "push" && !SAFE_GIT_SUBCOMMANDS.has(gitSubcmd)) {
         return `BLOCKED: git subcommand '${gitSubcmd}' is not allowlisted when allow_push=false.`;
@@ -708,7 +757,7 @@ function findOutsideRedirectionTarget(cwd: string, cmd: string, ownerFiles?: rea
       inSingle = !inSingle;
       continue;
     }
-    if (ch === '"' && !inSingle && cmd[i - 1] !== "\\") {
+    if (ch === '"' && !inSingle && !isEscapedAt(cmd, i)) {
       inDouble = !inDouble;
       continue;
     }
