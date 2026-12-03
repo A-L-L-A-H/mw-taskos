@@ -5,6 +5,7 @@
 @import './styles/shell.css';
 @import './styles/command-palette.css';
 @import './styles/riot-theme.css';
+@import './styles/riot-stage.css';
 
 *,
 *::before,
