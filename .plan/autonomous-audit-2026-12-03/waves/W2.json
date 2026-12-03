@@ -1,0 +1,331 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "autonomous-audit-2026-12-03",
+  "wave_id": "W2",
+  "title": "Gelombang 2: Kontrak & Penjaga",
+  "tasks": [
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W2/T-04",
+      "code": "T-04",
+      "kind": "task",
+      "title": "Validasi argumen MCP",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "src/mcp/tools.ts",
+          "src/mcp/stdio-server.ts",
+          "tests/mcp-hardening.test.ts"
+        ],
+        "owner_globs": [
+          "tests/mcp-server.test.ts"
+        ],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run test -- tests/mcp-hardening.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "plan_dag tanpa plan_id return -32602",
+          "plan_dag dengan plan_id valid sukses",
+          "Assertion lenient diubah ke penolakan"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-04"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W2/T-16",
+      "code": "T-16",
+      "kind": "task",
+      "title": "Konfirmasi exec verify CLI",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "src/cli.ts",
+          "src/runner/scope-gate.ts",
+          "tests/cli-e2e.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run test -- tests/cli-e2e.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "Flag --yes dan opsi allowExec",
+          "Prompt persetujuan sebelum eksekusi pertama",
+          "--json tanpa --yes gagal cepat"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-16"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W2/T-13",
+      "code": "T-13",
+      "kind": "task",
+      "title": "Linter sungguhan",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "eslint.config.mjs",
+          "package.json",
+          ".github/workflows/ci.yml"
+        ],
+        "owner_globs": [
+          "tests/lint.test.ts"
+        ],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run lint",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "ESLint flat config + typescript-eslint",
+          "no-unused-vars, no-floating-promises, no-console (kecuali CLI)",
+          "lint terpisah dari typecheck",
+          "CI menjalankan lint",
+          "Aturan Button variant=destructive harus ConfirmDialog"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-13"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W2/T-19",
+      "code": "T-19",
+      "kind": "task",
+      "title": "Gate performa CI",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "scripts/verify/smoke-and-bench.mjs",
+          ".github/workflows/ci.yml"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run verify:smoke -- --assert",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "Mode --assert dengan ambang: snapshot p50 < 100ms, healthz p50 < 5ms, entry JS < 600KB",
+          "CI ubuntu saja",
+          "Artefak bench di-upload"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-19"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W2/T-18b",
+      "code": "T-18b",
+      "kind": "task",
+      "title": "Koreksi dokumentasi D1/Turso",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "README.md"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run test",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "README tidak menyiratkan D1/Turso dipilih dari CLI",
+          "Sebagai adapter internal untuk embedding"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-18b"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W2/T-22",
+      "code": "T-22",
+      "kind": "task",
+      "title": "Dokumentasi runtime",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "README.md"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run test",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "README states Bun recommended",
+          "Node 24-26 target with node:sqlite experimental note"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-22"
+      }
+    }
+  ]
+}

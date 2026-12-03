@@ -1,0 +1,168 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "autonomous-audit-2026-12-03",
+  "wave_id": "W1",
+  "title": "Gelombang 1: Integritas Internal",
+  "tasks": [
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W1/T-25",
+      "code": "T-25",
+      "kind": "task",
+      "title": "Proof chain untuk dependensi skipped/cancelled",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "src/runner/proof-runner/collect-parent-proofs.ts",
+          "src/brain/merkle-dag.ts",
+          "tests/merkle-dag.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run test -- tests/merkle-dag.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "Accept skipped",
+          "Reject sentinel tampering",
+          "Collector dan verifier keduanya diubah"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-25"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W1/T-10",
+      "code": "T-10",
+      "kind": "task",
+      "title": "Readiness DAG sadar lease/dirty",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "src/core/dag.ts",
+          "src/mcp/tools.ts",
+          "src/cli.ts"
+        ],
+        "owner_globs": [
+          "tests/merkle-dag.test.ts"
+        ],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run test -- tests/merkle-dag.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "Task dengan file dipegang agent lain tidak di frontier",
+          "Tidak ada variabel _ yang tidak terpakai"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-10"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W1/T-12",
+      "code": "T-12",
+      "kind": "task",
+      "title": "Buang job Docker mati",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          ".github/workflows/release.yml"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run test",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "Job container dihapus",
+          "SBOM repo-wide dihapus"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-12"
+      }
+    }
+  ]
+}

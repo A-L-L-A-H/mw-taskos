@@ -1,0 +1,420 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "autonomous-audit-2026-12-03",
+  "wave_id": "W0",
+  "title": "Wave 0",
+  "tasks": [
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W0/T-17",
+      "code": "T-17",
+      "kind": "task",
+      "title": "CSS Activity View + guard stylesheet + konsolidasi test",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/styles.css",
+          "scripts/ci/check-orphan-css.mjs",
+          ".github/workflows/ci.yml"
+        ],
+        "owner_globs": [
+          "test/*.test.ts",
+          "tests/*.test.ts",
+          "vitest.config.ts",
+          "test/vitest.config.ts",
+          "tsconfig.check.json"
+        ],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W0.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "node scripts/ci/check-orphan-css.mjs",
+            "expected_exit_code": 0
+          },
+          {
+            "cmd": "bun run ui:build",
+            "expected_exit_code": 0
+          },
+          {
+            "cmd": "Select-String -Path ui\\\\dist\\\\assets\\\\*.css -Pattern 'riot-canvas|riot-stage-root'",
+            "expected_exit_code": 0
+          },
+          {
+            "cmd": "bun run test",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "ui/dist/assets/*.css mengandung riot-canvas dan riot-stage-root",
+          "Guard gagal jika riot-stage.css dihapus",
+          "Total file test tetap 45",
+          "bun run test, ui:build, build-guard lulus"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-17",
+        "evidence_ref": ".plan/autonomous-audit-2026-12-03/evidence/T-17.proof.json"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W0/T-26",
+      "code": "T-26",
+      "kind": "task",
+      "title": "Seragamkan konfirmasi destruktif UI",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/components/views/CommandView.tsx",
+          "ui/src/components/command-view/AgentsLeases.tsx",
+          "ui/src/components/views/SwarmView.tsx"
+        ],
+        "owner_globs": [
+          "ui/src/components/panels/OperationsDialogs.tsx",
+          "tests/obs/obs-ui.test.ts"
+        ],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W0.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run test -- tests/obs/obs-ui.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "Klik Release, Kill worker, Reap expired selalu menampilkan dialog",
+          "Cancel tidak mengirim request",
+          "Tidak ada perubahan endpoint lain"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-26"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W0/T-27",
+      "code": "T-27",
+      "kind": "task",
+      "title": "Sambungkan tombol Probe AI",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "ui/src/components/views/IntelligenceView.tsx",
+          "ui/src/components/observatory-shell/TabPanels.tsx",
+          "ui/src/components/observatory-shell/ObservatoryShell.tsx"
+        ],
+        "owner_globs": [
+          "tests/obs/obs-ui.test.ts"
+        ],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W0.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run test -- tests/obs/obs-ui.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "Assertion onProbeAi tersambung ke retryAi"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-27"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W0/T-03",
+      "code": "T-03",
+      "kind": "task",
+      "title": "Mirror lease setelah reap dan force-release",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "src/runner/lease-manager.ts",
+          "src/server/observatory-routes-agent.ts",
+          "tests/lease-lock.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W0.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run test -- tests/lease-lock.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "Claim -> reap membuat .leases.local.json tidak memuat lease terhapus",
+          "Force-release menyegarkan mirror",
+          "Tidak ada catch kosong di lease-manager.ts"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-03"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W0/T-02",
+      "code": "T-02",
+      "kind": "task",
+      "title": "Versi tunggal kanonik 1.2.0",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "package.json",
+          "release-please-config.json",
+          "scripts/build/sync-version.mjs"
+        ],
+        "owner_globs": [
+          "src/core/version.ts",
+          "src/server/observatory-routes-core.ts",
+          "src/mcp/stdio-server.ts",
+          "src/cli.ts",
+          "tests/version-consistency.test.ts"
+        ],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W0.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "node dist/cli.js --version",
+            "expected_exit_code": 0
+          },
+          {
+            "cmd": "bun run test -- tests/version-consistency.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "plan-taskos --version shows 1.2.0",
+          "healthz dan MCP initialize melaporkan 1.2.0",
+          "Schema/document version 1.0.0 tidak diubah"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-02"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W0/T-11",
+      "code": "T-11",
+      "kind": "task",
+      "title": "SHA-pin seluruh action",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          ".github/workflows/release.yml",
+          "scripts/ci/check-pinned-actions.mjs",
+          ".github/workflows/ci.yml"
+        ],
+        "owner_globs": [
+          "docs/release/KNOWN_ISSUES.md"
+        ],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W0.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "node scripts/ci/check-pinned-actions.mjs",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "total=12 pinned=12 unpinned=0",
+          "Guard gagal pada fixture @v4",
+          "Semua SHA dari git ls-remote"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-11"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W0/T-15",
+      "code": "T-15",
+      "kind": "task",
+      "title": "AGENTS.md",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          "AGENTS.md",
+          "tests/agent-config.test.ts",
+          "README.md"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/autonomous-audit-2026-12-03/specs/W0.md"
+        ],
+        "adr_files": [
+          ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run test -- tests/agent-config.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "AGENTS.md terbuat dengan struktur repo, komando wajib, aturan kepemilikan file",
+          "README menautkan ke AGENTS.md"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-15"
+      }
+    }
+  ]
+}

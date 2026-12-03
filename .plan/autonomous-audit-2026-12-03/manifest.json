@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "autonomous-audit-2026-12-03",
+  "title": "Autonomous Audit Implementation",
+  "repo": {
+    "org": "local",
+    "name": "repo",
+    "target_branch": "main"
+  },
+  "adr_file": ".plan/autonomous-audit-2026-12-03/ADR-001-autonomous-audit-2026-12-03.md",
+  "execution_policy": {
+    "max_attempts_per_task": 3,
+    "default_model_tier": "fast",
+    "escalation_chain": [
+      "fast",
+      "standard",
+      "deep",
+      "human"
+    ],
+    "require_clean_scope": true,
+    "auto_commit": false
+  },
+  "projections": {
+    "github_fold_mode": "wave",
+    "taskos_project": "autonomous-audit-2026-12-03",
+    "orm_project_code": "autonomous-audit-2026-12-03"
+  },
+  "waves": [
+    {
+      "id": "W0",
+      "title": "Wave 0",
+      "wave_file": ".plan/autonomous-audit-2026-12-03/waves/W0.json",
+      "depends_on": []
+    },
+    {
+      "id": "W1",
+      "title": "Gelombang 1: Integritas Internal",
+      "wave_file": ".plan/autonomous-audit-2026-12-03/waves/W1.json",
+      "spec_file": ".plan/autonomous-audit-2026-12-03/specs/W1.md",
+      "depends_on": []
+    },
+    {
+      "id": "W2",
+      "title": "Gelombang 2: Kontrak & Penjaga",
+      "wave_file": ".plan/autonomous-audit-2026-12-03/waves/W2.json",
+      "spec_file": ".plan/autonomous-audit-2026-12-03/specs/W2.md",
+      "depends_on": []
+    }
+  ],
+  "documents": []
+}
