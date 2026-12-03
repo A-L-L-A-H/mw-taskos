@@ -2,7 +2,7 @@
  * Unified Owner & AI Agent Onboarding (`plan-taskos setup`) and OS Autostart Service CLI (`plan-taskos service`).
  */
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { openBrowserUrl } from "./cli-commands-serve.js";
@@ -16,6 +16,7 @@ import {
   isCompiledBinary,
   renderSystemdUnit,
   resolveServiceSpec,
+  renderWindowsLauncherVbs,
   stopObservatoryDaemon,
   uninstallAutostartService,
 } from "./server/service-manager.js";
@@ -114,6 +115,22 @@ async function ensureDaemonRunning(options: {
   if (await waitForHealth(url, 1)) {
     return { ok: true, alreadyRunning: true, url };
   }
+
+  const spec = resolveServiceSpec({ host: options.host, port: options.port, repoRoot: options.repoRoot, cliEntryPath: options.cliEntryPath });
+  
+  if (process.platform === "win32") {
+    // On Windows, use the VBS launcher which properly detaches
+    const vbsPath = join(defaultTaskosHomeDir(), "observatory-launcher.vbs");
+    const vbsContent = renderWindowsLauncherVbs(spec);
+    mkdirSync(dirname(vbsPath), { recursive: true });
+    writeFileSync(vbsPath, vbsContent, "utf8");
+    
+    spawnSync("wscript.exe", ["//B", "//Nologo", vbsPath], { windowsHide: true });
+    
+    const ready = await waitForHealth(url, 30);
+    return { ok: ready, alreadyRunning: false, url };
+  }
+
   const args = isCompiledBinary()
     ? ["serve", "--host", options.host, "--port", String(options.port), "--repo", options.repoRoot]
     : [

@@ -56,12 +56,18 @@ import {
 import { handleDetailRoute, handlePlanInit, handlePlanReindex } from "./observatory-routes-detail.js";
 import {
   handleSwarmAdd,
+  handleSwarmJobs,
   handleSwarmKill,
   handleSwarmMonitor,
   handleSwarmPost,
   handleSwarmSnapshot,
   handleSwarmTitle,
 } from "./observatory-routes-swarm.js";
+import {
+  handleMeshAnnounce,
+  handleMeshPost,
+  handleMeshSnapshot,
+} from "./observatory-routes-mesh.js";
 import {
   defaultConfigPath,
   readWorkspaceConfig,
@@ -509,11 +515,15 @@ function buildRoutes(configPath: string): ReadonlyMap<string, RouteHandler> {
     ["POST /api/leases/reap", async (req, res, _url, ctx) => handleLeasesReap(req, res, ctx.state, ctx.broadcast)],
     ["POST /api/agents/sync", async (req, res, _url, ctx) => handleAgentsSync(req, res, ctx.state, ctx.broadcast)],
     ["GET /api/swarm", (_req, res, _url, ctx) => handleSwarmSnapshot(res, ctx.state)],
+    ["GET /api/swarm/jobs", (_req, res, url) => handleSwarmJobs(url, res)],
     ["POST /api/swarm/title", async (req, res, _url, ctx) => handleSwarmTitle(req, res, ctx.state, ctx.broadcast)],
     ["POST /api/swarm/add", async (req, res, _url, ctx) => handleSwarmAdd(req, res, ctx.state, ctx.broadcast)],
     ["POST /api/swarm/post", async (req, res, _url, ctx) => handleSwarmPost(req, res, ctx.state, ctx.broadcast)],
     ["POST /api/swarm/monitor", async (_req, res, _url, ctx) => handleSwarmMonitor(res, ctx.state, ctx.broadcast)],
     ["POST /api/swarm/kill", async (req, res, _url, ctx) => handleSwarmKill(req, res, ctx.state, ctx.broadcast)],
+    ["GET /api/mesh", async (_req, res, url) => handleMeshSnapshot(url, res)],
+    ["POST /api/mesh/announce", async (req, res, _url, ctx) => handleMeshAnnounce(req, res, ctx.state, ctx.broadcast)],
+    ["POST /api/mesh/post", async (req, res, _url, ctx) => handleMeshPost(req, res, ctx.state, ctx.broadcast)],
     ["POST /api/plans/init", async (req, res, _url, ctx) => handlePlanInit(req, res, ctx.state, ctx.broadcast)],
   ]);
 }

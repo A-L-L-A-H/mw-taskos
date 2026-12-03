@@ -21,6 +21,8 @@ import { completeMicroTask, recordMicroTaskFailure } from "../runner/proof-runne
 import { executeVerifyCommands } from "../runner/scope-gate.js";
 import { runNonRemSleepConsolidation } from "../brain/episodic-memory.js";
 import { SWARM_MCP_TOOLS, SWARM_TOOL_HANDLERS } from "./swarm-tools.js";
+import { MESH_MCP_TOOLS, MESH_TOOL_HANDLERS } from "./mesh-tools.js";
+import { MAGPIE_MCP_TOOLS, MAGPIE_TOOL_HANDLERS } from "./magpie-tools.js";
 import type { LoadedPlanBundle, PlanTaskIR } from "../core/types.js";
 import { reconcilePlan } from "../reconciliation/index.js";
 
@@ -173,6 +175,8 @@ export const MCP_TOOLS: readonly McpToolSchema[] = [
     requiresWrite: true,
   },
   ...SWARM_MCP_TOOLS,
+  ...MESH_MCP_TOOLS,
+  ...MAGPIE_MCP_TOOLS,
 ];
 
 // ---------------------------------------------------------------------------
@@ -307,7 +311,9 @@ export const TOOL_HANDLERS: Readonly<Record<string, ToolHandler>> = {
     const results = await executeVerifyCommands(
       task.verification.commands.map((c) => ({
         cmd: c.cmd,
+        ...(c.cwd !== undefined ? { cwd: c.cwd } : {}),
         expectedExitCode: c.expected_exit_code ?? 0,
+        ...(c.expected_output !== undefined ? { expectedOutput: c.expected_output } : {}),
       })),
       { cwd: ctx.repoRoot }
     );
@@ -354,6 +360,8 @@ export const TOOL_HANDLERS: Readonly<Record<string, ToolHandler>> = {
     return runNonRemSleepConsolidation(ctx.store);
   },
   ...SWARM_TOOL_HANDLERS,
+  ...MESH_TOOL_HANDLERS,
+  ...MAGPIE_TOOL_HANDLERS,
 };
 
 /**

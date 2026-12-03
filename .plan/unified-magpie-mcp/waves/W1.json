@@ -1,0 +1,140 @@
+{
+    "schema_version":  "1.0.0",
+    "plan_id":  "unified-magpie-mcp",
+    "wave_id":  "W1",
+    "title":  "Wave 1: Core Magpie Runner and Job Manager",
+    "tasks":  [
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:unified-magpie-mcp:W1/T01",
+                      "code":  "T01",
+                      "kind":  "task",
+                      "title":  "Add Magpie background job manager and HTTP client",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "deep",
+                                        "risk_tier":  "R1",
+                                        "attempts":  1
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "src/swarm/magpie-jobs.ts",
+                                                             "test/magpie-jobs.test.ts"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never edit files outside owner_files",
+                                                        "Never store API keys in job logs"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/unified-magpie-mcp/specs/W1.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/unified-magpie-mcp/ADR-001-unified-magpie-mcp.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx vitest run --config test/vitest.config.ts test/magpie-jobs.test.ts",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "startMagpieJob creates a job id and transitions from running to done or error",
+                                                                       "cancelMagpieJob aborts the AbortController signal and marks status cancelled",
+                                                                       "getMagpieJobStatus bounds progress entries to at most 50 lines",
+                                                                       "callMagpieRouter targets 127.0.0.1:3425/v1 by default and honors custom baseUrl",
+                                                                       "test/magpie-jobs.test.ts exits 0"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T01"
+                                      }
+                  },
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:unified-magpie-mcp:W1/T02",
+                      "code":  "T02",
+                      "kind":  "task",
+                      "title":  "Implement tool-calling Magpie runner with scope-gate and mesh",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "deep",
+                                        "risk_tier":  "R2",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "src/swarm/magpie-runner.ts",
+                                                             "test/magpie-runner.test.ts"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never edit files outside owner_files",
+                                                        "Never permit git add -A or git push without allow_push=true"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+                                                       "T01"
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/unified-magpie-mcp/specs/W1.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/unified-magpie-mcp/ADR-001-unified-magpie-mcp.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx vitest run --config test/vitest.config.ts test/magpie-runner.test.ts",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "runMagpieAgent reuses checkOwnerFileScope with baselineDirtyFiles captured at start",
+                                                                       "runMagpieAgent announces working and idle presence directly via mesh-store",
+                                                                       "pruneToolHistory keeps 40 latest messages intact below 320000 total chars",
+                                                                       "read_file tool returns up to 600 lines and 32000 chars with line totals",
+                                                                       "test/magpie-runner.test.ts exits 0"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T02"
+                                      }
+                  }
+              ]
+}

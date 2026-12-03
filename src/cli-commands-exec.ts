@@ -26,6 +26,7 @@ import { blockTask, completeMicroTask, recordMicroTaskFailure } from "./runner/p
 import type { LoadedPlanBundle, PlanTaskIR } from "./core/types.js";
 import type { ParsedArgs } from "./cli.js";
 import { formatLintText } from "./cli-help.js";
+import { registerWorkspacePath } from "./server/workspace-registry.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -176,6 +177,11 @@ export async function cmdReindex(repoRoot: string, json: boolean): Promise<void>
   const store = await openStoreFor(repoRoot);
   try {
     const result = await reindexBrainFromRepo(store, repoRoot);
+    try {
+      registerWorkspacePath(repoRoot);
+    } catch {
+      // Best-effort workspace registration must never fail reindex.
+    }
     out(
       json ? result : `reindexed ${result.nodeCount} nodes / ${result.edgeCount} edges in ${result.durationMs}ms`,
       json
@@ -301,7 +307,12 @@ export async function cmdVerify(repoRoot: string, args: ParsedArgs, json: boolea
   if (!taskId) fail("verify requires <task-id>");
   const { task } = await findTask(repoRoot, args.flags.plan as string | undefined, taskId);
   const results = await executeVerifyCommands(
-    task.verification.commands.map((c) => ({ cmd: c.cmd, expectedExitCode: c.expected_exit_code })),
+    task.verification.commands.map((c) => ({
+      cmd: c.cmd,
+      ...(c.cwd !== undefined ? { cwd: c.cwd } : {}),
+      expectedExitCode: c.expected_exit_code,
+      ...(c.expected_output !== undefined ? { expectedOutput: c.expected_output } : {}),
+    })),
     { cwd: repoRoot }
   );
   const ok = results.every((r) => r.exitCode === r.expectedExitCode);

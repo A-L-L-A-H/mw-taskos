@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "unified-magpie-mcp",
+  "title": "Unified Global Magpie Runner MCP and Subject Agent Adapter",
+  "repo": {
+    "org": "A-L-L-A-H",
+    "name": "mw-taskos",
+    "target_branch": "main"
+  },
+  "adr_file": ".plan/unified-magpie-mcp/ADR-001-unified-magpie-mcp.md",
+  "execution_policy": {
+    "max_attempts_per_task": 3,
+    "default_model_tier": "standard",
+    "escalation_chain": ["fast", "standard", "deep", "human"],
+    "require_clean_scope": true,
+    "auto_commit": false,
+    "model_routing": {
+      "fast": "tier:fast",
+      "standard": "tier:standard",
+      "deep": "tier:deep"
+    }
+  },
+  "projections": {
+    "github_fold_mode": "wave",
+    "taskos_project": "unified-magpie-mcp",
+    "orm_project_code": "unified-magpie-mcp"
+  },
+  "waves": [
+    {
+      "id": "W1",
+      "title": "Wave 1: Core Magpie Runner and Job Manager",
+      "wave_file": ".plan/unified-magpie-mcp/waves/W1.json",
+      "spec_file": ".plan/unified-magpie-mcp/specs/W1.md",
+      "depends_on": []
+    },
+    {
+      "id": "W2",
+      "title": "Wave 2: Subswarm Scheduler and Hostile Diff Audit",
+      "wave_file": ".plan/unified-magpie-mcp/waves/W2.json",
+      "spec_file": ".plan/unified-magpie-mcp/specs/W2.md",
+      "depends_on": ["W1"]
+    },
+    {
+      "id": "W3",
+      "title": "Wave 3: Unified Global MCP Tools and Observatory Telemetry",
+      "wave_file": ".plan/unified-magpie-mcp/waves/W3.json",
+      "spec_file": ".plan/unified-magpie-mcp/specs/W3.md",
+      "depends_on": ["W2"]
+    },
+    {
+      "id": "W4",
+      "title": "Wave 4: Global Skill Consolidation and Subject Agent Adapter",
+      "wave_file": ".plan/unified-magpie-mcp/waves/W4.json",
+      "spec_file": ".plan/unified-magpie-mcp/specs/W4.md",
+      "depends_on": ["W3"]
+    }
+  ],
+  "documents": []
+}

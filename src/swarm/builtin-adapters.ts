@@ -197,7 +197,26 @@ export const BUILTIN_AGENT_ADAPTERS: readonly AgentAdapterSpec[] = [
     processNeedles: ["ollama"],
     detectRelPaths: [".ollama"],
   },
+  {
+    id: "subject-agent",
+    name: "The Subject Built-in Agent",
+    category: "cli",
+    processNeedles: ["thesubject", "subject"],
+    detectRelPaths: [".thesubject"],
+  },
 ];
+
+export function buildSubjectAgentArgs(options: {
+  readonly cwd: string;
+  readonly prompt: string;
+  readonly modelTier?: "fast" | "standard" | "deep" | "human";
+}): string[] {
+  const args = ["agent", "run", "--cwd", options.cwd, "--prompt", options.prompt, "--json"];
+  if (options.modelTier && options.modelTier !== "human") {
+    args.push("--tier", options.modelTier);
+  }
+  return args;
+}
 
 export function extraAppDataHints(id: string): string[] {
   if (id === "kiro") {

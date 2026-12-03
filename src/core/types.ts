@@ -143,6 +143,7 @@ export interface TaskKnowledge {
 
 export interface VerifyCommandIR {
   readonly cmd: string;
+  readonly cwd?: string;
   readonly expected_exit_code?: number;
   readonly expected_output?: string;
 }

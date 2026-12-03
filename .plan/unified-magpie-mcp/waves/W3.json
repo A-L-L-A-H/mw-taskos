@@ -1,0 +1,141 @@
+{
+    "schema_version":  "1.0.0",
+    "plan_id":  "unified-magpie-mcp",
+    "wave_id":  "W3",
+    "title":  "Wave 3: Unified Global MCP Tools and Observatory Telemetry",
+    "tasks":  [
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:unified-magpie-mcp:W3/T05",
+                      "code":  "T05",
+                      "kind":  "task",
+                      "title":  "Expose unified Magpie runner tools on plan-taskos MCP server",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "standard",
+                                        "risk_tier":  "R2",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "src/mcp/magpie-tools.ts",
+                                                             "src/mcp/tools.ts",
+                                                             "test/mcp-magpie-tools.test.ts"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never edit files outside owner_files",
+                                                        "Never expose write execution tools when --allow-write is false"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+                                                       "T03",
+                                                       "T04"
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/unified-magpie-mcp/specs/W3.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/unified-magpie-mcp/ADR-001-unified-magpie-mcp.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx vitest run --config test/vitest.config.ts test/mcp-magpie-tools.test.ts",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "MCP_TOOLS registers swarm_agent_run, swarm_subswarm, swarm_audit_diff, swarm_job_status, swarm_job_cancel, and swarm_models",
+                                                                       "Execution tools require ctx.allowWrite=true via callTool permission guard",
+                                                                       "Status and model listing tools remain callable in read-only mode",
+                                                                       "test/mcp-magpie-tools.test.ts exits 0"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T05"
+                                      }
+                  },
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:unified-magpie-mcp:W3/T06",
+                      "code":  "T06",
+                      "kind":  "task",
+                      "title":  "Expose live Magpie runner job telemetry on Observatory HTTP API",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "standard",
+                                        "risk_tier":  "R1",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "src/server/observatory-routes-swarm.ts",
+                                                             "src/server/observatory-server.ts",
+                                                             "test/observatory-jobs.test.ts"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never edit files outside owner_files",
+                                                        "Never weaken loopback-only host checks"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+                                                       "T05"
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/unified-magpie-mcp/specs/W3.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/unified-magpie-mcp/ADR-001-unified-magpie-mcp.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx vitest run --config test/vitest.config.ts test/observatory-jobs.test.ts",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "GET /api/swarm/jobs returns JSON list of active and recent Magpie runner jobs",
+                                                                       "GET /api/swarm/jobs supports jobId query parameter with 404 on unknown id",
+                                                                       "Non-loopback Host headers continue receiving HTTP 403",
+                                                                       "test/observatory-jobs.test.ts exits 0"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T06"
+                                      }
+                  }
+              ]
+}

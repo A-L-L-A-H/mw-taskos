@@ -123,6 +123,8 @@ export async function syncEcosystemSkillsAndSteering(options: {
   }
 
   if (options.skillSource) {
+    const extraSkillDir = join(options.skillSource, "universal-swarm");
+    const hasExtraSkill = existsSync(join(extraSkillDir, "SKILL.md"));
     for (const dest of skillTargets) {
       try {
         // A previous run (or another tool) may have left a *file* at the skill path.
@@ -132,6 +134,13 @@ export async function syncEcosystemSkillsAndSteering(options: {
         }
         mkdirSync(dirname(dest), { recursive: true });
         cpSync(options.skillSource, dest, { recursive: true, force: true });
+        if (hasExtraSkill) {
+          const siblingDest = join(dirname(dest), "universal-swarm");
+          if (existsSync(siblingDest) && !lstatSync(siblingDest).isDirectory()) {
+            rmSync(siblingDest, { force: true });
+          }
+          cpSync(extraSkillDir, siblingDest, { recursive: true, force: true });
+        }
       } catch {
         // One unwritable target must never abort the whole sync.
       }

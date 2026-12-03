@@ -651,6 +651,32 @@ export function loadOrScanRegistry(
   return scanned;
 }
 
+export function registerWorkspacePath(
+  repoRoot: string,
+  registryPath = defaultRegistryPath()
+): WorkspaceRegistryEntry | null {
+  const abs = resolve(repoRoot);
+  const nowIso = new Date().toISOString();
+  const entry = classifyDir(abs, nowIso);
+  if (!entry) return null;
+
+  let existing: WorkspaceRegistry = { schemaVersion: "1.0.0", updatedAt: nowIso, entries: [] };
+  if (existsSync(registryPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(registryPath, "utf8")) as WorkspaceRegistry;
+      if (parsed && Array.isArray(parsed.entries)) existing = parsed;
+    } catch {
+      // Overwrite corrupted registry.
+    }
+  }
+
+  const key = canonicalPathKey(abs);
+  const filtered = existing.entries.filter((e) => canonicalPathKey(resolve(e.path)) !== key);
+  const entries = [entry, ...filtered].sort((a, b) => b.score - a.score || a.path.localeCompare(b.path));
+  saveRegistry({ schemaVersion: "1.0.0", updatedAt: nowIso, entries }, registryPath);
+  return entry;
+}
+
 export function pickDefaultWorkspace(registry: WorkspaceRegistry, explicitRepo?: string): string {
   if (explicitRepo) return resolve(explicitRepo);
   const cwd = resolve(process.cwd());
