@@ -95,6 +95,10 @@ jobs:
         run: |
           if grep -q '"test"' package.json; then bun run test; else bun test; fi
 
+      - name: Check pinned actions
+        shell: bash
+        run: node scripts/ci/check-pinned-actions.mjs
+
       - name: Check orphan CSS
         shell: bash
         run: node scripts/ci/check-orphan-css.mjs
