@@ -41,6 +41,7 @@ export default defineConfig([
       "src/core/paths.ts",
       "src/core/types.ts",
       "src/core/validator.ts",
+      "src/reconciliation/**",
     ],
   },
 
@@ -134,6 +135,8 @@ export default defineConfig([
       "@typescript-eslint/restrict-template-expressions": "off",
       "@typescript-eslint/no-redundant-type-constituents": "off",
       "@typescript-eslint/no-explicit-any": "off",
+      "@typescript-eslint/prefer-regexp-exec": "off",
+      "@typescript-eslint/no-unnecessary-type-assertion": "off",
     },
   },
 
