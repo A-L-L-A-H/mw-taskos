@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "release-gate-integrity-2026-12-03",
+  "wave_id": "W0",
+  "title": "Wave 0",
+  "tasks": [
+    {
+      "urn": "urn:mw:work:local/repo:release-gate-integrity-2026-12-03:W0/T-01",
+      "code": "T-01",
+      "kind": "task",
+      "title": "Release gate dispatches CI on main and stops re-dispatch loop",
+      "lifecycle": {
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "fast",
+        "risk_tier": "R2",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": [
+          ".github/workflows/release.yml",
+          ".github/scripts/release-await-ci.mjs",
+          "tests/release-gate-guard.test.ts"
+        ],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": [
+          "Never modify files outside owner_files/owner_globs",
+          "Never weaken the required CI gate on main",
+          "Never add a bypass that tags a release without green verify, commitlint and security checks"
+        ]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [
+          ".plan/release-gate-integrity-2026-12-03/specs/W0.md"
+        ],
+        "adr_files": [
+          ".plan/release-gate-integrity-2026-12-03/ADR-001-release-gate-integrity-2026-12-03.md"
+        ],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run test -- tests/release-gate-guard.test.ts",
+            "expected_exit_code": 0
+          },
+          {
+            "cmd": "bun run test -- tests/release-automation.test.ts",
+            "expected_exit_code": 0
+          },
+          {
+            "cmd": "bun run typecheck",
+            "expected_exit_code": 0
+          },
+          {
+            "cmd": "node scripts/ci/check-pinned-actions.mjs",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "Dispatch guard ignores promotion, sync and Dependabot check-runs and dispatches ci.yml exactly once",
+          "Await script fails fast with exit 2 when required check names never appear",
+          "Release workflow does not re-dispatch itself for commits that are already released",
+          "All release gate guard tests pass"
+        ]
+      },
+      "projections": {
+        "taskos_code": "T-01",
+        "evidence_ref": ".plan/release-gate-integrity-2026-12-03/evidence/T-01.proof.json"
+      }
+    }
+  ]
+}

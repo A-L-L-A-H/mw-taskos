@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:release-gate-integrity-2026-12-03:W0/T-01",
+  "code": "T-01",
+  "parent_proof_hashes": [],
+  "commands": [
+    {
+      "cmd": "bun run test -- tests/release-gate-guard.test.ts",
+      "exit_code": 0,
+      "duration_ms": 5184,
+      "stdout_sha256": "7471da8256b771204971e5fe0abb72d7021c05acb81e6b3c91c2852c3885603e",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n RUN  v5.1.2 Z:/repo/mw-taskos\n\n\n Test Files  1 passed (1)\n      Tests  10 passed (10)\n   Start at  12:35:43\n   Duration  160ms (tests 38%, import 36%, transform 13%, worker 13%, environment 1%)\n\n\n"
+    },
+    {
+      "cmd": "bun run test -- tests/release-automation.test.ts",
+      "exit_code": 0,
+      "duration_ms": 5881,
+      "stdout_sha256": "1ba782f9e846cc83aef41d960bee8a9fd1521951260d86598ade573510515792",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n RUN  v5.1.2 Z:/repo/mw-taskos\n\n\n Test Files  1 passed (1)\n      Tests  3 passed (3)\n   Start at  12:35:48\n   Duration  234ms (import 48%, transform 19%, tests 17%, worker 16%, environment 1%)\n\n\n"
+    },
+    {
+      "cmd": "bun run typecheck",
+      "exit_code": 0,
+      "duration_ms": 4867,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n"
+    },
+    {
+      "cmd": "node scripts/ci/check-pinned-actions.mjs",
+      "exit_code": 0,
+      "duration_ms": 245,
+      "stdout_sha256": "4a60e35d2b3c0e638835e14f2f2e5ffdfdd324c35903525120f1b8537745d855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "PASS all 18 remote action references are SHA-pinned.\n\n"
+    }
+  ],
+  "diff_files": [
+    ".github/scripts/release-await-ci.mjs",
+    ".github/workflows/release.yml",
+    ".plan/release-gate-integrity-2026-12-03/ADR-001-release-gate-integrity-2026-12-03.md",
+    ".plan/release-gate-integrity-2026-12-03/manifest.json",
+    ".plan/release-gate-integrity-2026-12-03/specs/W0.md",
+    ".plan/release-gate-integrity-2026-12-03/waves/W0.json",
+    "tests/release-gate-guard.test.ts"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "Dispatch guard ignores promotion, sync and Dependabot check-runs and dispatches ci.yml exactly once",
+      "satisfied": true
+    },
+    {
+      "criterion": "Await script fails fast with exit 2 when required check names never appear",
+      "satisfied": true
+    },
+    {
+      "criterion": "Release workflow does not re-dispatch itself for commits that are already released",
+      "satisfied": true
+    },
+    {
+      "criterion": "All release gate guard tests pass",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "fast",
+  "agent_runtime": "cli",
+  "verified_at": "2026-12-03T05:35:54.418Z",
+  "envelope_sha256": "0d0875dd4b1ac0b690226e500adc33a3f9d00e5ea80659b97ddd0ed67bb86d4a"
+}

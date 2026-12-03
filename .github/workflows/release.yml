@@ -33,18 +33,30 @@ jobs:
           echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
           echo "Using current HEAD: ${{ github.sha }}"
 
-      - name: Dispatch CI on main (if no CI check-runs exist for current HEAD)
-        if: steps.get-sha.outputs.sha == github.sha
+      # Promotion (promote, sync) and Dependabot check-runs are attached to the same
+      # commit as CI, so "any check-run exists" is NOT evidence that CI ran. Key the
+      # guard on the required CI check names instead of the total count.
+      - name: Dispatch CI on main when required CI checks are absent for current HEAD
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          existing="$(gh api "repos/${GH_REPO}/commits/${{ github.sha }}/check-runs" --jq '.total_count' 2>/dev/null || echo 0)"
-          if [ "${existing:-0}" -eq 0 ]; then
+          required='["verify (ubuntu-24.04)","verify (windows-latest)","security"]'
+          names="$(gh api "repos/${GH_REPO}/commits/${{ github.sha }}/check-runs" \
+            --paginate --jq '.check_runs[].name' 2>/dev/null || true)"
+          present=0
+          while IFS= read -r required_name; do
+            [ -z "$required_name" ] && continue
+            if printf '%s\n' "$names" | grep -Fxq "$required_name"; then
+              present=$((present + 1))
+            fi
+          done < <(printf '%s\n' "$required" | jq -r '.[]')
+          if [ "$present" -eq 0 ]; then
+            echo "Head ${{ github.sha }} has no required CI check-runs; dispatching ci.yml."
             gh workflow run ci.yml --repo "$GH_REPO" --ref main
           else
-            echo "CI check-runs already present (${existing}); skipping duplicate dispatch."
+            echo "Required CI check-runs already present (${present}); skipping duplicate dispatch."
           fi
 
       - name: Wait for CI checks to pass on target commit
@@ -58,6 +70,7 @@ jobs:
             --repo "$GH_REPO" \
             --checks '["verify (ubuntu-24.04)","verify (windows-latest)","security"]' \
             --timeout-seconds 1800 \
+            --grace-seconds 300 \
             --interval-seconds 30
 
   release-please:
@@ -94,21 +107,57 @@ jobs:
             echo "Auto-merge enabled and CI dispatched for release-please PR #$pr_num"
           fi
 
+      # The merged release-please PR is handled by the step below, which scopes the
+      # lookup to this commit and refuses to re-dispatch an already released SHA.
+
       - name: Wait for release-please PR to merge and re-dispatch release workflow
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ needs.ensure-ci.outputs.sha }}
+          RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
         run: |
           set -euo pipefail
+          # This run just published the release, so it builds the binaries itself. Checking
+          # this first also breaks the self re-dispatch loop definitively.
+          if [ "$RELEASE_CREATED" = "true" ]; then
+            echo "Release was created by this run; binaries build in this workflow. Not re-dispatching."
+            exit 0
+          fi
+          # Never re-dispatch for a commit that is already released: that would spawn an
+          # endless chain of identical Release runs on the same SHA (each one re-arming
+          # the gate), which is exactly what the unscoped merged-PR lookup used to do.
+          # Every commit SHA that already has a tag. Tags here may be annotated, in which
+          # case the tag ref points at a tag object rather than the commit, so resolve
+          # those before concluding a SHA is unreleased. Written to a file rather than
+          # piped into `grep -q`, because -q closes the pipe early and `pipefail` would
+          # then report a false miss (or false hit).
+          tag_shas_file="$RUNNER_TEMP/tag-shas.txt"
+          : > "$tag_shas_file"
+          gh api "repos/${GH_REPO}/git/refs/tags" --paginate \
+            --jq '.[] | "\(.object.type) \(.object.sha) \(.object.url)"' 2>/dev/null \
+            | while read -r type sha url; do
+                [ -z "$sha" ] && continue
+                if [ "$type" = "tag" ]; then
+                  gh api "$url" --jq '.object.sha'
+                else
+                  echo "$sha"
+                fi
+              done >> "$tag_shas_file" || true
+          if grep -Fxq "$TARGET_SHA" "$tag_shas_file"; then
+            echo "A tag resolves to $TARGET_SHA; it is released. Not re-dispatching."
+            exit 0
+          fi
           pr_num="$(gh pr list --repo "$GH_REPO" --base main --head release-please--branches--main --state open --json number --jq '.[0].number // empty')"
           if [ -z "$pr_num" ]; then
-            # Check if it was already merged
-            merged_sha="$(gh pr list --repo "$GH_REPO" --base main --state merged --head release-please--branches--main --json mergeCommit --jq '.[0].mergeCommit.oid // empty')"
+            # Scope the merged lookup to THIS commit. An unscoped lookup matches any
+            # historical release-please merge and re-dispatches forever.
+            merged_sha="$(gh pr list --repo "$GH_REPO" --base main --state merged --head release-please--branches--main --limit 50 --json mergeCommit --jq "[.[] | select(.mergeCommit.oid == \"${TARGET_SHA}\")][0].mergeCommit.oid // empty")"
             if [ -n "$merged_sha" ]; then
-              echo "Release-please PR already merged at $merged_sha, dispatching release workflow..."
+              echo "Release-please PR for $merged_sha merged in this commit; re-dispatching release workflow once."
               gh workflow run release.yml --repo "$GH_REPO" --ref main || true
             else
-              echo "No release-please PR found (open or recently merged)."
+              echo "No release-please PR found (open, or merged at $TARGET_SHA)."
             fi
             exit 0
           fi
