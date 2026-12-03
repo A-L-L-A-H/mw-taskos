@@ -1,14 +1,32 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const repoRoot = process.cwd();
 const CANONICAL_VERSION = "1.2.0";
 const SCHEMA_VERSION = "1.0.0";
 
+function readFrom(root: string, relativePath: string): string {
+  return readFileSync(join(root, relativePath), "utf8");
+}
+
+function writeTo(root: string, relativePath: string, content: string): void {
+  writeFileSync(join(root, relativePath), content, "utf8");
+}
+
+function runNodeScript(root: string, relativePath: string, args: string[] = []) {
+  const result = spawnSync(process.execPath, [join(root, relativePath), ...args], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (result.error) throw result.error;
+  return result;
+}
+
 function read(relativePath: string): string {
-  return readFileSync(join(repoRoot, relativePath), "utf8");
+  return readFrom(repoRoot, relativePath);
 }
 
 describe("canonical version consistency", () => {
@@ -35,12 +53,33 @@ describe("canonical version consistency", () => {
     expect(source.match(/export const APP_VERSION/g)).toHaveLength(1);
   });
 
-  it("keeps generated runtime version files in sync", () => {
-    const sync = spawnSync(process.execPath, ["scripts/build/sync-version.mjs", "--check"], {
-      cwd: repoRoot,
-      encoding: "utf8",
-    });
-    expect(sync.status).toBe(0);
+  it("keeps generated runtime version files in sync under LF and CRLF checkouts", () => {
+    const scriptPath = "scripts/build/sync-version.mjs";
+    const targetPaths = [
+      "src/core/version.ts",
+      "src/server/observatory-routes-core.ts",
+      "src/mcp/stdio-server.ts",
+    ];
+    const scratchRoot = mkdtempSync(join(tmpdir(), "plan-taskos-version-"));
+
+    try {
+      for (const path of [scriptPath, "package.json", ...targetPaths]) {
+        mkdirSync(dirname(join(scratchRoot, path)), { recursive: true });
+        writeTo(scratchRoot, path, read(path));
+      }
+
+      for (const path of [scriptPath, ...targetPaths]) {
+        writeTo(scratchRoot, path, readFrom(scratchRoot, path).replace(/\n/g, "\r\n"));
+      }
+
+      expect(runNodeScript(scratchRoot, scriptPath, ["--check"]).status).toBe(0);
+      expect(runNodeScript(scratchRoot, scriptPath).status).toBe(0);
+      for (const path of targetPaths) {
+        expect(readFrom(scratchRoot, path)).toBe(read(path).replace(/\n/g, "\r\n"));
+      }
+    } finally {
+      rmSync(scratchRoot, { recursive: true, force: true });
+    }
   });
 
   it("reports 1.2.0 from healthz and MCP initialize", async () => {

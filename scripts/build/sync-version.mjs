@@ -26,7 +26,7 @@ if (!SEMVER_RE.test(version)) {
   process.exit(1);
 }
 
-function renderVersionModule(value) {
+function renderVersionModule(value, lineEnding = "\n") {
   return [
     "/**",
     " * Canonical runtime package version for plan-taskos.",
@@ -39,13 +39,17 @@ function renderVersionModule(value) {
     "/** Convenience alias for API surfaces that report a service version. */",
     "export const SERVICE_VERSION = APP_VERSION;",
     "",
-  ].join("\n");
+  ].join(lineEnding);
+}
+
+function detectLineEnding(value) {
+  return value.includes("\r\n") ? "\r\n" : "\n";
 }
 
 const targets = [
   {
     path: join(repoRoot, "src", "core", "version.ts"),
-    render: (current) => renderVersionModule(version),
+    render: (current) => renderVersionModule(version, detectLineEnding(current)),
   },
   {
     path: join(repoRoot, "src", "server", "observatory-routes-core.ts"),
