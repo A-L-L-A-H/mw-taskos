@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W0/T-03",
+  "code": "T-03",
+  "parent_proof_hashes": [],
+  "commands": [
+    {
+      "cmd": "bun run test -- tests/lease-lock.test.ts",
+      "exit_code": 0,
+      "duration_ms": 4080,
+      "stdout_sha256": "dd876d6f6e23b4dca3ed28d84e318a0a77a5afd32670478fbec30f4758b67ec7",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n RUN  v5.1.2 Z:/repo/mw-taskos\n\n\n Test Files  1 passed (1)\n      Tests  11 passed (11)\n   Start at  09:45:02\n   Duration  627ms (tests 92%, import 4%, transform 3%, worker 1%)\n\n\n"
+    }
+  ],
+  "diff_files": [
+    "src/runner/lease-manager.ts",
+    "src/server/observatory-routes-agent.ts",
+    "tests/lease-lock.test.ts",
+    ".plan/autonomous-audit-2026-12-03/waves/W0.json",
+    ".plan/memory/episodes.jsonl"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "Claim -> reap membuat .leases.local.json tidak memuat lease terhapus",
+      "satisfied": true
+    },
+    {
+      "criterion": "Force-release menyegarkan mirror",
+      "satisfied": true
+    },
+    {
+      "criterion": "Tidak ada catch kosong di lease-manager.ts",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "deep",
+  "agent_runtime": "cli",
+  "verified_at": "2026-12-03T02:45:03.412Z",
+  "envelope_sha256": "9f9c48ad508b3968a3dab79a77471c1722b402cb493a16a815b1a814cc4eaff3"
+}

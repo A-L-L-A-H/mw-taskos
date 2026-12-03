@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W0/T-15",
+  "code": "T-15",
+  "parent_proof_hashes": [],
+  "commands": [
+    {
+      "cmd": "bun run test -- tests/agent-config.test.ts",
+      "exit_code": 0,
+      "duration_ms": 3743,
+      "stdout_sha256": "fbf56df4582a99e955ea4135d0284511234dfb2245d512ca764e5a1dd5e4fe55",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n RUN  v5.1.2 Z:/repo/mw-taskos\n\n\n Test Files  1 passed (1)\n      Tests  2 passed (2)\n   Start at  10:02:15\n   Duration  142ms (import 46%, transform 21%, worker 18%, tests 15%, environment 1%)\n\n\n"
+    }
+  ],
+  "diff_files": [
+    ".plan/autonomous-audit-2026-12-03/evidence/T-17.proof.json",
+    ".plan/autonomous-audit-2026-12-03/waves/W0.json",
+    ".plan/autonomous-audit-2026-12-03/waves/W1.json",
+    ".plan/memory/episodes.jsonl",
+    "README.md",
+    ".plan/autonomous-audit-2026-12-03/evidence/T-02.proof.json",
+    ".plan/autonomous-audit-2026-12-03/evidence/T-03.proof.json",
+    ".plan/autonomous-audit-2026-12-03/evidence/T-11.proof.json",
+    ".plan/autonomous-audit-2026-12-03/evidence/T-25.proof.json",
+    ".plan/autonomous-audit-2026-12-03/evidence/T-26.proof.json",
+    "AGENTS.md",
+    "tests/agent-config.test.ts"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "AGENTS.md terbuat dengan struktur repo, komando wajib, aturan kepemilikan file",
+      "satisfied": true
+    },
+    {
+      "criterion": "README menautkan ke AGENTS.md",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "fast",
+  "agent_runtime": "cli",
+  "verified_at": "2026-12-03T03:02:15.645Z",
+  "envelope_sha256": "5b60d306000371f87c58b296dd8bc22dcf02b3a1fcd53ccf501018484693c819"
+}

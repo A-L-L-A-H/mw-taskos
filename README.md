@@ -90,6 +90,9 @@ plan-taskos complete W1-01 --session <id> --commit
 > [!NOTE]
 > `npx @moonwitness/plan-taskos` **belum tersedia** — paket belum dipublikasikan ke npm registry (404). Gunakan dua jalur di atas sampai publish pertama selesai. Lihat [Known gaps](#-status--known-gaps).
 
+> [!IMPORTANT]
+> Coding agent wajib membaca [AGENTS.md](./AGENTS.md) sebelum mengedit repo ini: struktur kode, perintah wajib, dan aturan kepemilikan file.
+
 ---
 
 ## 🧠 Empat Pilar

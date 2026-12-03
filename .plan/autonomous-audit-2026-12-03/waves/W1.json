@@ -10,8 +10,8 @@
       "kind": "task",
       "title": "Proof chain untuk dependensi skipped/cancelled",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "fast",
         "risk_tier": "R1",
         "attempts": 0
@@ -55,7 +55,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "T-25"
+        "taskos_code": "T-25",
+        "evidence_ref": ".plan/autonomous-audit-2026-12-03/evidence/T-25.proof.json"
       }
     },
     {
