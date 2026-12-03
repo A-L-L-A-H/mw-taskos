@@ -29,6 +29,10 @@ function read(relativePath: string): string {
   return readFrom(repoRoot, relativePath);
 }
 
+function toCrLf(value: string): string {
+  return value.replace(/\r\n/g, "\n").split("\n").join("\r\n");
+}
+
 describe("canonical version consistency", () => {
   it("keeps package.json, release manifest, and release-please config aligned on 1.2.0", () => {
     const pkg = JSON.parse(read("package.json")) as { version: string };
@@ -62,6 +66,8 @@ describe("canonical version consistency", () => {
     ];
     const scratchRoot = mkdtempSync(join(tmpdir(), "plan-taskos-version-"));
 
+    const crLfScriptPath = `${scriptPath}.tmp.mjs`;
+
     try {
       for (const path of [scriptPath, "package.json", ...targetPaths]) {
         mkdirSync(dirname(join(scratchRoot, path)), { recursive: true });
@@ -69,13 +75,15 @@ describe("canonical version consistency", () => {
       }
 
       for (const path of [scriptPath, ...targetPaths]) {
-        writeTo(scratchRoot, path, readFrom(scratchRoot, path).replace(/\n/g, "\r\n"));
+        writeTo(scratchRoot, path, toCrLf(readFrom(scratchRoot, path)));
       }
 
-      expect(runNodeScript(scratchRoot, scriptPath, ["--check"]).status).toBe(0);
-      expect(runNodeScript(scratchRoot, scriptPath).status).toBe(0);
+      writeTo(scratchRoot, crLfScriptPath, toCrLf(read(scriptPath)));
+
+      expect(runNodeScript(scratchRoot, crLfScriptPath, ["--check"]).status).toBe(0);
+      expect(runNodeScript(scratchRoot, crLfScriptPath).status).toBe(0);
       for (const path of targetPaths) {
-        expect(readFrom(scratchRoot, path)).toBe(read(path).replace(/\n/g, "\r\n"));
+        expect(readFrom(scratchRoot, path)).toBe(toCrLf(read(path)));
       }
     } finally {
       rmSync(scratchRoot, { recursive: true, force: true });

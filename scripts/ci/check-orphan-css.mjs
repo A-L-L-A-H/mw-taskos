@@ -2,7 +2,7 @@
 // check-orphan-css.mjs — Guard against orphan stylesheets in the Observatory UI
 // Exits 0 if all required CSS classes are present in the shipped UI assets.
 
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const REQUIRED_CLASSES = ["riot-stage-root", "riot-canvas"];
@@ -31,12 +31,16 @@ function cssFromEmbeddedAssets(path) {
 }
 
 function readStylesheets() {
-  const localStylesheets = cssFromDirectory(UI_DIST);
-  if (localStylesheets.length > 0) return { source: UI_DIST, stylesheets: localStylesheets };
+  if (existsSync(UI_DIST)) {
+    const localStylesheets = cssFromDirectory(UI_DIST);
+    if (localStylesheets.length > 0) return { source: UI_DIST, stylesheets: localStylesheets };
+  }
 
-  const embeddedStylesheets = cssFromEmbeddedAssets(EMBEDDED_UI);
-  if (embeddedStylesheets.length > 0) {
-    return { source: EMBEDDED_UI, stylesheets: embeddedStylesheets };
+  if (existsSync(EMBEDDED_UI)) {
+    const embeddedStylesheets = cssFromEmbeddedAssets(EMBEDDED_UI);
+    if (embeddedStylesheets.length > 0) {
+      return { source: EMBEDDED_UI, stylesheets: embeddedStylesheets };
+    }
   }
 
   throw new Error(`no CSS found in ${UI_DIST} or ${EMBEDDED_UI}`);
