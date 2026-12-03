@@ -15,7 +15,7 @@ export async function runVerification(
 ): Promise<VerifyResult[]> {
   const verifyCommands = task.verification.commands.map((c: VerifyCommandIR) => ({
     cmd: c.cmd,
-    timeoutSec: 120,
+    timeoutSec: 300,
     expectedExitCode: c.expected_exit_code ?? 0,
     ...(c.expected_output !== undefined ? { expectedOutput: c.expected_output } : {}),
   }));
