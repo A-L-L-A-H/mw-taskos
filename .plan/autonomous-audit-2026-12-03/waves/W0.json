@@ -162,7 +162,9 @@
         ]
       },
       "graph": {
-        "depends_on": []
+        "depends_on": [
+          "T-26"
+        ]
       },
       "knowledge": {
         "spec_files": [

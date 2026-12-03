@@ -85,7 +85,10 @@
         ]
       },
       "graph": {
-        "depends_on": []
+        "depends_on": [
+          "T-02",
+          "T-25"
+        ]
       },
       "knowledge": {
         "spec_files": [
@@ -136,7 +139,9 @@
         ]
       },
       "graph": {
-        "depends_on": []
+        "depends_on": [
+          "T-11"
+        ]
       },
       "knowledge": {
         "spec_files": [

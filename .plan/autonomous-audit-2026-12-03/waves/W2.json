@@ -31,7 +31,10 @@
         ]
       },
       "graph": {
-        "depends_on": []
+        "depends_on": [
+          "T-02",
+          "T-10"
+        ]
       },
       "knowledge": {
         "spec_files": [
@@ -85,7 +88,10 @@
         ]
       },
       "graph": {
-        "depends_on": []
+        "depends_on": [
+          "T-02",
+          "T-10"
+        ]
       },
       "knowledge": {
         "spec_files": [
@@ -141,7 +147,10 @@
         ]
       },
       "graph": {
-        "depends_on": []
+        "depends_on": [
+          "T-02",
+          "T-11"
+        ]
       },
       "knowledge": {
         "spec_files": [
@@ -196,7 +205,10 @@
         ]
       },
       "graph": {
-        "depends_on": []
+        "depends_on": [
+          "T-11",
+          "T-13"
+        ]
       },
       "knowledge": {
         "spec_files": [
@@ -248,7 +260,9 @@
         ]
       },
       "graph": {
-        "depends_on": []
+        "depends_on": [
+          "T-15"
+        ]
       },
       "knowledge": {
         "spec_files": [
@@ -299,7 +313,10 @@
         ]
       },
       "graph": {
-        "depends_on": []
+        "depends_on": [
+          "T-15",
+          "T-18b"
+        ]
       },
       "knowledge": {
         "spec_files": [
