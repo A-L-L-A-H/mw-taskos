@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:autonomous-audit-2026-12-03:W1/T-10",
+  "code": "T-10",
+  "parent_proof_hashes": [
+    "7b25d4faba4e33761dd76eaca6ff1edcad54f1b588227d5851d9a6a41c0c096d",
+    "c2decb680110968ba662155c853914d93fc6438207bc209e3002f4799b9b250e"
+  ],
+  "commands": [
+    {
+      "cmd": "bun run test -- tests/merkle-dag.test.ts",
+      "exit_code": 0,
+      "duration_ms": 3790,
+      "stdout_sha256": "14b5583127f776dc25a4877b58476030f4110e7870b1a7ccb99f943333136cf4",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n RUN  v5.1.2 Z:/repo/mw-taskos\n\n\n Test Files  1 passed (1)\n      Tests  26 passed (26)\n   Start at  10:05:36\n   Duration  159ms (import 39%, tests 29%, transform 23%, worker 9%)\n\n\n"
+    }
+  ],
+  "diff_files": [
+    "src/cli.ts",
+    "src/core/dag.ts",
+    "tests/merkle-dag.test.ts"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "Task dengan file dipegang agent lain tidak di frontier",
+      "satisfied": true
+    },
+    {
+      "criterion": "Tidak ada variabel _ yang tidak terpakai",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "fast",
+  "agent_runtime": "cli",
+  "verified_at": "2026-12-03T03:05:37.173Z",
+  "envelope_sha256": "d0b93e074587ebd3067b8fa0aae3d33e9b83dcc1a221840ef1faa86bd3e26979"
+}
