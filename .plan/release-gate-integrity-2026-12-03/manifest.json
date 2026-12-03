@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "release-gate-integrity-2026-12-03",
+  "title": "Release Gate Integrity",
+  "repo": {
+    "org": "local",
+    "name": "repo",
+    "target_branch": "main"
+  },
+  "adr_file": ".plan/release-gate-integrity-2026-12-03/ADR-001-release-gate-integrity-2026-12-03.md",
+  "execution_policy": {
+    "max_attempts_per_task": 3,
+    "default_model_tier": "fast",
+    "escalation_chain": [
+      "fast",
+      "standard",
+      "deep",
+      "human"
+    ],
+    "require_clean_scope": true,
+    "auto_commit": false
+  },
+  "projections": {
+    "github_fold_mode": "wave",
+    "taskos_project": "release-gate-integrity-2026-12-03",
+    "orm_project_code": "release-gate-integrity-2026-12-03"
+  },
+  "waves": [
+    {
+      "id": "W0",
+      "title": "Wave 0",
+      "wave_file": ".plan/release-gate-integrity-2026-12-03/waves/W0.json",
+      "depends_on": []
+    }
+  ],
+  "documents": []
+}
