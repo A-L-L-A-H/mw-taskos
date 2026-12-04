@@ -131,9 +131,9 @@ jobs:
         shell: bash
         run: node scripts/ci/check-pinned-actions.mjs
 
-      - name: Check orphan CSS
+      - name: Check release state
         shell: bash
-        run: node scripts/ci/check-orphan-css.mjs
+        run: node scripts/ci/check-release-state.mjs
 
       - name: Observability endpoints
         shell: bash

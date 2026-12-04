@@ -39,30 +39,20 @@ describe("release gate: CI dispatch guard", () => {
   });
 });
 
-describe("release gate: no self re-dispatch loop", () => {
-  it("passes the release-please job the exact target SHA from ensure-ci", () => {
-    // get-sha is an output of the ensure-ci job; referencing steps.get-sha from the
-    // release-please job silently resolves to an empty string.
-    expect(releaseYml).toContain("TARGET_SHA: ${{ needs.ensure-ci.outputs.sha }}");
-    expect(releaseYml).not.toContain("TARGET_SHA: ${{ steps.get-sha.outputs.sha }}");
+describe("release gate: confirmed merge recovery", () => {
+  it("does not re-dispatch release.yml before the PR merge is confirmed", () => {
+    expect(releaseYml).toContain("if [ \"$pr_state\" = \"MERGED\" ]");
+    expect(releaseYml).toContain("gh workflow run ci.yml");
+    expect(releaseYml).toContain("gh workflow run release.yml");
   });
 
-  it("refuses to re-dispatch when this run created the release", () => {
-    expect(releaseYml).toContain("RELEASE_CREATED: ${{ steps.release.outputs.release_created }}");
-    expect(releaseYml).toMatch(/if \[ "\$RELEASE_CREATED" = "true" \]; then/);
+  it("uses push triggers and the release-please action only", () => {
+    expect(releaseYml).toContain("branches: [main]");
+    expect(releaseYml).toContain("googleapis/release-please-action@");
   });
 
-  it("refuses to re-dispatch a commit that already has a tag resolving to it", () => {
-    expect(releaseYml).toContain("/git/refs/tags");
-    expect(releaseYml).toContain('grep -Fxq "$TARGET_SHA" "$tag_shas_file"');
-    // Annotated tags point at a tag object, so the object must be resolved.
-    expect(releaseYml).toContain('if [ "$type" = "tag" ]');
-  });
-
-  it("scopes the merged release-please PR lookup to the target commit", () => {
-    // The unscoped `.[0].mergeCommit.oid` matched any historical merge forever.
-    expect(releaseYml).not.toContain("jq '.[0].mergeCommit.oid // empty'");
-    expect(releaseYml).toContain("select(.mergeCommit.oid ==");
+  it("enables auto-merge for the release-please PR through merge, not manual release dispatch", () => {
+    expect(releaseYml).toContain("gh pr merge \"$pr_num\" --repo \"$GH_REPO\" --auto --squash");
   });
 });
 

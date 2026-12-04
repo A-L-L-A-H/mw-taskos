@@ -6,14 +6,13 @@ describe("Release Automation Configuration", () => {
   const releaseYmlPath = path.resolve(process.cwd(), ".github/workflows/release.yml");
   const promoteYmlPath = path.resolve(process.cwd(), ".github/workflows/promote.yml");
 
-  it("release.yml has release-please step that polls for PR merge and auto-dispatches release.yml", () => {
+  it("release.yml relies on confirmed-merge recovery without release pre-dispatch", () => {
     const content = fs.readFileSync(releaseYmlPath, "utf8");
-    
-    // Assert that release.yml waits for release-please PR merge and auto-dispatches release.yml
+
     expect(content).toContain("pr_state");
     expect(content).toContain("MERGED");
+    expect(content).toContain("gh workflow run ci.yml");
     expect(content).toContain("gh workflow run release.yml");
-    expect(content).toContain("release-please");
   });
 
   it("release.yml does not call unsupported action run approval endpoint", () => {
@@ -22,8 +21,11 @@ describe("Release Automation Configuration", () => {
     expect(content).not.toContain("pulls/$pr_num/check-runs");
   });
 
-  it("promote.yml contains post-merge dispatch for release.yml", () => {
+  it("promote.yml dispatches confirmed merge recovery only", () => {
     const content = fs.readFileSync(promoteYmlPath, "utf8");
-    expect(content).toContain("gh workflow run release.yml");
+    expect(content).toContain("pr_state");
+    expect(content).toContain("MERGED");
+    expect(content).toContain("gh workflow run ci.yml");
+    expect(content).toContain("gh workflow run promote.yml");
   });
 });

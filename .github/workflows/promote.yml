@@ -153,20 +153,21 @@ jobs:
           if jq -e 'index("approval-required") != null' <<< "$labels" >/dev/null; then
             gh pr edit "$PR_NUMBER" --repo "$GH_REPO" --remove-label approval-required
           fi
-          # Merge with a squash commit so main stays clean; then trigger sync + release.
-          if ! gh pr merge "$PR_NUMBER" --repo "$GH_REPO" --auto --squash --match-head-commit "$EXPECTED_SHA"; then
-            gh pr merge "$PR_NUMBER" --repo "$GH_REPO" --squash --match-head-commit "$EXPECTED_SHA"
+          # Merge with a standard merge commit so full conventional commit history is preserved on main.
+          if ! gh pr merge "$PR_NUMBER" --repo "$GH_REPO" --auto --merge --match-head-commit "$EXPECTED_SHA"; then
+            gh pr merge "$PR_NUMBER" --repo "$GH_REPO" --merge --match-head-commit "$EXPECTED_SHA"
           fi
-          for _ in 1 2 3 4 5 6; do
+          for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
             pr_state="$(gh pr view "$PR_NUMBER" --repo "$GH_REPO" --json state --jq .state)"
             if [ "$pr_state" = "MERGED" ]; then
-              gh workflow run promote.yml --repo "$GH_REPO" --ref main || true
-              gh workflow run release.yml --repo "$GH_REPO" --ref main || true
+              echo "Promotion PR #$PR_NUMBER merged; dispatching main CI/sync recovery."
+              gh workflow run ci.yml --repo "$GH_REPO" --ref main
+              gh workflow run promote.yml --repo "$GH_REPO" --ref main
               break
             fi
             sleep 5
           done
-          echo "Auto-merge enabled/completed for PR #$PR_NUMBER at SHA $EXPECTED_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "Auto-merge enabled/completed with standard merge commit for PR #$PR_NUMBER at SHA $EXPECTED_SHA" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Block promotion if checks fail
         if: steps.stale.outputs.stale != 'true' && steps.ci_gate.outputs.pass != 'true'

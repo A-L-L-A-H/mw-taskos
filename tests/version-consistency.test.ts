@@ -59,8 +59,9 @@ describe("canonical version consistency", () => {
     expect(validSemVer("1.2.3-01")).toBe(false);
 
     const releaseWorkflow = read(".github/workflows/release.yml");
-    expect(releaseWorkflow).toContain("contains invalid SemVer version");
-    expect(releaseWorkflow).toContain("(0|[1-9]");
+    expect(releaseWorkflow).toContain("check-release-state.mjs");
+    expect(read("scripts/ci/check-release-state.mjs")).toContain("plain JSON object");
+    expect(read("scripts/ci/check-release-state.mjs")).toContain("invalid SemVer version");
   });
 
   it(`keeps package.json, release manifest, and release-please config aligned on ${CANONICAL_VERSION}`, () => {
