@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   ensure-ci:
     name: Ensure main CI checks pass before tagging
@@ -92,40 +96,8 @@ jobs:
         with:
           node-version: 24
 
-      - name: Validate package.json before release-please
-        run: |
-          set -euo pipefail
-          node -e '
-            const fs = require("node:fs");
-            const path = "package.json";
-            let pkg;
-            try {
-              pkg = JSON.parse(fs.readFileSync(path, "utf8"));
-            } catch (error) {
-              console.error(`release guard: unable to parse ${path}: ${error.message}`);
-              process.exit(1);
-            }
-            if (pkg === null || typeof pkg !== "object" || Array.isArray(pkg)) {
-              console.error(`release guard: ${path} must contain a plain JSON object`);
-              process.exit(1);
-            }
-            if (typeof pkg.version !== "string") {
-              console.error(`release guard: ${path} must contain a string "version" field`);
-              process.exit(1);
-            }
-            const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
-            const match = pkg.version.match(semver);
-            const prerelease = match?.[4]?.split(".") ?? [];
-            const validPrerelease = prerelease.every((id) =>
-              !/^\d+$/.test(id) || /^(0|[1-9]\d*)$/.test(id)
-            );
-            if (!match || !validPrerelease) {
-              console.error(`release guard: ${path} contains invalid SemVer version ${JSON.stringify(pkg.version)}`);
-              process.exit(1);
-            }
-            const version = pkg.version;
-            console.log(`release guard: ${path} version ${version}`);
-          '
+      - name: Validate release state before release-please
+        run: node scripts/ci/check-release-state.mjs
 
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7
         id: release
@@ -141,74 +113,18 @@ jobs:
           pr_num="$(gh pr list --repo "$GH_REPO" --base main --head release-please--branches--main --state open --json number --jq '.[0].number // empty')"
           if [ -n "$pr_num" ]; then
             gh pr merge "$pr_num" --repo "$GH_REPO" --auto --squash || true
-            gh workflow run ci.yml --repo "$GH_REPO" --ref release-please--branches--main || true
-            echo "Auto-merge enabled and CI dispatched for release-please PR #$pr_num"
+            echo "Auto-merge enabled for release-please PR #$pr_num"
+            for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+              pr_state="$(gh pr view "$pr_num" --repo "$GH_REPO" --json state --jq .state)"
+              if [ "$pr_state" = "MERGED" ]; then
+                echo "Release-please PR #$pr_num merged; dispatching CI and Release once."
+                gh workflow run ci.yml --repo "$GH_REPO" --ref main
+                gh workflow run release.yml --repo "$GH_REPO" --ref main
+                break
+              fi
+              sleep 10
+            done
           fi
-
-      # The merged release-please PR is handled by the step below, which scopes the
-      # lookup to this commit and refuses to re-dispatch an already released SHA.
-
-      - name: Wait for release-please PR to merge and re-dispatch release workflow
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          TARGET_SHA: ${{ needs.ensure-ci.outputs.sha }}
-          RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
-        run: |
-          set -euo pipefail
-          # This run just published the release, so it builds the binaries itself. Checking
-          # this first also breaks the self re-dispatch loop definitively.
-          if [ "$RELEASE_CREATED" = "true" ]; then
-            echo "Release was created by this run; binaries build in this workflow. Not re-dispatching."
-            exit 0
-          fi
-          # Never re-dispatch for a commit that is already released: that would spawn an
-          # endless chain of identical Release runs on the same SHA (each one re-arming
-          # the gate), which is exactly what the unscoped merged-PR lookup used to do.
-          # Every commit SHA that already has a tag. Tags here may be annotated, in which
-          # case the tag ref points at a tag object rather than the commit, so resolve
-          # those before concluding a SHA is unreleased. Written to a file rather than
-          # piped into `grep -q`, because -q closes the pipe early and `pipefail` would
-          # then report a false miss (or false hit).
-          tag_shas_file="$RUNNER_TEMP/tag-shas.txt"
-          : > "$tag_shas_file"
-          gh api "repos/${GH_REPO}/git/refs/tags" --paginate \
-            --jq '.[] | "\(.object.type) \(.object.sha) \(.object.url)"' 2>/dev/null \
-            | while read -r type sha url; do
-                [ -z "$sha" ] && continue
-                if [ "$type" = "tag" ]; then
-                  gh api "$url" --jq '.object.sha'
-                else
-                  echo "$sha"
-                fi
-              done >> "$tag_shas_file" || true
-          if grep -Fxq "$TARGET_SHA" "$tag_shas_file"; then
-            echo "A tag resolves to $TARGET_SHA; it is released. Not re-dispatching."
-            exit 0
-          fi
-          pr_num="$(gh pr list --repo "$GH_REPO" --base main --head release-please--branches--main --state open --json number --jq '.[0].number // empty')"
-          if [ -z "$pr_num" ]; then
-            # Scope the merged lookup to THIS commit. An unscoped lookup matches any
-            # historical release-please merge and re-dispatches forever.
-            merged_sha="$(gh pr list --repo "$GH_REPO" --base main --state merged --head release-please--branches--main --limit 50 --json mergeCommit --jq "[.[] | select(.mergeCommit.oid == \"${TARGET_SHA}\")][0].mergeCommit.oid // empty")"
-            if [ -n "$merged_sha" ]; then
-              echo "Release-please PR for $merged_sha merged in this commit; re-dispatching release workflow once."
-              gh workflow run release.yml --repo "$GH_REPO" --ref main || true
-            else
-              echo "No release-please PR found (open, or merged at $TARGET_SHA)."
-            fi
-            exit 0
-          fi
-          # Poll for merge
-          for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
-            pr_state="$(gh pr view "$pr_num" --repo "$GH_REPO" --json state --jq .state)"
-            if [ "$pr_state" = "MERGED" ]; then
-              echo "Release-please PR #$pr_num merged, dispatching release workflow..."
-              gh workflow run release.yml --repo "$GH_REPO" --ref main || true
-              break
-            fi
-            sleep 10
-          done
 
   binaries:
     needs: release-please
@@ -261,6 +177,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Compute lowercase repository name for OCI registry
+        id: oci
+        shell: bash
+        run: |
+          repo_lower="$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+          echo "image_base=ghcr.io/${repo_lower}" >> "$GITHUB_OUTPUT"
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567
         with:
@@ -278,8 +201,8 @@ jobs:
           target: production
           push: true
           tags: |
-            ghcr.io/${{ github.repository }}:${{ needs.release-please.outputs.tag_name }}
-            ghcr.io/${{ github.repository }}:latest
+            ${{ steps.oci.outputs.image_base }}:${{ needs.release-please.outputs.tag_name }}
+            ${{ steps.oci.outputs.image_base }}:latest
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.release-please.outputs.tag_name }}
