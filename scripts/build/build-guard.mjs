@@ -1,8 +1,22 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const projectRoot = resolve(process.cwd());
+const packageJsonPath = join(projectRoot, "package.json");
+let pkg;
+try {
+  pkg = JSON.parse(readFileSync(packageJsonPath, "utf8"));
+} catch (error) {
+  process.stderr.write(
+    `build-guard: unable to parse ${packageJsonPath}: ${error instanceof Error ? error.message : String(error)}\n`,
+  );
+  process.exit(1);
+}
+if (pkg === null || typeof pkg !== "object" || Array.isArray(pkg)) {
+  process.stderr.write(`build-guard: ${packageJsonPath} must contain a plain JSON object\n`);
+  process.exit(1);
+}
 const cliPath = join(projectRoot, "dist", "cli.js");
 const sourcePath = join(projectRoot, "src");
 const configPaths = [

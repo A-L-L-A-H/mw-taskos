@@ -85,6 +85,20 @@ export function countPresentRequired(byName, required) {
   return present;
 }
 
+export function validateCommitHeader(subject) {
+  const length = subject.length;
+  return { valid: length <= 100, length, subject };
+}
+
+export function classifyCheckConclusion(checkRun) {
+  if (!checkRun) return 'pending';
+  if (checkRun.status !== 'completed') return 'pending';
+  if (checkRun.conclusion === 'success') return 'passed';
+  if (checkRun.conclusion === 'action_required') return 'action_required';
+  if (checkRun.conclusion === 'stale') return 'stale';
+  return 'failed';
+}
+
 function evaluateCheck(check, checkRun) {
   if (!checkRun) {
     console.log(`  ${check}: pending (not started)`);
@@ -94,12 +108,21 @@ function evaluateCheck(check, checkRun) {
     console.log(`  ${check}: ${checkRun.status}`);
     return false;
   }
-  if (checkRun.conclusion === 'success') {
+  const classification = classifyCheckConclusion(checkRun);
+  if (classification === 'passed') {
     console.log(`  ${check}: success`);
     return true;
   }
-  console.log(`  ${check}: ${checkRun.conclusion}`);
-  console.error(`Check ${check} failed with conclusion: ${checkRun.conclusion}`);
+  if (classification === 'action_required') {
+    console.log(`  ${check}: action_required`);
+    console.error(`Check ${check} requires action; promotion/release is blocked.`);
+  } else if (classification === 'stale') {
+    console.log(`  ${check}: stale`);
+    console.error(`Check ${check} is stale; promotion/release is blocked.`);
+  } else {
+    console.log(`  ${check}: ${checkRun.conclusion}`);
+    console.error(`Check ${check} failed with conclusion: ${checkRun.conclusion}`);
+  }
   process.exit(1);
 }
 

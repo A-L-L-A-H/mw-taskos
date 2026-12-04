@@ -67,7 +67,7 @@ jobs:
           node .github/scripts/release-await-ci.mjs \
             --sha "${{ steps.get-sha.outputs.sha }}" \
             --repo "$GH_REPO" \
-            --checks '["verify (ubuntu-24.04)","verify (windows-latest)","security"]' \
+            --checks '["verify (ubuntu-24.04)","verify (windows-latest)","security","docker-validate"]' \
             --timeout-seconds 1800 \
             --grace-seconds 300 \
             --interval-seconds 30
@@ -91,6 +91,41 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 24
+
+      - name: Validate package.json before release-please
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const path = "package.json";
+            let pkg;
+            try {
+              pkg = JSON.parse(fs.readFileSync(path, "utf8"));
+            } catch (error) {
+              console.error(`release guard: unable to parse ${path}: ${error.message}`);
+              process.exit(1);
+            }
+            if (pkg === null || typeof pkg !== "object" || Array.isArray(pkg)) {
+              console.error(`release guard: ${path} must contain a plain JSON object`);
+              process.exit(1);
+            }
+            if (typeof pkg.version !== "string") {
+              console.error(`release guard: ${path} must contain a string "version" field`);
+              process.exit(1);
+            }
+            const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+            const match = pkg.version.match(semver);
+            const prerelease = match?.[4]?.split(".") ?? [];
+            const validPrerelease = prerelease.every((id) =>
+              !/^\d+$/.test(id) || /^(0|[1-9]\d*)$/.test(id)
+            );
+            if (!match || !validPrerelease) {
+              console.error(`release guard: ${path} contains invalid SemVer version ${JSON.stringify(pkg.version)}`);
+              process.exit(1);
+            }
+            const version = pkg.version;
+            console.log(`release guard: ${path} version ${version}`);
+          '
 
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7
         id: release

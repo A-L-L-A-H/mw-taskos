@@ -16,12 +16,17 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, "..", "..");
 const checkOnly = process.argv.includes("--check");
 
-const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const packageJsonPath = join(repoRoot, "package.json");
 const pkg = JSON.parse(readFileSync(packageJsonPath, "utf8"));
-const version = typeof pkg.version === "string" ? pkg.version.trim() : "";
+const version = typeof pkg.version === "string" ? pkg.version : "";
+const match = SEMVER_RE.exec(version);
+const prerelease = match?.[4]?.split(".") ?? [];
+const validPrerelease = prerelease.every((id) =>
+  !/^\d+$/.test(id) || /^(0|[1-9]\d*)$/.test(id)
+);
 
-if (!SEMVER_RE.test(version)) {
+if (!match || !validPrerelease) {
   process.stderr.write(`sync-version: invalid package version: ${JSON.stringify(pkg.version)}\n`);
   process.exit(1);
 }
