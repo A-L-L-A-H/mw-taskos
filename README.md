@@ -4,10 +4,10 @@
 
 **`@moonwitness/plan-taskos`** · Cognitive WorkGraph OS untuk 24 AI coding agent di satu mesin
 
-[![Release](https://img.shields.io/badge/release-v1.2.0-ff2a6d?style=flat-square)](../../releases)
+[![Release](https://img.shields.io/badge/release-v1.2.1-ff2a6d?style=flat-square)](../../releases)
 [![License: ISC](https://img.shields.io/badge/license-ISC-05d9e8?style=flat-square)](./LICENSE)
 [![Runtime](https://img.shields.io/badge/node-%E2%89%A524%20%7C%20bun%201.4.5-ffd319?style=flat-square)](./package.json)
-[![Tests](https://img.shields.io/badge/tests-586%20passing-00ff9f?style=flat-square)](./tests)
+[![Tests](https://img.shields.io/badge/tests-Vitest-00ff9f?style=flat-square)](./tests)
 [![Local First](https://img.shields.io/badge/100%25%20local--first-zero--CDN-00ff9f?style=flat-square)](#-kenapa-buku-gambar-24-crayon)
 [![Platform](https://img.shields.io/badge/CI-ubuntu%20%2B%20windows-c084fc?style=flat-square)](./.github/workflows/ci.yml)
 
@@ -203,7 +203,7 @@ Global flags: `--json`, `--plan <id>`, `--repo <path>`, `--check`, `--apply`.
 
 ---
 
-## 🔌 MCP Server (22 tools)
+## 🔌 MCP Server (36 tools)
 
 `plan-taskos mcp` menjalankan stdio JSON-RPC server. Default read-only; tambahkan `--allow-write` untuk operasi mutasi.
 
@@ -211,6 +211,8 @@ Global flags: `--json`, `--plan <id>`, `--repo <path>`, `--check`, `--apply`.
 |---|---|
 | **Plan** (12) | `plan_list` · `plan_dag` · `plan_next` · `plan_recall` · `plan_impact` · `plan_graph` · `plan_reconcile` · `plan_claim` · `plan_verify` · `plan_complete` · `plan_fail` · `plan_sync` |
 | **Swarm** (10) | `swarm_status` · `swarm_read` · `swarm_title` · `swarm_add` · `swarm_post` · `swarm_wait` · `swarm_model` · `swarm_thread` · `swarm_monitor` · `swarm_kill` |
+| **Mesh** (7) | `mesh_announce` · `mesh_who` · `mesh_post` · `mesh_read` · `mesh_wait` · `mesh_push_register` · `mesh_push_list` |
+| **Magpie** (7) | `swarm_agent_run` · `swarm_subswarm` · `swarm_audit_diff` · `swarm_job_status` · `swarm_job_wait` · `swarm_job_cancel` · `swarm_models` |
 
 ---
 
@@ -264,7 +266,7 @@ flowchart TB
     end
 
     subgraph EDGE["Interfaces"]
-        MCP["stdio MCP server<br/>22 tools"]
+        MCP["stdio MCP server<br/>36 tools"]
         HTTP["Observatory HTTP + SSE"]
         UI["React UI (embedded)"]
         GH["GitHub adapter<br/>issue poller · intake"]
@@ -293,7 +295,7 @@ src/
   mcp/                 # stdio JSON-RPC server + tool registry
 ui/                    # React 19 + Vite (di-embed ke src/server/generated/embedded-ui.ts)
 schemas/               # JSON Schema: manifest, wave, document, proof
-tests/ test/           # 45 file test, 586 test (vitest)
+tests/ test/           # Vitest suites (test/vitest.config.ts)
 docs/                  # arsitektur, API, desain, release, transformasi
 ```
 
@@ -323,7 +325,7 @@ bun install
 bun run ui:build      # build UI + sync ke embedded-ui.ts
 bun run build         # sync schema & UI, lalu tsc
 bun run typecheck     # tsc --noEmit -p tsconfig.check.json
-bun run test          # typecheck + vitest (45 file, 586 test)
+bun run test          # typecheck + vitest (test/vitest.config.ts)
 bun run verify:smoke  # smoke test + benchmark
 ```
 
@@ -343,12 +345,12 @@ Jujur, tanpa bungkus kado:
 
 | Item | Status |
 |---|---|
-| Test suite | ✅ **586 test / 45 file** passing (Linux + Windows di CI) |
+| Test suite | ✅ Vitest suite dikonfigurasi di `test/vitest.config.ts` (jalankan `bun run test`) |
 | Observatory UI | ✅ 16 tab, 4 lajur FlowBoard, 3 tema, responsif 1920 → 375 |
-| MCP server | ✅ 22 tool (12 plan + 10 swarm) |
+| MCP server | ✅ 36 tool (12 plan + 10 swarm + 7 mesh + 7 Magpie) |
 | Storage adapter | ✅ SQLite (default), D1, Turso |
 | npm publish | ❌ Belum ada di registry (`E404`) — instal dari source / binary |
-| `package.json` version | ⚠️ Masih `1.0.0` sementara release-please sudah di `1.2.0` (manifest + tag `v1.2.0`) — perlu diselaraskan |
+| `package.json` version | ✅ `1.2.1` (selaras dengan release manifest, `src/core/version.ts`, dan tag `v1.2.1`) |
 | `/api/snapshot` cold load | ⚠️ ~4–8 s pada 43 workspace; sudah dimitigasi SSE setelah load pertama |
 
 Roadmap dan audit lengkap ada di [`docs/release/`](./docs/release) dan [`docs/product/`](./docs/product).

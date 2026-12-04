@@ -203,6 +203,101 @@ describe("canonical version consistency", () => {
     expect(cliSource).not.toContain("@moonwitness/plan-taskos 1.0.0");
   });
 
+  it("keeps docs and API contracts aligned with the canonical version", () => {
+    const readme = read("README.md");
+    expect(readme).toContain(`release-v${CANONICAL_VERSION}-`);
+    const releaseBadgeVersions = [
+      ...readme.matchAll(
+        /img\.shields\.io\/badge\/release-v([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)-[0-9A-Fa-f]{6}\?/g,
+      ),
+    ].map((match) => match[1]);
+    expect(releaseBadgeVersions).toEqual([CANONICAL_VERSION]);
+
+    const apiReference = read("docs/api/API_REFERENCE.md");
+    expect(apiReference).toContain(
+      `**Protocol Version:** \`1.1\` · **Service Version:** \`${CANONICAL_VERSION}\``,
+    );
+    expect(apiReference).toContain(`version: "${CANONICAL_VERSION}"`);
+
+    expect(read("docs/api/openapi.yaml")).toContain(`  version: ${CANONICAL_VERSION}`);
+    expect(read("docs/deployment/DOCKER.md")).toContain(`"version":"${CANONICAL_VERSION}"`);
+  });
+
+  it("keeps README MCP tool counts aligned with source registries", () => {
+    function toolNames(relativePath: string, exportName: string): Set<string> {
+      const source = read(relativePath);
+      const exportIndex = source.indexOf(`export const ${exportName}`);
+      expect(exportIndex).toBeGreaterThanOrEqual(0);
+
+      const arrayStart = source.indexOf("[", exportIndex);
+      const arrayEnd = source.indexOf("\n];", arrayStart);
+      expect(arrayStart).toBeGreaterThanOrEqual(0);
+      expect(arrayEnd).toBeGreaterThanOrEqual(0);
+
+      const registry = source.slice(arrayStart, arrayEnd);
+      const names = new Set<string>();
+      let braceDepth = 0;
+      let objectStart = -1;
+      let quote: string | null = null;
+      let escaped = false;
+
+      for (let index = 0; index < registry.length; index += 1) {
+        const char = registry[index];
+
+        if (quote) {
+          if (escaped) escaped = false;
+          else if (char === "\\") escaped = true;
+          else if (char === quote) quote = null;
+          continue;
+        }
+
+        if (char === '"' || char === "'" || char === "`") {
+          quote = char;
+          continue;
+        }
+
+        if (char === "{") {
+          if (braceDepth === 0) objectStart = index;
+          braceDepth += 1;
+        } else if (char === "}" && braceDepth > 0) {
+          braceDepth -= 1;
+          if (braceDepth === 0 && objectStart >= 0) {
+            const objectSource = registry.slice(objectStart, index + 1);
+            const directName = objectSource.match(
+              /^\s*\{\s*name\s*:\s*["']([A-Za-z0-9_-]+)["']/,
+            );
+            if (directName) names.add(directName[1]);
+            objectStart = -1;
+          }
+        }
+      }
+
+      expect(names.size).toBeGreaterThan(0);
+      return names;
+    }
+
+    const planTools = toolNames("src/mcp/tools.ts", "MCP_TOOLS");
+    const swarmTools = toolNames("src/mcp/swarm-tools.ts", "SWARM_MCP_TOOLS");
+    const meshTools = toolNames("src/mcp/mesh-tools.ts", "MESH_MCP_TOOLS");
+    const magpieTools = toolNames("src/mcp/magpie-tools.ts", "MAGPIE_MCP_TOOLS");
+    const allTools = new Set([
+      ...planTools,
+      ...swarmTools,
+      ...meshTools,
+      ...magpieTools,
+    ]);
+    const readme = read("README.md");
+
+    expect(readme).toContain(`## 🔌 MCP Server (${allTools.size} tools)`);
+    expect(readme).toContain(
+      `✅ ${allTools.size} tool (${planTools.size} plan + ${swarmTools.size} swarm + ${meshTools.size} mesh + ${magpieTools.size} Magpie)`,
+    );
+    expect(readme).toContain(`| **Plan** (${planTools.size}) |`);
+    expect(readme).toContain(`| **Swarm** (${swarmTools.size}) |`);
+    expect(readme).toContain(`| **Mesh** (${meshTools.size}) |`);
+    expect(readme).toContain(`| **Magpie** (${magpieTools.size}) |`);
+  });
+
   it("leaves schema and document versions at 1.0.0", () => {
     const manifestSchema = JSON.parse(read("schemas/manifest.schema.json")) as {
       properties?: Record<string, { const?: string }>;
