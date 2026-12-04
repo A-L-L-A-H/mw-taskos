@@ -2,6 +2,23 @@
 
 All notable changes to **TaskOS: Buku Gambar 24 Crayon (`@moonwitness/plan-taskos`)** are documented in this file.
 
+## [1.2.1](https://github.com/A-L-L-A-H/mw-taskos/compare/v1.2.0...v1.2.1) (2026-12-04)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump the actions-major group across 1 directory with 3 updates ([#33](https://github.com/A-L-L-A-H/mw-taskos/issues/33)) ([c2b4996](https://github.com/A-L-L-A-H/mw-taskos/commit/c2b4996b50016aa818fdd986c5ceaaec8fe021fa))
+* **main:** release 1.2.1 ([#35](https://github.com/A-L-L-A-H/mw-taskos/issues/35)) ([b485aab](https://github.com/A-L-L-A-H/mw-taskos/commit/b485aabda483727b85361668b13ac1900e772bf0))
+* remove stale package-lock.json in favor of bun.lock ([#2](https://github.com/A-L-L-A-H/mw-taskos/issues/2)) ([a1912d7](https://github.com/A-L-L-A-H/mw-taskos/commit/a1912d77a356b7e2c799d105ff15b66e129e9a3d))
+
+
+### Releases
+
+* promote dev to main ([#31](https://github.com/A-L-L-A-H/mw-taskos/issues/31)) ([71211b9](https://github.com/A-L-L-A-H/mw-taskos/commit/71211b936d4a2cf24e692eeb610ef26b1b6a0c4c))
+* promote dev to main ([#32](https://github.com/A-L-L-A-H/mw-taskos/issues/32)) ([b0411e5](https://github.com/A-L-L-A-H/mw-taskos/commit/b0411e5b6daef99d8d5debc4b9a57fa153ed2c45))
+* promote dev to main ([#34](https://github.com/A-L-L-A-H/mw-taskos/issues/34)) ([fcff6fe](https://github.com/A-L-L-A-H/mw-taskos/commit/fcff6fee48c5f6f37c88b33c8adb43af9914b839))
+* promote dev to main ([#47](https://github.com/A-L-L-A-H/mw-taskos/issues/47)) ([3e51b65](https://github.com/A-L-L-A-H/mw-taskos/commit/3e51b6532aded110b6cd94e3198bb761d4194967))
+
 ## [1.2.1](https://github.com/A-L-L-A-H/mw-taskos/compare/v1.2.0...v1.2.1) (2026-12-03)
 
 
