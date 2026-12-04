@@ -35,6 +35,10 @@ function toCrLf(value: string): string {
   return value.replace(/\r\n/g, "\n").split("\n").join("\r\n");
 }
 
+type ReleasePleaseExtraFile =
+  | { type: "generic" | "yaml"; path: string; jsonpath?: string }
+  | string;
+
 describe("canonical version consistency", () => {
   it("hardens commit-header range resolution in CI", () => {
     const ciWorkflow = read(".github/workflows/ci.yml");
@@ -68,19 +72,21 @@ describe("canonical version consistency", () => {
     const pkg = JSON.parse(read("package.json")) as { version: string };
     const manifest = JSON.parse(read(".release-please-manifest.json")) as Record<string, string>;
     const releaseConfig = JSON.parse(read("release-please-config.json")) as {
+      "include-component-in-tag"?: boolean;
       packages?: Record<string, {
         "release-type"?: string;
         "version-file"?: string;
-        "extra-files"?: string[];
+        "extra-files"?: ReleasePleaseExtraFile[];
       }>;
     };
 
     expect(pkg.version).toBe(CANONICAL_VERSION);
     expect(manifest["."]).toBe(CANONICAL_VERSION);
+    expect(releaseConfig["include-component-in-tag"]).toBe(false);
     const pkgConfig = releaseConfig.packages?.["."];
     expect(pkgConfig?.["release-type"]).toBe("node");
     expect(pkgConfig?.["version-file"]).toBeUndefined();
-    expect(pkgConfig?.["extra-files"]).toContain("src/core/version.ts");
+    expect(pkgConfig?.["extra-files"]?.some((entry) => (typeof entry === "string" ? entry : entry.path) === "src/core/version.ts")).toBe(true);
   });
 
   it("exposes one canonical runtime version constant", async () => {
