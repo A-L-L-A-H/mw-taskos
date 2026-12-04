@@ -1,6 +1,6 @@
 {
   "name": "@moonwitness/plan-taskos",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "TaskOS: Buku Gambar 24 Crayon — Standalone Cognitive WorkGraph OS CLI, stdio MCP server, SQLite Brain, DAG-Merkle proof runner, and Realtime Observatory UI.",
   "license": "ISC",
   "sideEffects": false,
