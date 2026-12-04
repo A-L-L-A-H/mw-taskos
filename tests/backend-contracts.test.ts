@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openBrainStore, type BrainStorageDriver } from "../src/brain/storage.js";
 import { initializeBrainSchema } from "../src/brain/schema.js";
 import { loadWorkspacePolicy } from "../src/core/policy.js";
+import { APP_VERSION } from "../src/core/version.js";
 import { claimTaskLease, listActiveLeases } from "../src/runner/lease-manager.js";
 import { startObservatoryServer, type ObservatoryServerHandle } from "../src/server/observatory-server.js";
 import { runWatchdogTick } from "../src/server/watchdog.js";
@@ -106,7 +107,7 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
   it("exposes /healthz v1.0.0, capabilities, /api/policy, and /api/automation/*", async () => {
     const health = await sendRawHttp({ port, method: "GET", path: "/healthz" });
     expect(health.status).toBe(200);
-    expect(health.json.version).toBe("1.2.0");
+    expect(health.json.version).toBe(APP_VERSION);
 
     const caps = await sendRawHttp({ port, method: "GET", path: "/.well-known/mw-capabilities" });
     expect(caps.status).toBe(200);
