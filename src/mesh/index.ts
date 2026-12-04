@@ -12,3 +12,16 @@ export {
   type MeshMessageRecord,
   type MeshPostInput,
 } from "./mesh-store.js";
+export {
+  isLoopbackEndpoint,
+  registerMeshPushTarget,
+  unregisterMeshPushTarget,
+  listMeshPushTargets,
+  dispatchMeshPush,
+  type MeshPushTargetKind,
+  type MeshPushEventKind,
+  type MeshPushTarget,
+  type RegisterMeshPushTargetInput,
+  type MeshPushEvent,
+  type MeshPushDispatchSummary,
+} from "./push-dispatcher.js";

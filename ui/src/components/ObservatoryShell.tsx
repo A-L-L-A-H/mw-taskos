@@ -6,6 +6,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@moonwitness/ui/compon
 import crayonLockupDarkUrl from "@moonwitness/assets/illustrations/crayon-pack/brand/crayon-lockup-dark.webp";
 import crayonLockupLightUrl from "@moonwitness/assets/illustrations/crayon-pack/brand/crayon-lockup-light.webp";
 import emptySketchbookUrl from "@moonwitness/assets/illustrations/crayon-pack/states/state-empty-sketchbook.webp";
+import doodlebookLogoUrl from "@moonwitness/assets/illustrations/doodlebook/doodlebook-logo-mark.svg";
+import doodleStarUrl from "@moonwitness/assets/materials/doodle-star.svg";
 import { CrayonMark } from "./CrayonIcons";
 import { CrayonTour } from "./CrayonTour";
 import { QuickPlanInitForm } from "./QuickPlanInitForm";
@@ -144,6 +146,8 @@ export function ObservatoryShell(props: {
   onToggleFocusMode: () => void;
   errors: { snapshot?: Error; registry?: Error; ai?: Error };
   onDismissError: (key: "snapshot" | "registry" | "ai") => void;
+  doodlebook?: boolean;
+  onDoodlebookChange?: (enabled: boolean) => void;
   toasts: Array<{
     id: string;
     message: string;
@@ -168,6 +172,7 @@ export function ObservatoryShell(props: {
     busy,
     mode,
     density,
+    doodlebook,
     sseState,
     lastSnapshotTime,
     onWorkspaceChange,
@@ -178,6 +183,7 @@ export function ObservatoryShell(props: {
     onInspectTaskCode,
     onModeChange,
     onDensityChange,
+    onDoodlebookChange,
     onScanOs,
     onReindex,
     onReap,
@@ -282,7 +288,7 @@ export function ObservatoryShell(props: {
     [workspaces, selectedWorkspace, selectedPlan],
   );
 
-  const controls: Controls = {
+  const controls = {
     workspaces,
     plans,
     allPlansAggregate,
@@ -293,15 +299,17 @@ export function ObservatoryShell(props: {
     aiStatus,
     mode,
     density,
+    doodlebook,
   };
 
-  const actions: Actions = {
+  const actions = {
     onWorkspaceChange,
     onPlanChange,
     onScanOs,
     onReindex,
     onModeChange,
     onDensityChange,
+    onDoodlebookChange,
   };
 
   return (
@@ -375,23 +383,50 @@ export function ObservatoryShell(props: {
         <>
           <div className="obs-page-header-wrap">
             <div className="obs-brand-strip">
-              <img
-                src={mode === "light" ? crayonLockupLightUrl : crayonLockupDarkUrl}
-                alt="TaskOS Buku Gambar 24 Crayon"
-                className="obs-lockup-banner"
-              />
+              {doodlebook ? (
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }} title="DOODLEBOOK Skin Active">
+                  <img
+                    src={doodlebookLogoUrl}
+                    alt="DOODLEBOOK"
+                    style={{ height: "32px", width: "auto" }}
+                  />
+                  <span
+                    style={{
+                      fontFamily: "var(--mw-font-mono, monospace)",
+                      fontWeight: 800,
+                      fontSize: "0.85rem",
+                      color: "var(--riot-yellow)",
+                      letterSpacing: "0.06em",
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    DOODLEBOOK · POWERED BY TASKOS
+                  </span>
+                  <img
+                    src={doodleStarUrl}
+                    alt="Star"
+                    style={{ width: "16px", height: "16px", opacity: 0.9 }}
+                  />
+                </div>
+              ) : (
+                <img
+                  src={mode === "light" ? crayonLockupLightUrl : crayonLockupDarkUrl}
+                  alt="TaskOS Buku Gambar 24 Crayon"
+                  className="obs-lockup-banner"
+                />
+              )}
               <span className="obs-subtitle">
                 {snapshot?.repoRoot ?? "lagi ngabsen kelas..."} ·{" "}
                 {snapshot?.generatedAt ? snapshot.generatedAt.slice(11, 19) + "Z" : ""}
               </span>
             </div>
             <PageHeader
-              title="TASKOS"
-              accentTitle="BUKU GAMBAR 24 CRAYON"
+              title={doodlebook ? "DOODLEBOOK" : "TASKOS"}
+              accentTitle={doodlebook ? "FUNKY GRUNGE OBSERVATORY" : "BUKU GAMBAR 24 CRAYON"}
               accent="yellow"
               treatment="display"
               description={
-                "Mewarnai di dalam garis · " +
+                (doodlebook ? "Doodlebook Activity Hub · Powered by TaskOS · " : "Mewarnai di dalam garis · ") +
                 `${plans.length} Buku · ${workspaces.length} Kelas · ${activeSwarmMembers} Crayon Aktif`
               }
               actions={<HeaderControls controls={controls} actions={actions} />}

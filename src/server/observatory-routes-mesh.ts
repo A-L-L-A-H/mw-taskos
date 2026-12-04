@@ -6,9 +6,14 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import {
   announceMeshPresence,
   listMeshPresence,
+  listMeshPushTargets,
   postMeshMessage,
   readMeshMessages,
+  registerMeshPushTarget,
+  unregisterMeshPushTarget,
   type MeshPresenceStatus,
+  type MeshPushEventKind,
+  type MeshPushTargetKind,
 } from "../mesh/index.js";
 import { readJsonBody, sendJson, type MutableServerState } from "./observatory-http.js";
 
@@ -103,4 +108,77 @@ export async function handleMeshPost(
 
   await broadcast();
   sendJson(res, 200, { ok: true, message });
+}
+
+export async function handleMeshPushTargets(
+  url: URL,
+  res: ServerResponse,
+): Promise<void> {
+  const agent = url.searchParams.get("agent")?.trim() || undefined;
+  const targets = await listMeshPushTargets({ agent });
+  sendJson(res, 200, { ok: true, count: targets.length, targets });
+}
+
+export async function handleMeshPushRegister(
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  const body = await readJsonBody(req);
+  const agent = typeof body.agent === "string" ? body.agent.trim() : "";
+  const endpoint = typeof body.endpoint === "string" ? body.endpoint.trim() : "";
+  if (!agent) {
+    sendJson(res, 400, { ok: false, error: "AGENT_REQUIRED" });
+    return;
+  }
+  if (!endpoint) {
+    sendJson(res, 400, { ok: false, error: "ENDPOINT_REQUIRED" });
+    return;
+  }
+  const kind: MeshPushTargetKind =
+    body.kind === "antigravity-conversation" ? "antigravity-conversation" : "webhook";
+  const events = Array.isArray(body.events)
+    ? body.events.filter(
+        (e): e is MeshPushEventKind => e === "mention" || e === "job_done" || e === "job_error",
+      )
+    : undefined;
+  const headers: Record<string, string> = {};
+  if (body.headers && typeof body.headers === "object" && !Array.isArray(body.headers)) {
+    for (const [k, v] of Object.entries(body.headers)) {
+      if (typeof v === "string") headers[k] = v;
+    }
+  }
+  try {
+    const target = await registerMeshPushTarget({
+      targetId: typeof body.targetId === "string" ? body.targetId : undefined,
+      agent,
+      kind,
+      endpoint,
+      headers,
+      events,
+      allowRemote: body.allowRemote === true,
+    });
+    sendJson(res, 200, { ok: true, target });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    sendJson(res, msg === "PUSH_TARGET_NON_LOOPBACK" ? 403 : 400, { ok: false, error: msg });
+  }
+}
+
+export async function handleMeshPushUnregister(
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  const body = await readJsonBody(req);
+  const targetId =
+    typeof body.targetId === "string"
+      ? body.targetId.trim()
+      : typeof body.target_id === "string"
+        ? body.target_id.trim()
+        : "";
+  if (!targetId) {
+    sendJson(res, 400, { ok: false, error: "TARGET_ID_REQUIRED" });
+    return;
+  }
+  const result = await unregisterMeshPushTarget(targetId);
+  sendJson(res, 200, result);
 }

@@ -30,7 +30,7 @@ function quoteVbsInner(value: string): string {
 
 export function renderWindowsLauncherVbs(spec: ServiceSpec): string {
   const exeQuoted = `""${spec.executable.replace(/"/g, '""')}""`;
-  const argString = buildServeArgs(spec, false).map(quoteVbsInner).join(" ");
+  const argString = buildServeArgs(spec, true).map(quoteVbsInner).join(" ");
   return [
     "' MoonWitness Plan-TaskOS Observatory Silent Login Launcher",
     'Set sh = CreateObject("WScript.Shell")',

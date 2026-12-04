@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { applyGenreDnaAttribute } from "@moonwitness/ui/themes";
 import type { ObservatorySnapshot } from "./types";
 import { applyDelta, type TaskUpdateFrame } from "./lib/deltaReducer";
 import {
@@ -91,19 +92,34 @@ export function readInitialDensity(): SkinDensity {
   return "comfortable";
 }
 
-export function useThemePersistence(mode: ThemeMode, density: SkinDensity) {
+export function readInitialDoodlebook(): boolean {
+  if (typeof localStorage === "undefined") return false;
+  return localStorage.getItem("mw-obs-doodlebook") === "true";
+}
+
+export function useThemePersistence(mode: ThemeMode, density: SkinDensity, doodlebook: boolean) {
   useEffect(() => {
     document.documentElement.dataset.theme = mode;
     document.documentElement.dataset.density = density;
     document.documentElement.classList.toggle("dark", mode === "dark");
     document.documentElement.classList.toggle("high-contrast", mode === "high-contrast");
+
+    if (doodlebook) {
+      document.documentElement.dataset.skin = "doodlebook";
+      applyGenreDnaAttribute("doodlebook-funky-grunge");
+    } else {
+      delete document.documentElement.dataset.skin;
+      applyGenreDnaAttribute(null);
+    }
+
     try {
       localStorage.setItem("mw-obs-theme", mode);
       localStorage.setItem("mw-obs-density", density);
+      localStorage.setItem("mw-obs-doodlebook", String(doodlebook));
     } catch {
       // Ignore storage restriction errors.
     }
-  }, [mode, density]);
+  }, [mode, density, doodlebook]);
 }
 
 type SseState = "connecting" | "live" | "reconnecting" | "offline";

@@ -6,6 +6,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { dispatchMeshPush } from "../mesh/push-dispatcher.js";
 
 export type MagpieJobStatus = "running" | "done" | "error" | "cancelled";
 
@@ -124,6 +125,15 @@ export function startMagpieJob(options: {
       record.result = output;
       record.finished_at = new Date().toISOString();
       log("FINISHED OK");
+      void dispatchMeshPush({
+        kind: "job_done",
+        payload: {
+          job_id: record.id,
+          label: record.label,
+          status: record.status,
+          finished_at: record.finished_at,
+        },
+      }).catch(() => {});
     })
     .catch((err: unknown) => {
       record.finished_at = new Date().toISOString();
@@ -134,6 +144,16 @@ export function startMagpieJob(options: {
         record.status = "error";
         record.error = err instanceof Error ? err.message : String(err);
         log(`ERROR: ${record.error}`);
+        void dispatchMeshPush({
+          kind: "job_error",
+          payload: {
+            job_id: record.id,
+            label: record.label,
+            status: record.status,
+            error: record.error,
+            finished_at: record.finished_at,
+          },
+        }).catch(() => {});
       }
     });
 
@@ -222,8 +242,24 @@ export type MagpieRouterCaller = <T = unknown>(
 ) => Promise<T>;
 
 export function resolveMagpieBaseUrl(override?: string): string {
-  const raw = override?.trim() || process.env.MAGPIE_BASE_URL?.trim() || DEFAULT_MAGPIE_BASE_URL;
-  return new URL(raw).toString().replace(/\/+$/, "");
+  const explicit = override?.trim();
+  if (explicit) {
+    const parsed = new URL(explicit);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error(`Invalid MAGPIE_BASE_URL protocol: ${parsed.protocol}`);
+    }
+    return parsed.toString().replace(/\/+$/, "");
+  }
+  const fromEnv = process.env.MAGPIE_BASE_URL?.trim();
+  if (fromEnv) {
+    const parsed = new URL(fromEnv);
+    const normalized = parsed.toString().replace(/\/+$/, "");
+    if (!isLoopbackBaseUrl(normalized)) {
+      throw new Error(`MAGPIE_BASE_URL env override must target loopback (got ${parsed.hostname})`);
+    }
+    return normalized;
+  }
+  return DEFAULT_MAGPIE_BASE_URL;
 }
 
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
@@ -241,7 +277,8 @@ export async function callMagpieRouter<T = unknown>(
   const relPath = apiPath.startsWith("/") ? apiPath : `/${apiPath}`;
   const url = `${baseUrl}${relPath}`;
   const fetchFn = options.fetchImpl ?? fetch;
-  const apiKey = options.apiKey?.trim() || process.env.MAGPIE_API_KEY?.trim() || "magpie";
+  const apiKeyRaw = options.apiKey?.trim() || process.env.MAGPIE_API_KEY?.trim() || "magpie";
+  const apiKey = apiKeyRaw.replace(/[\r\n\x00-\x1f\x7f]/g, "").slice(0, 256);
   const timeoutMs = options.timeoutMs ?? 120_000;
 
   const controller = new AbortController();

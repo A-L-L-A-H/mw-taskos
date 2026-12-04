@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+ui/node_modules/
+ui/dist/
+.venv/
+venv/
+
+# Git and local state
+.git/
+.gitignore
+.github/
+
+# Build outputs
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.bin/
+*.exe
+
+# Logs and temp
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Local tools & caches
+.bun-cache/
+.buyer-execution-hooks/
+.workbuddy-ai/
+.claude/
+.playwright-mcp/
+.scratch-archive/
+scratch/
+
+# Tests
+test/
+tests/

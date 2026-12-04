@@ -108,6 +108,35 @@ const DESTRUCTIVE_CMD_PATTERNS = [
 const BROAD_STAGE_PATTERNS = [/\bgit\s+add\s+(-A|--all|\.)(\s|$)/i];
 const PUSH_OR_PR_PATTERNS = [/\bgit\s+push\b/i, /\bgh\s+pr\s+(create|merge)\b/i];
 
+/** Binary allowlist for execFile (no shell). Only these commands can be run directly. */
+// NOTE: npm, npx, pnpm, yarn, find REMOVED - they can exec arbitrary child processes.
+// Read commands (rg, grep, cat, head, tail) have operands validated in runScopedShellCommand.
+const ALLOWED_BINS = new Set([
+  "git",
+  "gh",
+  "rg",
+  "grep",
+  "ls",
+  "cat",
+  "head",
+  "tail",
+  "wc",
+  "jq",
+]);
+
+/** Known shell wrapper functions/builtins that should be rejected. */
+const SHELL_INTERPRETERS = new Set([
+  "eval", "exec", "source", ".", "function", "()", "{", "}", ";", "&", "|",
+  "node", "python", "python3", "perl", "ruby", "lua", "php", "deno", "bun",
+  "bash", "sh", "zsh", "fish", "powershell", "pwsh", "cmd",
+]);
+
+/** Commands that write files and whose args we should validate. */
+const MUTATING_COMMANDS = new Set([
+  "cp", "mv", "tee", "dd", "install", "rsync", "tar", "unzip",
+  "echo", "printf", "cat",
+]);
+
 const ROLE_PRESETS: Readonly<Record<MagpieAgentRole, { readOnly: boolean; effort: string; prompt: string }>> = {
   scout: {
     readOnly: true,
@@ -202,6 +231,15 @@ function assertReadInsideCwd(cwd: string, targetPath: string): { full: string; r
   return { full: info.full, rel: info.rel };
 }
 
+/** Validate a read operand (non-flag argument) for commands like rg, grep, cat, head, tail. */
+function assertReadOperandAllowed(cwd: string, operand: string): { full: string; rel: string } {
+  // Skip if it looks like a flag or assignment
+  if (operand.startsWith("-") || /^[A-Za-z_][A-Za-z0-9_]*=/.test(operand)) {
+    return { full: "", rel: "" };
+  }
+  return assertReadInsideCwd(cwd, operand);
+}
+
 function assertWriteAllowed(cwd: string, targetPath: string, ownerFiles?: readonly string[]): { full: string; rel: string } {
   const info = resolveInsideCwd(cwd, targetPath);
   if (!info.inside) throw new Error(`SCOPE_VIOLATION: write outside cwd is blocked (${targetPath})`);
@@ -269,6 +307,53 @@ function assertWriteAllowed(cwd: string, targetPath: string, ownerFiles?: readon
   return { full: info.full, rel: canonicalRel };
 }
 
+/** Re-validate and write without following a symlink installed after the initial scope check. */
+async function safeWriteFile(
+  info: { full: string; rel: string },
+  workdir: string,
+  ownerFiles: readonly string[] | undefined,
+  body: string,
+): Promise<void> {
+  assertWriteAllowed(workdir, info.rel, ownerFiles);
+  await fs.mkdir(path.dirname(info.full), { recursive: true });
+  assertWriteAllowed(workdir, info.rel, ownerFiles);
+
+  const cwdReal = fsSync.realpathSync(workdir);
+  const expectedReal = path.resolve(cwdReal, info.rel);
+  const normCmp = (p: string): string => (process.platform === "win32" ? p.toLowerCase() : p);
+
+  // Open WITHOUT O_TRUNC first so a Windows symlink swap (where O_NOFOLLOW is 0)
+  // cannot truncate an outside target before post-open canonical verification.
+  const flags = fsSync.constants.O_WRONLY | fsSync.constants.O_CREAT;
+  const nofollowFlag = fsSync.constants.O_NOFOLLOW ?? 0;
+  const fd = fsSync.openSync(info.full, flags | nofollowFlag, 0o600);
+  try {
+    const stat = fsSync.fstatSync(fd);
+    if (stat.isSymbolicLink()) {
+      throw new Error(`SCOPE_VIOLATION: symlink target is blocked (${info.rel})`);
+    }
+    const lstat = fsSync.lstatSync(info.full);
+    if (lstat.isSymbolicLink()) {
+      throw new Error(`SCOPE_VIOLATION: symlink target is blocked (${info.rel})`);
+    }
+    const postOpenReal = fsSync.realpathSync(info.full);
+    if (normCmp(postOpenReal) !== normCmp(expectedReal)) {
+      throw new Error(`SCOPE_VIOLATION: TOCTOU symlink swap detected (${info.rel})`);
+    }
+    const relFromCwd = path.relative(cwdReal, postOpenReal);
+    if (relFromCwd.startsWith("..") || path.isAbsolute(relFromCwd)) {
+      throw new Error(`SCOPE_VIOLATION: canonical path escapes cwd (${info.rel})`);
+    }
+    if (stat.ino !== lstat.ino || stat.dev !== lstat.dev) {
+      throw new Error(`SCOPE_VIOLATION: TOCTOU file identity mismatch (${info.rel})`);
+    }
+    fsSync.ftruncateSync(fd, 0);
+    fsSync.writeSync(fd, body, 0, "utf8");
+  } finally {
+    fsSync.closeSync(fd);
+  }
+}
+
 function intersectOwnerFiles(parentOwners?: readonly string[], childOwners?: readonly string[]): readonly string[] | undefined {
   if (!parentOwners || parentOwners.length === 0) return childOwners;
   if (!childOwners || childOwners.length === 0) return parentOwners;
@@ -283,20 +368,75 @@ function truncateText(text: string, maxChars = 32_000): string {
   return `${text.slice(0, head)}\n\n...[TRUNCATED ${text.length - maxChars} chars]...\n\n${text.slice(-tail)}`;
 }
 
+/** Shell glob metacharacters that can expand past a literal path/argument check. */
+function containsGlobMetachar(value: string): boolean {
+  return /[\[\]*?{}]/.test(value);
+}
+
+function messageSize(m: ChatMessage): number {
+  const content = typeof m.content === "string" ? m.content.length : 0;
+  const toolCalls = m.tool_calls ? JSON.stringify(m.tool_calls).length : 0;
+  return content + toolCalls;
+}
+
 /**
- * Keep full tool context below 320k chars and keep the latest 40 messages intact.
+ * Keep full tool context below 320k chars and keep the latest 40 message groups intact.
+ * An assistant message with tool_calls and its matching tool results are one group:
+ * splitting them would send an orphan tool result to the router.
  */
 export function pruneToolHistory(messages: ChatMessage[]): void {
   const CAP = 320_000;
-  const measure = () => messages.reduce(
-    (sum, m) => sum + (typeof m.content === "string" ? m.content.length : 0),
-    0,
-  );
+  const measure = () => messages.reduce((sum, m) => sum + messageSize(m), 0);
   if (measure() <= CAP) return;
 
-  const keepTailStart = Math.max(2, messages.length - 40);
+  const groupStarts = (): number[] => {
+    const starts: number[] = [];
+    let i = 0;
+    while (i < messages.length) {
+      starts.push(i);
+      const message = messages[i];
+      if (message?.role === "assistant" && message.tool_calls?.length) {
+        const pending = new Set(message.tool_calls.map((call) => call.id));
+        i++;
+        while (i < messages.length && messages[i]?.role === "tool") {
+          const toolCallId = messages[i]?.tool_call_id;
+          if (!toolCallId || !pending.has(toolCallId)) break;
+          pending.delete(toolCallId);
+          i++;
+          if (pending.size === 0) break;
+        }
+        continue;
+      }
+      i++;
+    }
+    return starts;
+  };
 
-  // Pass 1: compact older tool messages (before the latest 40) to "[pruned]".
+  const groupEnd = (start: number): number => {
+    const message = messages[start];
+    if (message?.role !== "assistant" || !message.tool_calls?.length) return start + 1;
+    const pending = new Set(message.tool_calls.map((call) => call.id));
+    let end = start + 1;
+    while (end < messages.length && messages[end]?.role === "tool") {
+      const toolCallId = messages[end]?.tool_call_id;
+      if (!toolCallId || !pending.has(toolCallId)) break;
+      pending.delete(toolCallId);
+      end++;
+      if (pending.size === 0) break;
+    }
+    return end;
+  };
+
+  // Find the oldest message that belongs to the newest 40 groups.
+  const findTailStart = (): number => {
+    const starts = groupStarts();
+    if (starts.length <= 40) return Math.max(2, starts[0] ?? 0);
+    return starts[starts.length - 40] ?? Math.max(2, messages.length - 40);
+  };
+
+  let keepTailStart = findTailStart();
+
+  // Pass 1: compact older tool messages (before the protected tail) to "[pruned]".
   for (let i = 2; i < keepTailStart; i++) {
     const m = messages[i];
     if (m?.role === "tool" && typeof m.content === "string" && m.content.length > 2_000) {
@@ -304,18 +444,38 @@ export function pruneToolHistory(messages: ChatMessage[]): void {
     }
   }
 
-  // Pass 2: shrink older non-system messages (< keepTailStart) BEFORE touching the latest 40.
   const shrinkIndex = (idx: number, excess: number): number => {
     const m = messages[idx];
-    if (!m || typeof m.content !== "string" || m.content.length <= 256) return 0;
+    if (!m) return 0;
+    let reduced = 0;
+    if (m.tool_calls && m.tool_calls.length > 0) {
+      const original = JSON.stringify(m.tool_calls);
+      if (original.length > 256) {
+        // Replace the whole tool-call arguments with a small, always-valid JSON object
+        // instead of truncating raw JSON mid-string (which routers reject).
+          const candidate = m.tool_calls.map((t) => ({
+            id: t.id,
+            type: t.type,
+            function: { name: t.function.name, arguments: '{"_pruned":true}' },
+          }));
+        const newLen = JSON.stringify(candidate).length;
+        if (newLen < original.length) {
+          const cut = Math.min(excess, original.length - newLen);
+          m.tool_calls = candidate;
+          reduced += cut;
+        }
+      }
+    }
+    if (typeof m.content !== "string" || m.content.length <= 256) return reduced;
     const reducible = m.content.length - 256;
-    const cut = Math.min(excess, reducible);
+    const cut = Math.min(excess - reduced, reducible);
+    if (cut <= 0) return reduced;
     const targetLen = m.content.length - cut;
     const prefix = "[pruned] ";
     m.content = targetLen > prefix.length
       ? `${prefix}${m.content.slice(-(targetLen - prefix.length))}`
       : m.content.slice(-targetLen);
-    return cut;
+    return reduced + cut;
   };
 
   let excess = measure() - CAP;
@@ -323,29 +483,31 @@ export function pruneToolHistory(messages: ChatMessage[]): void {
     excess -= shrinkIndex(i, excess);
   }
 
-  // Drop older non-system messages (< keepTailStart) if shrinking wasn't enough
-  // and dropping them can bring total down without losing "[pruned]" markers unnecessarily.
-  let dynamicTailStart = keepTailStart;
-  while (measure() > CAP && dynamicTailStart > 2) {
+  // Drop older non-system messages if shrinking wasn't enough. Adjust the
+  // protected boundary to a group boundary after every splice.
+  while (measure() > CAP && keepTailStart > 2) {
     let dropIndex = -1;
-    for (let i = 2; i < dynamicTailStart; i++) {
+    for (let i = 2; i < keepTailStart;) {
       if (messages[i]?.role !== "system" && messages[i]?.content !== "[pruned]") {
         dropIndex = i;
         break;
       }
+      i = groupEnd(i);
     }
     if (dropIndex < 0) break;
-    messages.splice(dropIndex, 1);
-    dynamicTailStart--;
+    const end = groupEnd(dropIndex);
+    messages.splice(dropIndex, end - dropIndex);
+    keepTailStart = findTailStart();
   }
 
-  // Pass 3: only if tail + system still exceed CAP, shrink tail (oldest first, newest last) then system.
+  // Pass 3: shrink the protected tail only if it alone exceeds the cap.
   excess = measure() - CAP;
   if (excess > 0) {
+    const recentProtectStart = Math.max(keepTailStart, messages.length - 5);
     const order: number[] = [];
-    for (let i = dynamicTailStart; i < messages.length - 1; i++) order.push(i);
-    if (messages.length > dynamicTailStart) order.push(messages.length - 1);
+    for (let i = keepTailStart; i < recentProtectStart; i++) order.push(i);
     for (let i = 0; i < Math.min(2, messages.length); i++) order.push(i);
+    for (let i = recentProtectStart; i < messages.length; i++) order.push(i);
 
     for (const idx of order) {
       if (excess <= 0) break;
@@ -353,17 +515,29 @@ export function pruneToolHistory(messages: ChatMessage[]): void {
     }
   }
 
-  // Final pass: if still over cap (e.g. hundreds of short messages), drop oldest non-system.
+  // Final pass: if still over cap, drop oldest non-system before the protected tail.
   while (measure() > CAP) {
     let dropIndex = -1;
-    for (let i = 2; i < messages.length; i++) {
+    for (let i = 2; i < keepTailStart;) {
       if (messages[i]?.role !== "system") {
         dropIndex = i;
         break;
       }
+      i = groupEnd(i);
+    }
+    if (dropIndex < 0) {
+      for (let i = 2; i < messages.length;) {
+        if (messages[i]?.role !== "system") {
+          dropIndex = i;
+          break;
+        }
+        i = groupEnd(i);
+      }
     }
     if (dropIndex < 0) break;
-    messages.splice(dropIndex, 1);
+    const end = groupEnd(dropIndex);
+    messages.splice(dropIndex, end - dropIndex);
+    keepTailStart = findTailStart();
   }
 }
 
@@ -429,6 +603,14 @@ function tokenizeShellCommand(cmd: string): string[] {
       continue;
     }
     if (ch === "\\" && !inSingle) {
+      if (next === "\n") {
+        i += 2;
+        continue;
+      }
+      if (next === "\r" && cmd[i + 2] === "\n") {
+        i += 3;
+        continue;
+      }
       // Backslash escape: in double quotes, only escape ", \, $, `, newline
       // Outside quotes, escape everything
       if (inDouble) {
@@ -511,7 +693,7 @@ function unwrapSegmentCommand(seg: string[]): { cmdIndex: number; baseCmd: strin
   let idx = 0;
   while (idx < seg.length) {
     const tok = seg[idx];
-    if (tok.includes("=") && !tok.startsWith("-")) {
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(tok)) {
       idx++;
       continue;
     }
@@ -532,7 +714,7 @@ function unwrapSegmentCommand(seg: string[]): { cmdIndex: number; baseCmd: strin
           idx++;
           continue;
         }
-        if (arg.startsWith("-") || (arg.includes("=") && !arg.startsWith("-"))) {
+        if (arg.startsWith("-") || /^[A-Za-z_][A-Za-z0-9_]*=/.test(arg)) {
           idx++;
           continue;
         }
@@ -561,7 +743,9 @@ function containsPushOperation(tokens: string[]): boolean {
     }
     if (baseCmd === "gh") {
       for (let i = cmdIndex + 1; i < seg.length; i++) {
-        if (seg[i] === "pr" && i + 1 < seg.length && (seg[i + 1] === "create" || seg[i + 1] === "merge")) {
+        const arg = seg[i];
+        if (/[?*\[\]]/.test(arg)) return true;
+        if (arg === "pr" && i + 1 < seg.length && (seg[i + 1] === "create" || seg[i + 1] === "merge")) {
           return true;
         }
       }
@@ -584,6 +768,7 @@ function containsBroadStageOperation(tokens: string[]): boolean {
         for (let j = i + 1; j < seg.length; j++) {
           if (seg[j] === "-A" || seg[j] === "--all" || seg[j] === ".") return true;
           if (seg[j].startsWith("-")) continue;
+          if (containsGlobMetachar(seg[j])) return true;
           break;
         }
       }
@@ -658,6 +843,15 @@ const SAFE_GIT_SUBCOMMANDS = new Set([
   "grep", "describe", "shortlog", "blame", "config", "init",
 ]);
 
+const GIT_PATH_MUTATING_SUBCOMMANDS = new Set([
+  "checkout", "switch", "restore", "reset", "add", "commit",
+]);
+
+const SAFE_GIT_CONFIG_KEYS = new Set([
+  "user.name", "user.email", "commit.gpgsign", "core.autocrlf", "core.filemode",
+  "core.safecrlf", "push.default", "pull.rebase", "rerere.enabled", "advice.detachedhead",
+]);
+
 const NESTED_SHELL_BINS = new Set([
   "sh", "bash", "zsh", "dash", "ash", "ksh", "cmd", "powershell", "pwsh",
 ]);
@@ -665,6 +859,32 @@ const NESTED_SHELL_BINS = new Set([
 const GIT_VALUE_FLAGS = new Set([
   "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env",
 ]);
+
+function gitSubcommandIndex(argv: string[]): number {
+  let i = 1;
+  while (i < argv.length) {
+    const arg = argv[i];
+    if (arg === "--") return i + 1;
+    if (GIT_VALUE_FLAGS.has(arg)) {
+      i += 2;
+      continue;
+    }
+    if (["--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env"].some((flag) => arg.startsWith(`${flag}=`))) {
+      i++;
+      continue;
+    }
+    if (arg.startsWith("-c") && arg.length > 2) {
+      i++;
+      continue;
+    }
+    if (arg.startsWith("-")) {
+      i++;
+      continue;
+    }
+    return i;
+  }
+  return -1;
+}
 
 function containsShellBypassOrAlias(cmd: string, tokens: string[], allowPush: boolean): string | null {
   let inSingle = false;
@@ -690,12 +910,30 @@ function containsShellBypassOrAlias(cmd: string, tokens: string[], allowPush: bo
     }
   }
 
+  // Pre-tokenization check for variable expansion in command position (e.g. $CMD, ${VAR}, %VAR%)
+  for (const rawSeg of cmd.split(/(?:\r?\n|&&|\|\||[;|&])/)) {
+    const trimmed = rawSeg.trim();
+    if (!trimmed) continue;
+    const firstTok = trimmed.split(/\s+/)[0] ?? "";
+    if (!firstTok.startsWith("'") && (/\$\{?[A-Za-z_][A-Za-z0-9_]*/.test(firstTok) || /%[A-Za-z_][A-Za-z0-9_]*%/.test(firstTok))) {
+      return "BLOCKED: variable expansion in command position is forbidden.";
+    }
+  }
+  // Block shell function definitions and source/. commands
+  for (const rawSeg of cmd.split(/(?:\r?\n|\&\&|\|\||[;|&])/)) {
+    const trimmed = rawSeg.trim();
+    if (!trimmed) continue;
+    if (/^[A-Za-z_][A-Za-z0-9_]*\s*\(\s*\)\s*\{/.test(trimmed) || /^(?:\.|source)\s+/.test(trimmed)) {
+      return "BLOCKED: shell function definition or source command is forbidden.";
+    }
+  }
+
   for (const seg of splitCommandSegments(tokens)) {
     const unwrapped = unwrapSegmentCommand(seg);
     if (!unwrapped) continue;
     const { cmdIndex, baseCmd } = unwrapped;
     const rawCmdTok = seg[cmdIndex] ?? "";
-    if (rawCmdTok.includes("$") || rawCmdTok.includes("%")) {
+    if (rawCmdTok.includes("$") || rawCmdTok.includes("%") || /\$\{[A-Za-z_][A-Za-z0-9_]*\}/.test(rawCmdTok)) {
       return "BLOCKED: variable expansion in command position is forbidden.";
     }
     if (baseCmd === "eval") {
@@ -704,18 +942,43 @@ function containsShellBypassOrAlias(cmd: string, tokens: string[], allowPush: bo
     if (NESTED_SHELL_BINS.has(baseCmd)) {
       return `BLOCKED: nested shell invocation (${baseCmd}) is forbidden.`;
     }
+    // Block shell interpreters / functions invoked as the top-level command
+    if (SHELL_INTERPRETERS.has(baseCmd)) {
+      return `BLOCKED: shell interpreter/function '${baseCmd}' is forbidden.`;
+    }
     if (baseCmd === "git" || baseCmd === "gh") {
       let gitSubcmd: string | null = null;
       let skipNext = false;
       const subArgs: string[] = [];
+      const subIndex = baseCmd === "git" ? gitSubcommandIndex(seg.slice(cmdIndex)) : -1;
+      if (baseCmd === "git" && subIndex >= 0) gitSubcmd = seg[cmdIndex + subIndex];
       for (let i = cmdIndex + 1; i < seg.length; i++) {
         const arg = seg[i];
         if (/\$\{?[A-Za-z_][A-Za-z0-9_]*\}?/.test(arg) && !/^\$LASTEXITCODE$/i.test(arg)) {
           return "BLOCKED: shell variable expansion inside git/gh command is forbidden.";
         }
         if (baseCmd === "git") {
-          if (/^alias(\.|=|$)/i.test(arg)) {
+          if (/^alias(?:\.|=|$)/i.test(arg)) {
             return "BLOCKED: git alias definitions/overrides are forbidden.";
+          }
+          const configMatch = arg.match(/^(?:-c|--config-env)(?:=(.+))?$/i);
+          if (configMatch) {
+            const val = configMatch[1] ?? (seg[i + 1] ?? "");
+            const key = val.split("=", 1)[0]?.toLowerCase() ?? "";
+            if (!SAFE_GIT_CONFIG_KEYS.has(key) || /[!$\n\r]/.test(val)) {
+              return `BLOCKED: unsafe git config override (${key || val}) is forbidden.`;
+            }
+          } else if (/^-c\S+=/i.test(arg)) {
+            const key = arg.replace(/^-c/i, "").split("=", 1)[0]?.toLowerCase() ?? "";
+            if (!SAFE_GIT_CONFIG_KEYS.has(key)) {
+              return `BLOCKED: unsafe git config override (${key}) is forbidden.`;
+            }
+          }
+          if (/^(?:--upload-pack|--receive-pack|--exec)=/i.test(arg) || /^(?:--upload-pack|--receive-pack|--exec)$/i.test(arg)) {
+            return "BLOCKED: git transport exec options are forbidden.";
+          }
+          if (/^ext::/i.test(arg)) {
+            return "BLOCKED: git ext transport URLs are forbidden.";
           }
           if (!gitSubcmd) {
             if (skipNext) {
@@ -730,6 +993,14 @@ function containsShellBypassOrAlias(cmd: string, tokens: string[], allowPush: bo
             gitSubcmd = arg;
           } else {
             subArgs.push(arg);
+          }
+        }
+      }
+      if (baseCmd === "git" && gitSubcmd === "config") {
+        for (const a of subArgs) {
+          const key = a.split("=", 1)[0]?.toLowerCase() ?? "";
+          if (key && !SAFE_GIT_CONFIG_KEYS.has(key)) {
+            return `BLOCKED: unsafe git config mutation (${key}) is forbidden.`;
           }
         }
       }
@@ -748,7 +1019,7 @@ function containsShellBypassOrAlias(cmd: string, tokens: string[], allowPush: bo
 }
 
 function findOutsideRedirectionTarget(cwd: string, cmd: string, ownerFiles?: readonly string[]): string | null {
-  // Scan unquoted output redirections: >, >>, 1>, 1>>
+  // Scan unquoted output redirections: >, >>, 1>, 1>>, 2>, 2>>, &>, &>>, >|, >&, <>, >(), <()
   let inSingle = false;
   let inDouble = false;
   for (let i = 0; i < cmd.length; i++) {
@@ -761,14 +1032,33 @@ function findOutsideRedirectionTarget(cwd: string, cmd: string, ownerFiles?: rea
       inDouble = !inDouble;
       continue;
     }
-    if (inSingle || inDouble || ch !== ">") continue;
+    if (inSingle || inDouble) continue;
 
-    // Ignore >&1, >&2, 2>&1
-    if (cmd[i + 1] === "&") {
+    if (ch === "<" && cmd[i + 1] === "(") {
+      return "<(...)";
+    }
+    if (ch === "<" && cmd[i + 1] === ">") {
+      // <> read-write redirection: advance to '>' handling below
+      continue;
+    }
+
+    // Handle explicit fd redirections: 1>, 1>>, 2>, 2>>
+    if ((ch === "1" || ch === "2") && cmd[i + 1] === ">") {
+      // This is an explicit fd redirection - handle it like a regular >
+      // Continue to the > handling below
+    } else if (ch !== ">") {
+      continue;
+    }
+
+    if (cmd[i + 1] === "(") {
+      return ">(...)";
+    }
+    // Ignore >&1, >&2, 2>&1, >&- (fd duplication only, NOT >&file)
+    if (cmd[i + 1] === "&" && /^\s*(?:\d+|-)(?:$|[\s;|&])/.test(cmd.slice(i + 2))) {
       i++;
       continue;
     }
-    let j = cmd[i + 1] === ">" ? i + 2 : i + 1;
+    let j = cmd[i + 1] === ">" || cmd[i + 1] === "|" || cmd[i + 1] === "&" ? i + 2 : i + 1;
     while (j < cmd.length && /\s/.test(cmd[j])) j++;
     if (j >= cmd.length) continue;
 
@@ -783,6 +1073,7 @@ function findOutsideRedirectionTarget(cwd: string, cmd: string, ownerFiles?: rea
     if (!target || target === "/dev/null" || target.toLowerCase() === "$null" || target.startsWith("&")) {
       continue;
     }
+    if (containsGlobMetachar(target)) return target;
     if (target.startsWith("~") || target.includes("$") || target.includes("%")) return target;
     try {
       assertWriteAllowed(cwd, target, ownerFiles);
@@ -791,6 +1082,113 @@ function findOutsideRedirectionTarget(cwd: string, cmd: string, ownerFiles?: rea
     }
   }
   return null;
+}
+function readOperandsForCommand(command: string, argv: string[]): string[] {
+  const args = argv.slice(1);
+  const valueFlags = new Set([
+    "-e", "-m", "-A", "-B", "-C", "-n", "-j",
+    "--regexp", "--max-count", "--after-context", "--before-context", "--context",
+    "--glob", "--type", "--color", "--sort", "--threads",
+    "--max-columns", "--max-columns-preview", "--format", "--arg",
+  ]);
+  const pathValueFlags = new Set(["-f", "--file", "--glob-file", "--ignore-file", "--from-file", "--files-from"]);
+  const jqFilePairFlags = new Set(["--slurpfile", "--rawfile", "--argfile"]);
+  const positional: string[] = [];
+  const pathValues: string[] = [];
+  let afterDoubleDash = false;
+  let hasExplicitPattern = false;
+  let hasJqFilterFile = false;
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i] ?? "";
+    if (arg === "--" && !afterDoubleDash) {
+      afterDoubleDash = true;
+      continue;
+    }
+    if (!afterDoubleDash && arg.startsWith("-")) {
+      // grep/rg/jq accept the -f path option in attached form (for example -fsecret).
+      if (command === "jq" && arg === "-L") {
+        if (args[i + 1] !== undefined) pathValues.push(args[++i] ?? "");
+        continue;
+      }
+      if ((command === "jq" && arg.startsWith("-L") && arg.length > 2) || ((command === "rg" || command === "grep" || command === "jq") && /^-f.+/.test(arg))) {
+        const option = arg.slice(0, 2);
+        pathValues.push(arg.slice(2));
+        if (command === "jq" && option === "-f") hasJqFilterFile = true;
+        else if ((command === "rg" || command === "grep") && option === "-f") hasExplicitPattern = true;
+        continue;
+      }
+      if ((command === "rg" || command === "grep") && arg.startsWith("-e") && arg.length > 2) {
+        hasExplicitPattern = true;
+        continue;
+      }
+      const equals = arg.indexOf("=");
+      const flag = equals > 0 ? arg.slice(0, equals) : arg;
+      if ((command === "rg" || command === "grep") && (flag === "-e" || flag === "--regexp")) {
+        hasExplicitPattern = true;
+      }
+      if (pathValueFlags.has(flag)) {
+        if (equals > 0) pathValues.push(arg.slice(equals + 1));
+        else if (args[i + 1] !== undefined) pathValues.push(args[++i] ?? "");
+        if (command === "jq" && (flag === "-f" || flag === "--from-file")) hasJqFilterFile = true;
+        if ((command === "rg" || command === "grep") && flag === "-f") hasExplicitPattern = true;
+        continue;
+      }
+      if (command === "jq" && jqFilePairFlags.has(flag)) {
+        if (equals > 0) {
+          const inline = arg.slice(equals + 1);
+          const inlineFile = inline.indexOf("=");
+          if (inlineFile >= 0) pathValues.push(inline.slice(inlineFile + 1));
+          else if (args[i + 1] !== undefined) pathValues.push(args[++i] ?? "");
+        } else {
+          if (args[i + 1] !== undefined) i++; // jq variable name
+          if (args[i + 1] !== undefined) pathValues.push(args[++i] ?? "");
+        }
+        continue;
+      }
+      if (valueFlags.has(flag)) {
+        if (equals < 0 && args[i + 1] !== undefined) i++;
+      }
+      continue;
+    }
+    if (arg !== "-") positional.push(arg);
+  }
+
+  switch (command) {
+    case "rg":
+    case "grep":
+      // Explicit -e/-f patterns make all positional arguments paths; otherwise the first is the pattern.
+      return [...pathValues, ...(hasExplicitPattern ? positional : positional.slice(1))];
+    case "jq":
+      // jq filters (including -f/--from-file) are not data paths.
+      return [...pathValues, ...(hasJqFilterFile ? positional : positional.slice(1))];
+    case "cat":
+    case "head":
+    case "tail":
+    case "wc":
+    case "less":
+    case "more":
+    case "find":
+      return [...pathValues, ...positional];
+    default:
+      return [];
+  }
+}
+
+function hasUnsafeRgOption(argv: string[]): boolean {
+  return argv.slice(1).some((arg) =>
+    arg === "--pre" || arg.startsWith("--pre=") || arg === "--follow" || arg === "-L" || arg === "--files-from" || arg.startsWith("--files-from="),
+  );
+}
+
+function hasUnsafeRecursiveSymlinkOption(command: string, argv: string[]): boolean {
+  if (command === "ls") {
+    return argv.slice(1).some((arg) => arg === "-L" || arg.includes("L") && arg.startsWith("-") && !arg.startsWith("--") || arg === "--dereference" || arg === "--dereference-command-line" || arg === "--dereference-command-line-symlink-to-dir");
+  }
+  if (command === "grep") {
+    return argv.slice(1).some((arg) => arg === "--dereference-recursive" || (arg.startsWith("-") && !arg.startsWith("--") && arg.includes("R")));
+  }
+  return false;
 }
 
 export async function runScopedShellCommand(
@@ -828,29 +1226,137 @@ export async function runScopedShellCommand(
     return `BLOCKED: shell redirection target escapes cwd/owner_files (${badRedirect}).`;
   }
 
-  const isWin = process.platform === "win32";
-  if (isWin && hasUnquotedShellAndAnd(command)) {
-    return "POWERSHELL_SYNTAX_GUARD: Use `; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; ` instead of `&&` on Windows PowerShell.";
+  // Parse command into segments and execute each segment's argv directly via execFile
+  // No shell interpreter - only ALLOWED_BINS can be executed
+  const segments = splitCommandSegments(tokens);
+  let combinedOutput = "";
+  let lastExitCode = 0;
+
+  for (const seg of segments) {
+    if (seg.length === 0) continue;
+
+    // Check the FIRST token of the segment BEFORE unwrapping wrappers
+    // This prevents `command git push`, `env git push`, `sudo git push` bypasses
+    const firstToken = seg[0];
+    const firstBase = path.posix.basename(firstToken.replace(/\\/g, "/")).replace(/\.exe$/i, "").toLowerCase();
+
+    // If the first token is a wrapper bin, we must reject it unless the entire command is read-only
+    // For simplicity and security, reject ALL wrapper bins at the top level
+    if (WRAPPER_BINS.has(firstBase)) {
+      return `BLOCKED: wrapper command '${firstToken}' is forbidden. Run the inner command directly.`;
+    }
+
+    // Unwrap wrappers (command, env, etc.) to get the actual command and args
+    const unwrapped = unwrapSegmentCommand(seg);
+    if (!unwrapped) continue;
+
+    const { cmdIndex, baseCmd } = unwrapped;
+    const argv = seg.slice(cmdIndex);
+
+    // Validate: baseCmd must be in ALLOWED_BINS
+    const normalizedBase = baseCmd.toLowerCase();
+    if (!ALLOWED_BINS.has(normalizedBase)) {
+      return `BLOCKED: command '${baseCmd}' is not in allowlist.`;
+    }
+    if (normalizedBase === "rg" && hasUnsafeRgOption(argv)) {
+      return "BLOCKED: ripgrep preprocessors, external file lists, and symlink following are forbidden.";
+    }
+    if (hasUnsafeRecursiveSymlinkOption(normalizedBase, argv)) {
+      return `BLOCKED: '${baseCmd}' symlink-dereferencing options are forbidden.`;
+    }
+
+    // Validate: argv[0] must be a bare command name (no path separators)
+    // This prevents `./malicious` or `../bin/git` bypasses
+    if (argv[0].includes("/") || argv[0].includes("\\")) {
+      return `BLOCKED: command path '${argv[0]}' must be a bare command name (no path separators).`;
+    }
+
+    // Validate mutating commands: check path arguments for writes
+    let mutatingWriteTargets: string[] = [];
+    if (MUTATING_COMMANDS.has(normalizedBase)) {
+      mutatingWriteTargets = argv.slice(1).filter((arg) => !arg.startsWith("-") && !/^[A-Za-z_][A-Za-z0-9_]*=/.test(arg));
+    }
+
+    // Git commands can mutate tracked files that are not in argv (e.g. git stash pop).
+    // Keep these outside owner_files unless every written path is explicitly scoped.
+    if (baseCmd === "git") {
+      const gitSubIndex = gitSubcommandIndex(argv);
+      const gitSubcmd = gitSubIndex >= 0 ? argv[gitSubIndex] : "";
+      const gitWriteModes = new Set(["stash", "merge", "rebase", "cherry-pick", "worktree", "submodule", "apply", "am", "revert", "clean", "update-index"]);
+      if (gitWriteModes.has(gitSubcmd)) {
+        return `BLOCKED: git ${gitSubcmd} writes paths outside owner_files and is forbidden.`;
+      }
+      if (GIT_PATH_MUTATING_SUBCOMMANDS.has(gitSubcmd)) {
+        const pathArgs: string[] = [];
+        let scanningPaths = false;
+        for (let i = gitSubIndex + 1; i < argv.length; i++) {
+          const arg = argv[i];
+          if (arg === "--") {
+            scanningPaths = true;
+            continue;
+          }
+          if (!scanningPaths && (arg.startsWith("-") || /^[A-Za-z_][A-Za-z0-9_]*=/.test(arg))) continue;
+          if (!scanningPaths && (gitSubcmd === "add" || gitSubcmd === "commit")) {
+            if (arg === "-A" || arg === "--all" || arg === "." || containsGlobMetachar(arg)) {
+              return `BLOCKED: git ${gitSubcmd} path argument '${arg}' is not owner-scoped.`;
+            }
+          }
+          pathArgs.push(arg);
+        }
+        if (pathArgs.length === 0) {
+          return `BLOCKED: git ${gitSubcmd} without explicit owner-scoped paths is forbidden.`;
+        }
+        mutatingWriteTargets = pathArgs;
+      }
+    }
+
+    for (const arg of mutatingWriteTargets) {
+      try {
+        assertWriteAllowed(cwd, arg, ownerFiles);
+      } catch (e) {
+        if (e instanceof Error && e.message.startsWith("SCOPE_VIOLATION")) {
+          return `BLOCKED: mutating command '${baseCmd}' write target escapes cwd/owner_files (${arg}).`;
+        }
+      }
+    }
+
+    // Validate read operands for read commands, accounting for each command's grammar
+    // (e.g. rg/grep patterns and jq filters are not file paths).
+    const readOperands = readOperandsForCommand(normalizedBase, argv);
+    for (const operand of readOperands) {
+      try {
+        assertReadOperandAllowed(cwd, operand);
+      } catch (e) {
+        if (e instanceof Error && e.message.startsWith("SCOPE_VIOLATION")) {
+          return `BLOCKED: read command '${baseCmd}' operand escapes cwd (${operand}).`;
+        }
+      }
+    }
+
+    // Execute via execFile directly - NO shell
+    try {
+      const { stdout, stderr } = await execFileAsync(argv[0], argv.slice(1), {
+        cwd,
+        timeout: 120_000,
+        maxBuffer: 4 * 1024 * 1024,
+        signal,
+        windowsHide: true,
+      });
+      const combined = [stdout, stderr].filter(Boolean).join("\n").trim();
+      combinedOutput += (combinedOutput ? "\n" : "") + combined;
+      lastExitCode = 0;
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      const e = err as { code?: number | string; stdout?: string; stderr?: string; message?: string };
+      const combined = [e.stdout, e.stderr, e.message].filter(Boolean).join("\n").trim();
+      combinedOutput += (combinedOutput ? "\n" : "") + combined;
+      lastExitCode = typeof e.code === "number" ? e.code : 1;
+      // Stop on error (no shell && semantics)
+      break;
+    }
   }
 
-  const bin = isWin ? "powershell.exe" : "sh";
-  const args = isWin ? ["-NoProfile", "-Command", command] : ["-lc", command];
-  try {
-    const { stdout, stderr } = await execFileAsync(bin, args, {
-      cwd,
-      timeout: 120_000,
-      maxBuffer: 4 * 1024 * 1024,
-      signal,
-      windowsHide: true,
-    });
-    const combined = [stdout, stderr].filter(Boolean).join("\n").trim();
-    return `EXIT 0\n${truncateText(combined || "(no output)", 10_000)}`;
-  } catch (err) {
-    if (signal?.aborted) throw err;
-    const e = err as { code?: number | string; stdout?: string; stderr?: string; message?: string };
-    const combined = [e.stdout, e.stderr, e.message].filter(Boolean).join("\n").trim();
-    return `EXIT ${e.code ?? 1}\n${truncateText(combined, 10_000)}`;
-  }
+  return `EXIT ${lastExitCode}\n${truncateText(combinedOutput || "(no output)", 10_000)}`;
 }
 
 function buildAgentTools(readOnly: boolean, canSpawnSubagent: boolean): unknown[] {
@@ -1093,8 +1599,11 @@ export async function runMagpieAgent(options: RunMagpieAgentOptions): Promise<Ru
       messages.push({ role: "assistant", content: msg?.content ?? "", tool_calls: toolCalls });
       log(`${label} turn ${step}: ${toolCalls.map((t) => t.function.name).join(",")}`);
 
-      const outputs: ChatMessage[] = await Promise.all(
-        toolCalls.map(async (tc): Promise<ChatMessage> => {
+      // Run tool calls sequentially: run_command can create symlinks that would
+      // race a concurrent write_file/edit_file path check.
+      const outputs: ChatMessage[] = [];
+      for (const tc of toolCalls) {
+        const output = await (async (): Promise<ChatMessage> => {
           const fnName = tc.function.name;
           let args: Record<string, unknown> = {};
           try {
@@ -1122,9 +1631,8 @@ export async function runMagpieAgent(options: RunMagpieAgentOptions): Promise<Ru
             } else if (fnName === "write_file") {
               if (isReadOnly) throw new Error("write_file disabled in read_only mode");
               const info = assertWriteAllowed(workdir, String(args.path ?? ""), options.owner_files);
-              await fs.mkdir(path.dirname(info.full), { recursive: true });
               const body = String(args.content ?? "");
-              await fs.writeFile(info.full, body, "utf8");
+              await safeWriteFile(info, workdir, options.owner_files, body);
               modifiedFiles.add(info.rel);
               content = `WROTE ${info.rel} (${Buffer.byteLength(body, "utf8")}B)`;
             } else if (fnName === "edit_file") {
@@ -1135,7 +1643,7 @@ export async function runMagpieAgent(options: RunMagpieAgentOptions): Promise<Ru
               const replacement = String(args.replacement ?? "");
               if (!target || !existing.includes(target)) throw new Error(`TARGET_NOT_FOUND in ${info.rel}`);
               const occurrences = existing.split(target).length - 1;
-              await fs.writeFile(info.full, existing.split(target).join(replacement), "utf8");
+              await safeWriteFile(info, workdir, options.owner_files, existing.split(target).join(replacement));
               modifiedFiles.add(info.rel);
               content = `EDITED ${info.rel} (${occurrences} replacement(s))`;
             } else if (fnName === "run_command") {
@@ -1181,8 +1689,9 @@ export async function runMagpieAgent(options: RunMagpieAgentOptions): Promise<Ru
             if (msg.includes("SCOPE_VIOLATION")) runtimeScopeViolations.push(msg);
             return { role: "tool", tool_call_id: tc.id, content: `TOOL_ERROR (${fnName}): ${msg}` };
           }
-        }),
-      );
+        })();
+        outputs.push(output);
+      }
 
       messages.push(...outputs);
     }

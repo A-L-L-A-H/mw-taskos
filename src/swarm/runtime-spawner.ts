@@ -208,19 +208,56 @@ export function prepareSwarmWorktree(
   return { ok: true, path: worktreePath, created: true };
 }
 
-export function cleanupSwarmWorktree(repoRoot: string, worktreePath: string, ownerHint?: string): void {
-  if (!worktreePath || resolve(worktreePath) === resolve(repoRoot)) return;
+export interface CleanupSwarmWorktreeResult {
+  readonly cleaned: boolean;
+  readonly dirtyPreserved: boolean;
+  readonly reason?: string;
+}
+
+export function cleanupSwarmWorktree(
+  repoRoot: string,
+  worktreePath: string,
+  ownerHint?: string,
+  options: { force?: boolean } = {}
+): CleanupSwarmWorktreeResult {
+  if (!worktreePath || resolve(worktreePath) === resolve(repoRoot)) {
+    return { cleaned: false, dirtyPreserved: false, reason: "root_path_skipped" };
+  }
   const worktreesBase = resolve(repoRoot, ".plan", ".worktrees");
   const target = resolve(worktreePath);
   const rel = relative(worktreesBase, target);
-  if (!rel || rel.startsWith("..") || isAbsolute(rel)) return;
+  if (!rel || rel.startsWith("..") || isAbsolute(rel)) {
+    return { cleaned: false, dirtyPreserved: false, reason: "outside_worktrees_base" };
+  }
   const candidateGitRoot = findGitTargetRoot(repoRoot, ownerHint);
-  if (candidateGitRoot) {
-    spawnSync("git", ["-C", candidateGitRoot, "worktree", "remove", "--force", target], {
+  if (!candidateGitRoot) {
+    return { cleaned: false, dirtyPreserved: false, reason: "git_root_not_found" };
+  }
+
+  // Safety check: if not forcing, inspect dirty/untracked changes before deletion
+  if (!options.force && existsSync(target)) {
+    const statusRes = spawnSync("git", ["-C", target, "status", "--porcelain"], {
       encoding: "utf8",
       windowsHide: true,
     });
+    if (statusRes.status === 0 && statusRes.stdout && statusRes.stdout.trim().length > 0) {
+      // Worktree has dirty / uncommitted / untracked changes! Preserve to prevent data loss.
+      return { cleaned: false, dirtyPreserved: true, reason: "dirty_worktree_preserved" };
+    }
   }
+
+  const args = ["-C", candidateGitRoot, "worktree", "remove"];
+  if (options.force) args.push("--force");
+  args.push(target);
+
+  const res = spawnSync("git", args, {
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  if (res.status === 0) {
+    return { cleaned: true, dirtyPreserved: false };
+  }
+  return { cleaned: false, dirtyPreserved: false, reason: "remove_failed" };
 }
 
 function findGitTargetRoot(repoRoot: string, ownerHint?: string): string | null {

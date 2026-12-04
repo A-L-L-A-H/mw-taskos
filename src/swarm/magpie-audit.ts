@@ -3,8 +3,7 @@
  */
 
 import { execFile } from "node:child_process";
-import fs from "node:fs/promises";
-import { lstatSync, realpathSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, readlinkSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import { callMagpieRouter, type MagpieRouterCaller } from "./magpie-jobs.js";
@@ -40,6 +39,19 @@ function resolveInsideCwd(cwd: string, relOrAbs: string): { full: string; rel: s
   if (stats.isSymbolicLink()) {
     throw new Error(`SECURITY_VIOLATION: symlinks are forbidden (${relOrAbs})`);
   }
+  // On Windows, directory junctions report isDirectory()=true and isSymbolicLink()=false,
+  // but readlinkSync succeeds on junctions and throws on normal directories.
+  if (process.platform === "win32" && stats.isDirectory()) {
+    try {
+      readlinkSync(fullCandidate);
+      throw new Error(`SECURITY_VIOLATION: symlinks/junctions are forbidden (${relOrAbs})`);
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith("SECURITY_VIOLATION")) throw err;
+      if ((err as NodeJS.ErrnoException)?.code === "ENOENT") {
+        throw new Error(`SECURITY_VIOLATION: path vanished during validation (${relOrAbs})`);
+      }
+    }
+  }
 
   const full = realpathSync(fullCandidate);
   const rel = path.relative(root, full);
@@ -47,6 +59,41 @@ function resolveInsideCwd(cwd: string, relOrAbs: string): { full: string; rel: s
     throw new Error(`SECURITY_VIOLATION: path outside cwd is forbidden (${relOrAbs})`);
   }
   return { full, rel: rel.replace(/\\/g, "/") };
+}
+
+async function readFileNoFollow(resolved: { full: string; rel: string }, label: string): Promise<string> {
+  const fd = openSync(resolved.full, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    const fdStat = fstatSync(fd);
+    const pathStat = lstatSync(resolved.full);
+    const openedReal = realpathSync(resolved.full);
+    const normalizePath = (value: string): string => {
+      const normalized = path.resolve(value);
+      return process.platform === "win32" ? normalized.toLowerCase() : normalized;
+    };
+    if (
+      !fdStat.isFile() ||
+      pathStat.isSymbolicLink() ||
+      fdStat.ino !== pathStat.ino ||
+      fdStat.dev !== pathStat.dev ||
+      normalizePath(openedReal) !== normalizePath(resolved.full)
+    ) {
+      throw new Error(`SECURITY_VIOLATION: ${label} changed during read (${resolved.rel})`);
+    }
+    let content = "";
+    const chunkSize = 64 * 1024;
+    const bytes = Buffer.alloc(chunkSize);
+    let offset = 0;
+    while (offset < 24_000) {
+      const read = readSync(fd, bytes, 0, Math.min(chunkSize, 24_000 - offset), offset);
+      if (read === 0) break;
+      content += bytes.subarray(0, read).toString("utf8");
+      offset += read;
+    }
+    return content;
+  } finally {
+    closeSync(fd);
+  }
 }
 
 async function runGitCommand(args: readonly string[], cwd: string): Promise<string> {
@@ -99,7 +146,7 @@ export async function runMagpieAuditDiff(options: RunMagpieAuditDiffOptions): Pr
     if (seenFiles.has(resolved.rel)) continue;
     seenFiles.add(resolved.rel);
     try {
-      const content = await fs.readFile(resolved.full, "utf8");
+      const content = await readFileNoFollow(resolved, "untracked file");
       fileBlocks.push(`### UNTRACKED FILE ${resolved.rel}\n${content.slice(0, 24_000)}`);
     } catch {
       // skip unreadable
@@ -110,7 +157,7 @@ export async function runMagpieAuditDiff(options: RunMagpieAuditDiffOptions): Pr
     if (seenFiles.has(ctx.rel)) continue;
     seenFiles.add(ctx.rel);
     try {
-      const content = await fs.readFile(ctx.full, "utf8");
+      const content = await readFileNoFollow(ctx, "context file");
       fileBlocks.push(`### CONTEXT FILE ${ctx.rel}\n${content.slice(0, 24_000)}`);
     } catch {
       fileBlocks.push(`### CONTEXT FILE ${ctx.rel}\n[unreadable]`);

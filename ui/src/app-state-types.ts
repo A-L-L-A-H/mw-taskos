@@ -18,6 +18,7 @@ export interface ObservedAppState {
   busy: boolean;
   mode: ThemeMode;
   density: SkinDensity;
+  doodlebook: boolean;
   sseState: SseState;
   lastSnapshotTime: string | null;
   onWorkspaceChange: (value: string) => void;
@@ -28,6 +29,7 @@ export interface ObservedAppState {
   onInspectTaskCode: (taskCode: string | null) => void;
   onModeChange: (mode: ThemeMode) => void;
   onDensityChange: (density: SkinDensity) => void;
+  onDoodlebookChange: (enabled: boolean) => void;
   onScanOs: () => void;
   onReindex: () => void;
   onReap: (taskUrn?: string) => void;

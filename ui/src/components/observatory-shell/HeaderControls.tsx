@@ -15,6 +15,7 @@ interface Controls {
   readonly aiStatus: AiProviderStatus | null;
   readonly mode: ThemeMode;
   readonly density: SkinDensity;
+  readonly doodlebook?: boolean;
 }
 
 interface Actions {
@@ -24,6 +25,7 @@ interface Actions {
   readonly onReindex: () => void;
   readonly onModeChange: (mode: ThemeMode) => void;
   readonly onDensityChange: (density: SkinDensity) => void;
+  readonly onDoodlebookChange?: (enabled: boolean) => void;
 }
 
 interface Props {
@@ -166,8 +168,28 @@ export function HeaderControls({ controls, actions }: Props) {
     aiStatus,
     mode,
     density,
+    doodlebook = false,
   } = controls;
-  const { onWorkspaceChange, onPlanChange, onScanOs, onReindex, onModeChange, onDensityChange } = actions;
+  const {
+    onWorkspaceChange,
+    onPlanChange,
+    onScanOs,
+    onReindex,
+    onModeChange,
+    onDensityChange,
+    onDoodlebookChange,
+  } = actions;
+
+  const toggles = onDoodlebookChange
+    ? [
+        {
+          id: "mw-obs-doodlebook-toggle",
+          label: "DOODLEBOOK Skin",
+          checked: doodlebook,
+          onChange: onDoodlebookChange,
+        },
+      ]
+    : [];
 
   return (
     <div className="obs-controls" role="group" aria-label="Observatory controls">
@@ -194,6 +216,7 @@ export function HeaderControls({ controls, actions }: Props) {
         onModeChange={onModeChange}
         density={density}
         onDensityChange={onDensityChange}
+        toggles={toggles}
       />
     </div>
   );

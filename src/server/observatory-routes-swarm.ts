@@ -13,19 +13,41 @@ import {
   type SwarmRole,
 } from "../swarm/swarm-engine.js";
 import { readJsonBody, sendJson, type MutableServerState } from "./observatory-http.js";
-import { getMagpieJobStatus } from "../swarm/magpie-jobs.js";
+import { cancelMagpieJob, getMagpieJobStatus } from "../swarm/magpie-jobs.js";
 
 type Broadcast = () => Promise<void>;
 
 export function handleSwarmJobs(url: URL, res: ServerResponse): void {
   const jobId = url.searchParams.get("jobId")?.trim() || undefined;
-  const tail = Number(url.searchParams.get("tail") ?? "20") || 20;
-  const status = getMagpieJobStatus(jobId, tail);
+  const tailParam = url.searchParams.get("tail");
+  const tail = Number(tailParam ?? 20);
+  const effectiveTail = Number.isFinite(tail) && tail >= 1 ? tail : 20;
+  const status = getMagpieJobStatus(jobId, effectiveTail);
   if (jobId && status.error_code === "JOB_NOT_FOUND") {
     sendJson(res, 404, { ok: false, error: status.error, error_code: status.error_code });
     return;
   }
   sendJson(res, 200, { ok: true, ...status });
+}
+
+export async function handleSwarmJobCancel(
+  req: IncomingMessage,
+  res: ServerResponse,
+  broadcast: Broadcast
+): Promise<void> {
+  const body = await readJsonBody(req);
+  const jobId = typeof body.jobId === "string" ? body.jobId.trim() : typeof body.job_id === "string" ? body.job_id.trim() : "";
+  if (!jobId) {
+    sendJson(res, 400, { ok: false, error: "JOB_ID_REQUIRED" });
+    return;
+  }
+  const outcome = cancelMagpieJob(jobId);
+  if (!outcome.ok && outcome.error?.startsWith("Unknown job_id")) {
+    sendJson(res, 404, outcome);
+    return;
+  }
+  await broadcast();
+  sendJson(res, outcome.ok ? 200 : 409, outcome);
 }
 
 export function handleSwarmSnapshot(res: ServerResponse, state: MutableServerState): void {

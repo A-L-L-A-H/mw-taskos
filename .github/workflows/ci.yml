@@ -144,3 +144,46 @@ jobs:
 
       - name: bun audit
         run: bun audit --audit-level high
+  docker-validate:
+    name: docker-validate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Validate Docker Compose Configurations
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose config -q
+          docker compose -f docker-compose.yml -f docker-compose.dev.yml config -q
+
+      - name: Build Docker Image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build -t taskos-test:ci .
+
+      - name: Test Container Startup & Healthcheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name taskos-ci -p 4550:4550 taskos-test:ci
+          passed=0
+          for i in $(seq 1 30); do
+            if curl -s -f http://127.0.0.1:4550/healthz > /dev/null; then
+              echo "Observatory healthz check passed in attempt $i"
+              passed=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$passed" -ne 1 ]; then
+            echo "::error::Healthcheck timed out"
+            docker logs taskos-ci
+            exit 1
+          fi
+          curl -f http://127.0.0.1:4550/healthz | grep -q '"ok":true'
+          docker stop taskos-ci
+          docker rm taskos-ci

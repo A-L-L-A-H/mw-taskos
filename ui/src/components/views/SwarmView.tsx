@@ -4,6 +4,8 @@ import { Panel } from "@moonwitness/ui/components/panel";
 import type { ObservatoryPlanSnapshot, SwarmSnapshot } from "../../types";
 import { SwarmThreads } from "../panels/SwarmThreads";
 import { SwarmBlackboardForm } from "../swarm-view/SwarmBlackboardForm";
+import { SwarmJobsPanel } from "../swarm-view/SwarmJobsPanel";
+import { SwarmMeshPanel } from "../swarm-view/SwarmMeshPanel";
 import { SwarmWorkerForm } from "../swarm-view/SwarmWorkerForm";
 import {
   BoardContent,
@@ -119,6 +121,10 @@ export function SwarmView({ swarm, plan, onRefresh }: Props) {
         <SwarmBlackboardForm busy={busy} onAction={postAction} />
         <LogConsolePanel swarm={swarm} entries={logEntries} />
       </Panel>
+
+      <SwarmJobsPanel />
+
+      <SwarmMeshPanel />
     </div>
   );
 }

@@ -87,6 +87,20 @@ export const MAGPIE_MCP_TOOLS: readonly SwarmMcpToolSchema[] = [
     },
   },
   {
+    name: "swarm_job_wait",
+    description: "Block with zero LLM tokens until a running Magpie background job finishes or timeout_sec elapses.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        job_id: { type: "string" },
+        timeout_sec: { type: "number" },
+        interval_ms: { type: "number" },
+        tail_lines: { type: "number" },
+      },
+      required: ["job_id"],
+    },
+  },
+  {
     name: "swarm_job_cancel",
     description: "Cancel a running async Magpie swarm job (requires --allow-write).",
     inputSchema: {
@@ -175,6 +189,29 @@ export const MAGPIE_TOOL_HANDLERS: Readonly<Record<string, SwarmToolHandler>> = 
       typeof args.job_id === "string" ? args.job_id : undefined,
       typeof args.tail_lines === "number" ? args.tail_lines : 20,
     );
+  },
+
+  async swarm_job_wait(args) {
+    const jobId = String(args.job_id ?? "").trim();
+    if (!jobId) throw new Error("swarm_job_wait requires non-empty 'job_id'");
+    const timeoutMs = Math.min(Math.max(Number(args.timeout_sec ?? 30), 0.1), 300) * 1000;
+    const intervalMs = Math.min(Math.max(Number(args.interval_ms ?? 250), 25), 5000);
+    const tailLines = typeof args.tail_lines === "number" ? args.tail_lines : 20;
+
+    const deadline = Date.now() + timeoutMs;
+    while (true) {
+      const snap = getMagpieJobStatus(jobId, tailLines);
+      if (snap.error_code === "JOB_NOT_FOUND") {
+        return { ...snap, timedOut: false };
+      }
+      if (snap.status && snap.status !== "running") {
+        return { ...snap, timedOut: false };
+      }
+      if (Date.now() >= deadline) {
+        return { ...snap, timedOut: true };
+      }
+      await new Promise((r) => setTimeout(r, Math.min(intervalMs, Math.max(10, deadline - Date.now()))));
+    }
   },
 
   async swarm_job_cancel(args) {

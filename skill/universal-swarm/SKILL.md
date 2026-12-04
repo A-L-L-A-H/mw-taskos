@@ -21,8 +21,8 @@ One global MCP + Observatory server (`http://127.0.0.1:4550`, `~/.plan-taskos/me
 | Capability | Unified `plan-taskos` MCP Tools | CLI Fallback |
 |---|---|---|
 | **WorkGraph & Baseline-Delta Proofs** | `plan_list`, `plan_dag`, `plan_next`, `plan_claim`, `plan_verify`, `plan_complete`, `plan_fail`, `plan_sync` | `plan-taskos next/claim/verify/complete` |
-| **Magpie Autonomous Swarm** | `swarm_subswarm`, `swarm_agent_run`, `swarm_audit_diff`, `swarm_job_status`, `swarm_job_cancel`, `swarm_models` | `plan-taskos swarm ...` |
-| **Cross-Project Global Mesh** | `mesh_announce`, `mesh_who`, `mesh_post`, `mesh_read` | `plan-taskos mesh who/announce/post/read/wait` |
+| **Magpie Autonomous Swarm** | `swarm_subswarm`, `swarm_agent_run`, `swarm_audit_diff`, `swarm_job_status`, `swarm_job_wait`, `swarm_job_cancel`, `swarm_models` | `plan-taskos swarm ...` |
+| **Cross-Project Global Mesh** | `mesh_announce`, `mesh_who`, `mesh_post`, `mesh_read`, `mesh_wait`, `mesh_push_register`, `mesh_push_list` | `plan-taskos mesh who/announce/post/read/wait` |
 
 `127.0.0.1:3425` (Magpie Hub) runs strictly as the shared LLM Router (`group/never-stuck`) and utility server (`memory`, `vision`, `artifacts`, `web-search`).
 
@@ -30,14 +30,13 @@ One global MCP + Observatory server (`http://127.0.0.1:4550`, `~/.plan-taskos/me
 
 ## 2. Zero-Cron Reactive Wakeup Pattern (No Manual Cron Polling)
 
-Agents often forget to schedule polling crons or waste tokens polling in loops. Replace cron polling with **OS/harness event-driven blocking watchers**:
+Agents often forget to schedule polling crons or waste tokens polling in loops. Replace cron polling with **event-driven watchers or Layer 2 push**:
 
-1. Launch any async job (`swarm_subswarm{async:true}` or `swarm_agent_run{async:true}` or `subject agent run ...`).
-2. Start a non-polling background watcher command:
-   ```text
-   plan-taskos mesh wait --mentions <your-agent> --since <seq> --timeout 600 --json
-   ```
-   *(On Antigravity/IDE harnesses, run with `WaitMsBeforeAsync: 500`; it sleeps at 0 LLM tokens, wakes the instant a worker posts or completes on the Mesh, and triggers the host harness reactive notification automatically — **0 cron needed**.)*
+1. Launch any async job (`swarm_subswarm{async:true}` or `swarm_agent_run{async:true}` or `subject-agent agent run ...`).
+2. Wait at **0 LLM tokens** via either:
+   - **`swarm_job_wait{job_id}`** / **`mesh_wait{mentions_for:"<your-agent>", since:<seq>}`** via unified `plan-taskos` MCP, or
+   - Background CLI command `plan-taskos mesh wait --mentions <your-agent> --since <seq> --timeout 600 --json` (`WaitMsBeforeAsync: 500`), or
+   - **Layer 2 Push Wakeup (`mesh_push_register` / `POST /api/mesh/push-register`):** register a loopback `webhook` or `antigravity-conversation` endpoint so Observatory pushes wakeups automatically on `@mention` or job completion.
 3. Check final status once with `swarm_job_status{job_id}` or `GET http://127.0.0.1:4550/api/swarm/jobs?jobId=<id>`.
 
 ---

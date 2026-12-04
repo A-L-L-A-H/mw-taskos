@@ -9,6 +9,7 @@
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { NodeSqliteBrainStore } from "../brain/sqlite-store.js";
+import { dispatchMeshPush } from "./push-dispatcher.js";
 
 export type MeshPresenceStatus = "working" | "idle" | "waiting" | "offline";
 
@@ -55,6 +56,7 @@ export interface MeshPostInput {
   readonly fromRepo: string;
   readonly text: string;
   readonly nowIso?: string;
+  readonly skipPush?: boolean;
 }
 
 export function defaultMeshDbPath(): string {
@@ -91,6 +93,18 @@ function initializeMeshSchema(store: NodeSqliteBrainStore): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_mesh_messages_channel ON mesh_messages(channel, seq);
+
+    CREATE TABLE IF NOT EXISTS mesh_push_targets (
+      target_id    TEXT PRIMARY KEY,
+      agent        TEXT NOT NULL,
+      kind         TEXT NOT NULL,
+      endpoint     TEXT NOT NULL,
+      headers_json TEXT NOT NULL DEFAULT '{}',
+      events_json  TEXT NOT NULL DEFAULT '["mention","job_done"]',
+      created_at   TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_mesh_push_agent ON mesh_push_targets(agent);
   `);
 }
 
@@ -163,11 +177,12 @@ export async function announceMeshPresence(
 ): Promise<MeshPresenceEntry> {
   const repoRoot = resolve(input.repoRoot);
   const repoName = basename(repoRoot) || repoRoot;
-  const runtime = input.runtime?.trim() || "unknown";
-  const branch = input.branch?.trim() || "";
+  const trimmedRuntime = input.runtime?.trim();
+  const runtime = trimmedRuntime && trimmedRuntime.length > 0 ? trimmedRuntime : "unknown";
+  const branch = input.branch?.trim() ?? "";
   const status: MeshPresenceStatus = input.status ?? "working";
   const activeFiles = [...new Set((input.activeFiles ?? []).map((f) => f.replace(/\\/g, "/")))];
-  const taskUrn = input.taskUrn?.trim() || "";
+  const taskUrn = input.taskUrn?.trim() ?? "";
   const lastSeenAt = input.nowIso ?? new Date().toISOString();
 
   await withMeshStore((store) => {
@@ -284,6 +299,26 @@ export async function postMeshMessage(
     );
     return Number(res.lastInsertRowid);
   }, meshDbPath);
+
+  if (mentions.length > 0 && input.skipPush !== true) {
+    void dispatchMeshPush(
+      {
+        kind: "mention",
+        targets: mentions,
+        payload: {
+          seq,
+          channel,
+          fromSession: input.fromSession,
+          fromAgent: input.fromAgent,
+          fromRepo,
+          mentions,
+          text: input.text,
+          createdAt,
+        },
+      },
+      { meshDbPath },
+    ).catch(() => undefined);
+  }
 
   return {
     seq,

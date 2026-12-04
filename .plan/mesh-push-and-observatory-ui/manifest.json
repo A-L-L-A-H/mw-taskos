@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "mesh-push-and-observatory-ui",
+  "title": "Layer 2 Zero-Cron Mesh Push Wakeup and Observatory Mesh/Jobs UI",
+  "repo": {
+    "org": "A-L-L-A-H",
+    "name": "mw-taskos",
+    "target_branch": "dev"
+  },
+  "adr_file": ".plan/mesh-push-and-observatory-ui/ADR-001-mesh-push-and-observatory-ui.md",
+  "execution_policy": {
+    "max_attempts_per_task": 3,
+    "default_model_tier": "standard",
+    "escalation_chain": ["fast", "standard", "deep", "human"],
+    "require_clean_scope": true,
+    "auto_commit": false
+  },
+  "projections": {
+    "github_fold_mode": "wave",
+    "taskos_project": "mesh-push-and-observatory-ui",
+    "orm_project_code": "mesh-push-and-observatory-ui"
+  },
+  "waves": [
+    {
+      "id": "W1",
+      "title": "Wave 1: Push Dispatcher, Observatory Routes & Blocking Wait MCP",
+      "wave_file": ".plan/mesh-push-and-observatory-ui/waves/W1.json",
+      "spec_file": ".plan/mesh-push-and-observatory-ui/specs/W1.md",
+      "depends_on": []
+    },
+    {
+      "id": "W2",
+      "title": "Wave 2: Observatory Mesh/Jobs UI and Live Build",
+      "wave_file": ".plan/mesh-push-and-observatory-ui/waves/W2.json",
+      "spec_file": ".plan/mesh-push-and-observatory-ui/specs/W2.md",
+      "depends_on": ["W1"]
+    }
+  ],
+  "documents": []
+}

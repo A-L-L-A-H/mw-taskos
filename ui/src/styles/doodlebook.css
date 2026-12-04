@@ -1,0 +1,65 @@
+/* Doodlebook Skin & Funky-Grunge DNA Styles
+ * Classroom activity-book funky-grunge zine skin for TaskOS Observatory
+ * Activated when [data-skin="doodlebook"] is applied to documentElement.
+ */
+
+:root[data-skin="doodlebook"],
+[data-skin="doodlebook"] {
+  /* Inherit & bridge --mw-* skin tokens to --riot-* variables */
+  --riot-bg: var(--mw-paper);
+  --riot-surface: var(--mw-paper-raised);
+  --riot-card: var(--mw-paper-raised);
+  --riot-card-alt: var(--mw-muted);
+  --riot-ink: var(--mw-ink);
+  --riot-shadow: var(--mw-ink);
+  --riot-fg: var(--mw-ink);
+  --riot-fg-soft: var(--mw-ink-soft);
+  --riot-border: var(--mw-ink-soft);
+  --riot-border-strong: var(--mw-primary);
+  --riot-yellow: var(--mw-primary);
+  --riot-cyan: var(--mw-accent);
+  --riot-magenta: var(--mw-magenta-readable, #ff2e88);
+  --riot-lime: #39ff88;
+  --riot-grid: rgba(255, 237, 0, 0.08);
+
+  /* Funky zine outline & font quirks */
+  --riot-border-width: 2px;
+  --riot-radius: 8px;
+}
+
+[data-skin="doodlebook"][data-theme="light"] {
+  --riot-grid: rgba(23, 18, 12, 0.05);
+}
+
+[data-skin="doodlebook"][data-theme="dark"] {
+  --riot-grid: rgba(255, 237, 0, 0.05);
+}
+
+/* Doodlebook aesthetic accents */
+[data-skin="doodlebook"] .obs-shell {
+  background-image: 
+    radial-gradient(circle at 100% 0%, rgba(0, 229, 255, 0.04) 0%, transparent 40%),
+    radial-gradient(circle at 0% 100%, rgba(255, 46, 136, 0.04) 0%, transparent 40%);
+}
+
+[data-skin="doodlebook"] .obs-lockup-banner {
+  filter: drop-shadow(2px 3px 0 var(--riot-yellow));
+}
+
+[data-skin="doodlebook"] .obs-tab-trigger[data-state="active"] {
+  border-bottom: 3px solid var(--riot-yellow) !important;
+  color: var(--riot-fg) !important;
+  font-weight: 700;
+}
+
+[data-skin="doodlebook"] .obs-card,
+[data-skin="doodlebook"] .mw-ui-card {
+  border-width: 2px;
+  box-shadow: 3px 3px 0 var(--riot-ink);
+}
+
+/* Doodlebook DNA motion and badge tweaks */
+[data-dna="doodlebook-funky-grunge"] .obs-title-badge {
+  transform: rotate(-1.5deg);
+  display: inline-block;
+}

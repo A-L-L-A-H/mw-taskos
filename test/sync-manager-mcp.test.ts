@@ -97,6 +97,8 @@ describe("MCP config sync for JSON and TOML coding agents", () => {
     expect(afterFirst).toContain("[mcp_servers.plan-taskos]");
     expect(afterFirst).toContain('command = "C:\\\\Users\\\\test\\\\.local\\\\bin\\\\plan-taskos.exe"');
 
+    writeFileSync(codexPath, `${afterFirst}\n[other]\nvalue = "preserve"\n`, "utf8");
+
     const spec2 = {
       command: "C:\\Users\\test\\.local\\bin\\plan-taskos.exe",
       args: ["mcp", "--allow-write", "--repo", "Z:\\repo"],
@@ -105,5 +107,6 @@ describe("MCP config sync for JSON and TOML coding agents", () => {
     const afterUpdate = readFileSync(codexPath, "utf8");
     expect(afterUpdate.match(/\[mcp_servers\.plan-taskos\]/g)?.length).toBe(1);
     expect(afterUpdate).toContain('args = ["mcp", "--allow-write", "--repo", "Z:\\\\repo"]');
+    expect(afterUpdate).toContain('[other]\nvalue = "preserve"');
   });
 });
