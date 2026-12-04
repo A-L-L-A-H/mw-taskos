@@ -5,7 +5,9 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const repoRoot = process.cwd();
-const CANONICAL_VERSION = "1.2.0";
+const CANONICAL_VERSION = (
+  JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")) as { version: string }
+).version;
 const SCHEMA_VERSION = "1.0.0";
 
 function readFrom(root: string, relativePath: string): string {
@@ -34,17 +36,49 @@ function toCrLf(value: string): string {
 }
 
 describe("canonical version consistency", () => {
-  it("keeps package.json, release manifest, and release-please config aligned on 1.2.0", () => {
+  it("hardens commit-header range resolution in CI", () => {
+    const ciWorkflow = read(".github/workflows/ci.yml");
+    expect(ciWorkflow).toContain("git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main");
+    expect(ciWorkflow).toContain("git log \"$range\" --format=%s > \"$subjects_file\"");
+    expect(ciWorkflow).not.toContain("done < <(git log \"$range\"");
+  });
+
+  it("uses a valid SemVer package version and enforces the release guard", () => {
+    const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+    const validSemVer = (value: string) => {
+      const match = value.match(semver);
+      const prerelease = match?.[4]?.split(".") ?? [];
+      return Boolean(match) && prerelease.every((id) =>
+        !/^\d+$/.test(id) || /^(0|[1-9]\d*)$/.test(id)
+      );
+    };
+    expect(validSemVer(CANONICAL_VERSION)).toBe(true);
+    expect(validSemVer("01.2.3")).toBe(false);
+    expect(validSemVer("1.2.3-alpha..1")).toBe(false);
+    expect(validSemVer("1.2.3+foo..bar")).toBe(false);
+    expect(validSemVer("1.2.3-01")).toBe(false);
+
+    const releaseWorkflow = read(".github/workflows/release.yml");
+    expect(releaseWorkflow).toContain("contains invalid SemVer version");
+    expect(releaseWorkflow).toContain("(0|[1-9]");
+  });
+
+  it(`keeps package.json, release manifest, and release-please config aligned on ${CANONICAL_VERSION}`, () => {
     const pkg = JSON.parse(read("package.json")) as { version: string };
     const manifest = JSON.parse(read(".release-please-manifest.json")) as Record<string, string>;
     const releaseConfig = JSON.parse(read("release-please-config.json")) as {
-      packages?: Record<string, { "version-file"?: string; "extra-files"?: string[] }>;
+      packages?: Record<string, {
+        "release-type"?: string;
+        "version-file"?: string;
+        "extra-files"?: string[];
+      }>;
     };
 
     expect(pkg.version).toBe(CANONICAL_VERSION);
     expect(manifest["."]).toBe(CANONICAL_VERSION);
     const pkgConfig = releaseConfig.packages?.["."];
-    expect(pkgConfig?.["version-file"]).toBe("package.json");
+    expect(pkgConfig?.["release-type"]).toBe("node");
+    expect(pkgConfig?.["version-file"]).toBeUndefined();
     expect(pkgConfig?.["extra-files"]).toContain("src/core/version.ts");
   });
 
@@ -90,7 +124,48 @@ describe("canonical version consistency", () => {
     }
   });
 
-  it("reports 1.2.0 from healthz and MCP initialize", async () => {
+  it("updates generated version outputs when package.json changes in a scratch fixture", () => {
+    const scriptPath = "scripts/build/sync-version.mjs";
+    const targetPaths = [
+      "src/core/version.ts",
+      "src/server/observatory-routes-core.ts",
+      "src/mcp/stdio-server.ts",
+    ];
+    const scratchVersion = "9.8.7";
+    const scratchRoot = mkdtempSync(join(tmpdir(), "plan-taskos-version-bump-"));
+
+    try {
+      for (const path of [scriptPath, "package.json", ...targetPaths]) {
+        mkdirSync(dirname(join(scratchRoot, path)), { recursive: true });
+        writeTo(scratchRoot, path, read(path));
+      }
+
+      const pkg = JSON.parse(readFrom(scratchRoot, "package.json")) as { version: string };
+      writeTo(scratchRoot, "package.json", JSON.stringify({ ...pkg, version: scratchVersion }, null, 2) + "\n");
+
+      const checkBefore = runNodeScript(scratchRoot, scriptPath, ["--check"]);
+      expect(checkBefore.status).toBe(1);
+      expect(checkBefore.stderr).toContain("stale files:");
+
+      const sync = runNodeScript(scratchRoot, scriptPath);
+      expect(sync.status).toBe(0);
+      expect(sync.stdout).toContain(`sync-version: ${scratchVersion}`);
+      expect(runNodeScript(scratchRoot, scriptPath, ["--check"]).status).toBe(0);
+
+      expect(readFrom(scratchRoot, "src/core/version.ts")).toContain(
+        `export const APP_VERSION = ${JSON.stringify(scratchVersion)};`,
+      );
+      expect(readFrom(scratchRoot, "src/core/version.ts")).toContain("export const SERVICE_VERSION = APP_VERSION;");
+      expect(readFrom(scratchRoot, "src/server/observatory-routes-core.ts")).toContain("version: APP_VERSION");
+      expect(readFrom(scratchRoot, "src/mcp/stdio-server.ts")).toContain(
+        'serverInfo: { name: "plan-taskos", version: APP_VERSION }',
+      );
+    } finally {
+      rmSync(scratchRoot, { recursive: true, force: true });
+    }
+  });
+
+  it(`reports ${CANONICAL_VERSION} from healthz and MCP initialize`, async () => {
     const { handleHealth } = await import("../src/server/observatory-routes-core.js");
     const { createServer } = await import("node:http");
 
@@ -121,7 +196,7 @@ describe("canonical version consistency", () => {
     expect(mcpSource).toContain('serverInfo: { name: "plan-taskos", version: APP_VERSION }');
   });
 
-  it("reports 1.2.0 from the CLI version flag", () => {
+  it(`reports ${CANONICAL_VERSION} from the CLI version flag`, () => {
     const cliSource = read("src/cli.ts");
     expect(cliSource).toContain("process.stdout.write(`@moonwitness/plan-taskos ${APP_VERSION}\\n`)");
     expect(cliSource).not.toContain("@moonwitness/plan-taskos 1.0.0");

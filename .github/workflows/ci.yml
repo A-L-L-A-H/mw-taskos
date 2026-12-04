@@ -30,6 +30,38 @@ jobs:
           node-version: 26
       - name: Install commitlint
         run: npm install -g @commitlint/cli @commitlint/config-conventional
+      - name: Reject overlong commit headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            range="origin/main..HEAD"
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            before="${{ github.event.before }}"
+            if [ "$before" != "0000000000000000000000000000000000000000" ] && git rev-parse --verify "$before^{commit}" >/dev/null 2>&1; then
+              range="$before..HEAD"
+            elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+              range="HEAD~1..HEAD"
+            else
+              range="HEAD"
+            fi
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            range="HEAD~1..HEAD"
+          else
+            range="HEAD"
+          fi
+          subjects_file="$(mktemp)"
+          git log "$range" --format=%s > "$subjects_file"
+          while IFS= read -r subject; do
+            length="${#subject}"
+            if [ "$length" -gt 100 ]; then
+              echo "::error::Commit header exceeds 100 characters ($length): $subject"
+              rm -f "$subjects_file"
+              exit 1
+            fi
+          done < "$subjects_file"
+          rm -f "$subjects_file"
       - name: Run commitlint
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then

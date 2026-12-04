@@ -6,14 +6,12 @@ updates:
       interval: weekly
       day: monday
       time: "04:00"
-    labels: [dependencies, ci]
     groups:
       actions-major:
         patterns: ["*"]
         update-types: [major, minor, patch]
-  - package-ecosystem: npm
+  - package-ecosystem: bun
     directory: /
     schedule:
       interval: weekly
       day: monday
-    labels: [dependencies]
