@@ -1,6 +1,6 @@
 # API_REFERENCE — Observatory Loopback HTTP/SSE & MCP Contracts
 
-**Protocol Version:** `1.1` · **Service Version:** `1.0.0` · **Default Base URL:** `http://127.0.0.1:4550`
+**Protocol Version:** `1.1` · **Service Version:** `1.2.1` · **Default Base URL:** `http://127.0.0.1:4550`
 
 ## Security & Transport Guards Applied to Every Route
 - **Host Header Validation:** Non-loopback `Host` headers (`127.0.0.1`, `localhost`, `[::1]`) are rejected with `403 FORBIDDEN_HOST`.
@@ -12,7 +12,7 @@
 
 | Method & Path | Purpose | Request Schema / Query | Response (`200`) & Side Effects | Errors & Idempotency |
 |---|---|---|---|---|
-| `GET /healthz` | Liveness & active repo probe | None | `{ ok, service, version: "1.0.0", repoRoot }` (read-only) | Idempotent `403` |
+| `GET /healthz` | Liveness & active repo probe | None | `{ ok, service, version: "1.2.1", repoRoot }` (read-only) | Idempotent `403` |
 | `GET /.well-known/mw-capabilities` | Service discovery manifest | None | `{ service, protocol, endpoints[], capabilities[] }` (read-only) | Idempotent `403` |
 | `GET /api/policy` | Resolved `.plan/policy.json` | None | `{ ok, repoRoot, policy, sources[], warnings[] }` (read-only) | Idempotent `403` |
 | `GET /api/automation/status` | Guarded watchdog state | None | `{ ok, watchdog: { enabled, running, totalTicks, totalLeasesReaped, totalSleepRuns, lastRunAt, lastError, policy } }` | Idempotent `403` |

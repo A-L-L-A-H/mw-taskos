@@ -54,7 +54,7 @@ Every push and PR targeting `dev` or `main` triggers `.github/workflows/ci.yml`:
 
 ### B. Testing & Building
 - **Build Verification:** `bun run build` verifies schema and embedded asset generation.
-- **Unit & Integration Tests:** `bun run test` runs the complete 646+ Vitest test suite on both Ubuntu 24.04 and Windows.
+- **Unit & Integration Tests:** `bun run test` runs the Vitest suites configured in `test/vitest.config.ts` on both Ubuntu 24.04 and Windows.
 
 ### C. Security Hardening
 - **Secret Scanning:** Pin-verified `gitleaks` scans full git history against `.gitleaks.toml`.
@@ -86,7 +86,7 @@ If a regression is identified in production:
 1. **Container Image Rollback:**
    ```bash
    # Pin docker-compose.yml to the previous stable release tag
-   image: ghcr.io/a-l-l-a-h/mw-taskos:v1.2.0
+   image: ghcr.io/a-l-l-a-h/mw-taskos:v1.2.1
    docker compose up -d
    ```
 2. **Git Rollback:** Revert the breaking commit on `dev` via `git revert <commit-sha>`. The automated pipeline will test and promote the fix to `main`.

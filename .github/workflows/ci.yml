@@ -135,6 +135,10 @@ jobs:
         shell: bash
         run: node scripts/ci/check-release-state.mjs
 
+      - name: Check documentation contracts
+        shell: bash
+        run: node scripts/ci/check-doc-contracts.mjs
+
       - name: Observability endpoints
         shell: bash
         run: |

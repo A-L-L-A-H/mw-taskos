@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: TaskOS — Buku Gambar 24 Crayon Observatory API
-  version: 1.0.0
+  version: 1.2.1
   description: Local loopback HTTP + SSE API for `@moonwitness/plan-taskos`.
 servers:
   - url: http://127.0.0.1:4550
