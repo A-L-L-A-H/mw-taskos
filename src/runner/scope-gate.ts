@@ -10,7 +10,7 @@ import { sha256Hex } from "../core/redaction.js";
 import { globMatchesPath, normalizeRepoPath } from "../core/paths.js";
 import { execFileSync, execSync } from "node:child_process";
 import { readdirSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 
 export interface ChangedFilesResult {
   readonly staged: readonly string[];
@@ -270,33 +270,44 @@ export interface VerifyCommandResult {
  * stdout/stderr SHA-256, and bounded redacted excerpt (<= 400 chars).
  * On Windows, uses powershell.exe -NoProfile -Command.
  */
+function buildVerifyEnv(repoCwd: string, cmdCwd: string): NodeJS.ProcessEnv {
+  const candidates = [join(cmdCwd, "node_modules", ".bin"), join(repoCwd, "node_modules", ".bin")];
+  const existingBins = [...new Set(candidates)].filter((dir) => existsSync(dir));
+  if (existingBins.length === 0) return process.env;
+  const currentPath = process.env.PATH ?? process.env.Path ?? "";
+  const nextPath = currentPath ? `${existingBins.join(delimiter)}${delimiter}${currentPath}` : existingBins.join(delimiter);
+  return { ...process.env, PATH: nextPath, Path: nextPath };
+}
+
 export async function executeVerifyCommands(
-  commands: readonly { cmd: string; timeoutSec?: number; expectedExitCode?: number; expectedOutput?: string }[],
+  commands: readonly { cmd: string; cwd?: string; timeoutSec?: number; expectedExitCode?: number; expectedOutput?: string }[],
   options: { cwd?: string; shell?: string; runner?: CommandRunner } = {}
 ): Promise<VerifyCommandResult[]> {
-  const cwd = options.cwd ?? process.cwd();
+  const baseCwd = options.cwd ?? process.cwd();
   const isWindows = process.platform === "win32";
   const shell = options.shell ?? (isWindows ? "powershell.exe" : "/bin/sh");
   const runner = options.runner;
 
   const results: VerifyCommandResult[] = [];
 
-  for (const { cmd, timeoutSec = 300, expectedExitCode = 0, expectedOutput } of commands) {
+  for (const { cmd, cwd: itemCwd, timeoutSec = 300, expectedExitCode = 0, expectedOutput } of commands) {
+    const cmdCwd = itemCwd ? resolve(baseCwd, itemCwd) : baseCwd;
     const start = Date.now();
     let stdout: string;
     let stderr: string;
     let exitCode: number;
 
     if (runner) {
-      const result = await runner(cmd, { cwd, shell, timeoutSec });
+      const result = await runner(cmd, { cwd: cmdCwd, shell, timeoutSec });
       stdout = result.stdout;
       stderr = result.stderr;
       exitCode = result.exitCode;
     } else {
       try {
         const output = execSync(cmd, {
-          cwd,
+          cwd: cmdCwd,
           shell,
+          env: buildVerifyEnv(baseCwd, cmdCwd),
           timeout: timeoutSec * 1000,
           maxBuffer: 1024 * 1024,
           encoding: "utf8",

@@ -1,0 +1,135 @@
+{
+    "schema_version":  "1.0.0",
+    "plan_id":  "mesh-push-and-observatory-ui",
+    "wave_id":  "W2",
+    "title":  "Wave 2: Observatory Mesh/Jobs UI and Live Build",
+    "tasks":  [
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:mesh-push-and-observatory-ui:W2/T06",
+                      "code":  "T06",
+                      "kind":  "task",
+                      "title":  "Implement SwarmMeshPanel component in Observatory UI",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "standard",
+                                        "risk_tier":  "R1",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "ui/src/components/swarm-view/SwarmMeshPanel.tsx"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never use unthrottled polling loops"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+                                                       "T03"
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/mesh-push-and-observatory-ui/specs/W2.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/mesh-push-and-observatory-ui/ADR-001-mesh-push-and-observatory-ui.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npm --prefix ui run typecheck",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "SwarmMeshPanel passes UI TypeScript check with zero errors"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T06"
+                                      }
+                  },
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:mesh-push-and-observatory-ui:W2/T07",
+                      "code":  "T07",
+                      "kind":  "task",
+                      "title":  "Implement SwarmJobsPanel, wire SwarmView, style, and build UI",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "standard",
+                                        "risk_tier":  "R1",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "ui/src/components/swarm-view/SwarmJobsPanel.tsx",
+                                                             "ui/src/components/views/SwarmView.tsx",
+                                                             "ui/src/styles/swarm.css"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never break existing SwarmView props or blackboard layout"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+                                                       "T05",
+                                                       "T06"
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/mesh-push-and-observatory-ui/specs/W2.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/mesh-push-and-observatory-ui/ADR-001-mesh-push-and-observatory-ui.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npm --prefix ui run build",
+                                                                "expected_exit_code":  0
+                                                            },
+                                                            {
+                                                                "cmd":  "npx tsc --noEmit -p tsconfig.check.json",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "Observatory UI builds cleanly and backend TypeScript check exits 0"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T07"
+                                      }
+                  }
+              ]
+}

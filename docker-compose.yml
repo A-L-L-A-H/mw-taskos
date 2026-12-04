@@ -1,0 +1,41 @@
+name: taskos
+
+services:
+  observatory:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    image: ghcr.io/a-l-l-a-h/mw-taskos:latest
+    container_name: taskos-observatory
+    restart: unless-stopped
+    ports:
+      - "${PORT:-4550}:4550"
+    environment:
+      - NODE_ENV=production
+      - PORT=4550
+      - HOST=0.0.0.0
+      - TURSO_DB_URL=${TURSO_DB_URL:-}
+      - TURSO_AUTH_TOKEN=${TURSO_AUTH_TOKEN:-}
+      - TASKOS_HOME=/workspace/.plan-taskos
+    volumes:
+      - taskos-workspace:/workspace
+      - ./.plan:/workspace/.plan:rw
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:4550/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - taskos-network
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  taskos-workspace:
+    driver: local
+
+networks:
+  taskos-network:
+    driver: bridge

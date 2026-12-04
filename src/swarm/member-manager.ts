@@ -66,7 +66,8 @@ async function claimTaskContext(
   taskCode: string,
   resolvedPlanId: string | undefined,
   runtime: string,
-  existingBrief: string
+  existingBrief: string,
+  executionRoot: string = repoRoot
 ): Promise<TaskClaimContext> {
   const bundle = resolvedPlanId
     ? await loadPlanBundle(repoRoot, resolvedPlanId)
@@ -81,13 +82,13 @@ async function claimTaskContext(
   const modelTier = task.lifecycle.model_tier ?? bundle.manifest.execution_policy.default_model_tier;
   const routed = resolveModelRouting(bundle, modelTier);
   const owned = [...task.governance.owner_files, ...(task.governance.owner_globs ?? [])];
-  const baseline = await captureBaselineDirtyFiles(repoRoot, { targetPaths: owned });
+  const baseline = await captureBaselineDirtyFiles(executionRoot, { targetPaths: owned });
   const claim = await claimTaskLease(store, {
     taskUrn,
     agentRuntime: runtime,
     sessionId: `swarm-${input.name}`,
     modelTier,
-    repoRoot,
+    repoRoot: executionRoot,
     baselineDirtyFiles: baseline,
   });
   if (!claim.ok) {
@@ -154,6 +155,12 @@ export async function addSwarmWorker(
   let ownerHint: string | undefined;
   let compiledBrief = input.brief?.trim() ?? "";
 
+  let workspacePath = repoRoot;
+  if (workspaceMode === "worktree" && input.spawn) {
+    const wt = prepareSwarmWorktree(repoRoot, input.name, input.taskCode);
+    workspacePath = wt.path;
+  }
+
   if (taskCode) {
     const ctx = await claimTaskContext(
       store,
@@ -162,7 +169,8 @@ export async function addSwarmWorker(
       taskCode,
       resolvedPlanId,
       runtime,
-      compiledBrief
+      compiledBrief,
+      workspacePath
     );
     taskUrn = ctx.taskUrn;
     taskCode = ctx.taskCode;
@@ -172,12 +180,6 @@ export async function addSwarmWorker(
     compiledBrief = ctx.compiledBrief;
   } else {
     compiledBrief = prepareWorkerBrief(input, role, compiledBrief);
-  }
-
-  let workspacePath = repoRoot;
-  if (workspaceMode === "worktree" && input.spawn) {
-    const wt = prepareSwarmWorktree(repoRoot, input.name, ownerHint);
-    workspacePath = wt.path;
   }
 
   const spec = resolveRuntimeLaunchSpec(runtime, compiledBrief, { model: input.model, workspacePath });
@@ -320,14 +322,25 @@ export async function killSwarmMember(
   ) as SwarmMemberRow | undefined;
   if (!member) throw new Error(`swarm member not found: ${input.name}`);
   const pidStopped = killSwarmProcess(member.pid);
-  cleanupSwarmWorktree(repoRoot, member.workspace_path, member.task_code);
+  const cleanupRes = cleanupSwarmWorktree(repoRoot, member.workspace_path, member.task_code);
   if (member.task_urn) {
     await releaseTaskLease(store, member.task_urn, `swarm-${member.name}`, repoRoot);
   }
+  let metaObj: Record<string, unknown> = {};
+  try {
+    metaObj = JSON.parse(member.meta_json || "{}") as Record<string, unknown>;
+  } catch {
+    metaObj = {};
+  }
+  if (cleanupRes?.dirtyPreserved) {
+    metaObj.dirtyPreserved = true;
+    metaObj.preservedWorktree = member.workspace_path;
+  }
   store.transactionImmediate((tx) => {
     tx.run(
-      "UPDATE swarm_members SET state = 'killed', pid = NULL, last_active_at = ? WHERE name = ?;",
+      "UPDATE swarm_members SET state = 'killed', pid = NULL, last_active_at = ?, meta_json = ? WHERE name = ?;",
       nowIso(),
+      JSON.stringify(metaObj),
       input.name
     );
   });

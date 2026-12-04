@@ -1,0 +1,40 @@
+name: taskos-dev
+
+services:
+  observatory:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    container_name: taskos-observatory-dev
+    restart: "no"
+    ports:
+      - "${PORT:-4550}:4550"
+    environment:
+      - NODE_ENV=development
+      - PORT=4550
+      - HOST=0.0.0.0
+      - TURSO_DB_URL=${TURSO_DB_URL:-}
+      - TURSO_AUTH_TOKEN=${TURSO_AUTH_TOKEN:-}
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - taskos-workspace-dev:/workspace
+      - ./.plan:/workspace/.plan:rw
+    command: ["node", "dist/cli.js", "serve", "--port", "4550", "--host", "0.0.0.0", "--allow-external", "--repo", "/workspace"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:4550/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    networks:
+      - taskos-network
+
+volumes:
+  taskos-workspace-dev:
+    driver: local
+
+networks:
+  taskos-network:
+    driver: bridge

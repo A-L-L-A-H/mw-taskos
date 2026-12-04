@@ -56,6 +56,7 @@ import { cmdHeartbeat, cmdLease, cmdWatch, cmdVerifyWorkspace } from "./cli-ops.
 import { cmdPreflight } from "./cli-preflight.js";
 import { cmdAutopilot } from "./runner/autopilot.js";
 import { cmdSwarm } from "./cli-swarm.js";
+import { cmdMesh } from "./cli-mesh.js";
 import { cmdService, cmdSetup } from "./cli-setup.js";
 import { collectObservatorySnapshot } from "./server/discovery.js";
 import { startObservatoryServer } from "./server/observatory-server.js";
@@ -266,6 +267,7 @@ const COMMANDS: Record<string, (ctx: CommandCtx) => Promise<void>> = {
   intake: ({ repoRoot, args, json }) => cmdIntake(repoRoot, args, json),
   "export-swarm": ({ repoRoot, args, json }) => cmdExportSwarm(repoRoot, args, json),
   swarm: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdSwarm(repoRoot, args, s, json)),
+  mesh: ({ repoRoot, args, json }) => cmdMesh(repoRoot, args, json),
   heartbeat: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdHeartbeat(repoRoot, args, s, json)),
   lease: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdLease(repoRoot, args, s, json)),
   watch: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdWatch(repoRoot, args, s, json)),

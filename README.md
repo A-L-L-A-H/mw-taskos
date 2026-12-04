@@ -87,6 +87,17 @@ plan-taskos verify W1-01
 plan-taskos complete W1-01 --session <id> --commit
 ```
 
+### Jalur 4 — Docker Compose (Deployment Siap Pakai)
+
+```bash
+cp .env.example .env
+docker compose up -d
+# → Buka http://127.0.0.1:4550
+```
+Panduan deployment dan arsitektur lengkap:
+- 🐳 **[Dokumentasi Docker & Compose](./docs/deployment/DOCKER.md)**
+- 🚀 **[Pipeline CI/CD & Automated Release](./docs/deployment/CICD.md)**
+
 > [!NOTE]
 > `npx @moonwitness/plan-taskos` **belum tersedia** — paket belum dipublikasikan ke npm registry (404). Gunakan dua jalur di atas sampai publish pertama selesai. Lihat [Known gaps](#-status--known-gaps).
 

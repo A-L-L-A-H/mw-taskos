@@ -197,9 +197,44 @@ async function startForegroundMode(
   });
 }
 
+function isLoopbackHost(host: string): boolean {
+  const trimmed = host.trim().toLowerCase();
+  return (
+    trimmed === "127.0.0.1" ||
+    trimmed === "localhost" ||
+    trimmed === "::1" ||
+    trimmed.startsWith("127.") ||
+    trimmed === "[::1]"
+  );
+}
+
 export async function cmdServe(explicitRepo: string | undefined, args: ParsedArgs, json: boolean): Promise<void> {
   const port = args.flags.port ? Number(args.flags.port) : 4550;
   const host = (args.flags.host as string | undefined) ?? "127.0.0.1";
+
+  if (!isLoopbackHost(host)) {
+    const allowExternal =
+      args.flags["allow-external"] === true ||
+      args.flags["allow-remote"] === true ||
+      args.flags["insecure-host"] === true;
+    if (!allowExternal) {
+      const errMsg =
+        `Refusing to bind Observatory server to non-loopback host '${host}' without explicit opt-in. ` +
+        `Binding to external interfaces exposes plan and task controls to the network without authentication. ` +
+        `Pass --allow-external or --allow-remote to confirm.`;
+      if (json) {
+        out({ ok: false, error: "NON_LOOPBACK_BIND_FORBIDDEN", message: errMsg }, true);
+      } else {
+        fail(errMsg);
+      }
+      process.exitCode = 1;
+      return;
+    }
+    process.stderr.write(
+      `[SECURITY WARNING] Observatory server binding to non-loopback host '${host}'. Network access is unauthenticated.\n`
+    );
+  }
+
   const url = `http://${host}:${port}`;
 
   if (await checkAlreadyRunning(url, args, json)) return;

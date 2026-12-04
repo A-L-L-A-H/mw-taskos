@@ -6,6 +6,7 @@
 @import './styles/command-palette.css';
 @import './styles/riot-theme.css';
 @import './styles/riot-stage.css';
+@import './styles/doodlebook.css';
 
 *,
 *::before,

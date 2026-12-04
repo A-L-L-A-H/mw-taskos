@@ -21,6 +21,8 @@ import { completeMicroTask, recordMicroTaskFailure } from "../runner/proof-runne
 import { executeVerifyCommands } from "../runner/scope-gate.js";
 import { runNonRemSleepConsolidation } from "../brain/episodic-memory.js";
 import { SWARM_MCP_TOOLS, SWARM_TOOL_HANDLERS } from "./swarm-tools.js";
+import { MESH_MCP_TOOLS, MESH_TOOL_HANDLERS } from "./mesh-tools.js";
+import { MAGPIE_MCP_TOOLS, MAGPIE_TOOL_HANDLERS } from "./magpie-tools.js";
 import type { LoadedPlanBundle, PlanTaskIR } from "../core/types.js";
 import { reconcilePlan } from "../reconciliation/index.js";
 
@@ -173,6 +175,8 @@ export const MCP_TOOLS: readonly McpToolSchema[] = [
     requiresWrite: true,
   },
   ...SWARM_MCP_TOOLS,
+  ...MESH_MCP_TOOLS,
+  ...MAGPIE_MCP_TOOLS,
 ];
 
 // ---------------------------------------------------------------------------
@@ -307,7 +311,9 @@ export const TOOL_HANDLERS: Readonly<Record<string, ToolHandler>> = {
     const results = await executeVerifyCommands(
       task.verification.commands.map((c) => ({
         cmd: c.cmd,
+        ...(c.cwd !== undefined ? { cwd: c.cwd } : {}),
         expectedExitCode: c.expected_exit_code ?? 0,
+        ...(c.expected_output !== undefined ? { expectedOutput: c.expected_output } : {}),
       })),
       { cwd: ctx.repoRoot }
     );
@@ -354,12 +360,68 @@ export const TOOL_HANDLERS: Readonly<Record<string, ToolHandler>> = {
     return runNonRemSleepConsolidation(ctx.store);
   },
   ...SWARM_TOOL_HANDLERS,
+  ...MESH_TOOL_HANDLERS,
+  ...MAGPIE_TOOL_HANDLERS,
 };
 
 /**
  * Dispatch a tools/call request. Write tools are rejected when the server was
  * not started with --allow-write.
  */
+import * as Ajv2020Namespace from "ajv/dist/2020.js";
+
+type AjvValidateFn = ((data: unknown) => boolean) & {
+  errors?: Array<{ instancePath?: string; message?: string }>;
+};
+
+function unwrapCallable<T>(mod: unknown, namedKey?: string): T {
+  let current: unknown = mod;
+  for (let depth = 0; depth < 3; depth++) {
+    if (typeof current === "function") return current as T;
+    if (!current || typeof current !== "object") break;
+    const record = current as Record<string, unknown>;
+    if (namedKey && typeof record[namedKey] === "function") {
+      return record[namedKey] as T;
+    }
+    if ("default" in record && record.default !== undefined) {
+      current = record.default;
+      continue;
+    }
+    break;
+  }
+  return current as T;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const Ajv2020Class = unwrapCallable<new (opts?: Record<string, unknown>) => any>(Ajv2020Namespace, "Ajv2020");
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let ajvInstance: any = null;
+const toolValidators = new Map<string, AjvValidateFn>();
+
+function validateMcpToolArgs(schema: McpToolSchema, args: unknown): string | null {
+  if (!schema.inputSchema || typeof schema.inputSchema !== "object") return null;
+  let validator = toolValidators.get(schema.name);
+  if (!validator) {
+    try {
+      if (!ajvInstance) {
+        ajvInstance = new Ajv2020Class({ allErrors: true, strict: false });
+      }
+      validator = ajvInstance.compile(schema.inputSchema) as AjvValidateFn;
+      toolValidators.set(schema.name, validator);
+    } catch {
+      return null;
+    }
+  }
+  const valid = validator(args ?? {});
+  if (!valid && validator.errors && validator.errors.length > 0) {
+    const err = validator.errors[0];
+    const path = err?.instancePath ? ` at '${err.instancePath}'` : "";
+    return `Invalid arguments for tool '${schema.name}'${path}: ${err?.message ?? "validation failed"}`;
+  }
+  return null;
+}
+
 export async function callTool(
   name: string,
   args: Record<string, unknown>,
@@ -378,6 +440,10 @@ export async function callTool(
   const handler = TOOL_HANDLERS[name];
   if (!handler) {
     return { ok: false, error: `No handler registered for tool: ${name}` };
+  }
+  const validationError = validateMcpToolArgs(schema, args);
+  if (validationError) {
+    return { ok: false, error: validationError };
   }
   try {
     return { ok: true, result: await handler(args ?? {}, ctx) };

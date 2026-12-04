@@ -48,3 +48,5 @@ Thumbs.db
 .plan/.brain/
 .plan/*/.leases.local.json
 
+.buyer-execution-hooks/
+test-results/

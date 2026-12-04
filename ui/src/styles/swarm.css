@@ -129,3 +129,106 @@
     opacity: 1 !important;
   }
 }
+
+.obs-mesh-sessions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+
+.obs-mesh-session-card,
+.obs-job-row {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--mw-border-subtle);
+  border-radius: 6px;
+  font-size: 0.82rem;
+}
+
+.obs-mesh-session-head,
+.obs-job-main {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.obs-mesh-session-meta {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-top: 0.3rem;
+  color: var(--mw-ink-soft);
+}
+
+.obs-mesh-badge,
+.obs-mesh-status,
+.obs-mesh-channel,
+.obs-job-status {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--mw-border-subtle);
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+
+.obs-job-status[data-status="done"] {
+  color: var(--mw-success-readable, var(--mw-success));
+}
+
+.obs-job-status[data-status="error"] {
+  color: var(--mw-destructive);
+}
+
+.obs-mesh-compose {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+
+.obs-mesh-feed,
+.obs-jobs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.obs-mesh-message {
+  display: flex;
+  gap: 0.45rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+  padding: 0.35rem 0.5rem;
+  border-left: 3px solid var(--mw-border-subtle);
+  font-size: 0.82rem;
+}
+
+.obs-mesh-seq,
+.obs-mesh-repo,
+.obs-mesh-time,
+.obs-mesh-empty,
+.obs-job-progress {
+  color: var(--mw-ink-soft);
+  font-size: 0.78rem;
+}
+
+.obs-mesh-text {
+  overflow-wrap: anywhere;
+}
+
+.obs-job-actions {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 0.35rem;
+}
+
+.obs-job-detail-log {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem;
+  border: 1px solid var(--mw-border-subtle);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  overflow-x: auto;
+  max-height: 12rem;
+}
+

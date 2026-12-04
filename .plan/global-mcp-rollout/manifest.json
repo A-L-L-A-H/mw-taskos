@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "global-mcp-rollout",
+  "title": "Global Unified Plan-TaskOS MCP Rollout Across Coding Agents",
+  "repo": {
+    "org": "A-L-L-A-H",
+    "name": "mw-taskos",
+    "target_branch": "dev"
+  },
+  "adr_file": ".plan/global-mcp-rollout/ADR-001-global-mcp-rollout.md",
+  "execution_policy": {
+    "max_attempts_per_task": 3,
+    "default_model_tier": "fast",
+    "escalation_chain": ["fast", "standard", "deep", "human"],
+    "require_clean_scope": true,
+    "auto_commit": false
+  },
+  "projections": {
+    "github_fold_mode": "wave",
+    "taskos_project": "global-mcp-rollout",
+    "orm_project_code": "global-mcp-rollout"
+  },
+  "waves": [
+    {
+      "id": "W1",
+      "title": "Wave 1: Multi-Format MCP Sync & Verification",
+      "wave_file": ".plan/global-mcp-rollout/waves/W1.json",
+      "spec_file": ".plan/global-mcp-rollout/specs/W1.md",
+      "depends_on": []
+    }
+  ],
+  "documents": []
+}

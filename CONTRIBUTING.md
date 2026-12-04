@@ -6,9 +6,18 @@ Thank you for considering contributing to this MoonWitness repository!
 
 1. Fork the repository
 2. Create a feature branch: `git checkout -b feat/your-feature`
-3. Make your changes
-4. Run verification: `npm test` (and `npm run build` / `npm run typecheck`)
-5. Submit a pull request
+3. Install dependencies: `bun install --frozen-lockfile`
+4. Make your changes
+5. Run verification:
+   - `bun run typecheck`
+   - `bun run lint`
+   - `bun run test` (or `bun test`)
+   - `bun run build`
+6. Submit a pull request
+
+### Note on UI Assets & Hermetic Builds
+- Building the embedded UI (`bun run ui:build`) requires the sibling package `../../mw-design/packages/ui`.
+- Standalone checkouts without sibling repositories use the committed embedded UI assets fallback in `src/server/generated/embedded-ui.ts`. Verification and tests run hermetically without requiring `mw-design`.
 
 ## Commit Convention
 

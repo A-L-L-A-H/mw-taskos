@@ -13,6 +13,7 @@ import {
 } from "./app-helpers";
 import {
   readInitialDensity,
+  readInitialDoodlebook,
   readInitialMode,
   readInitialUrlState,
   useSseStream,
@@ -84,6 +85,7 @@ export function useAppState(): ObservedAppState {
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<ObservedAppState["mode"]>(readInitialMode);
   const [density, setDensity] = useState<ObservedAppState["density"]>(readInitialDensity);
+  const [doodlebook, setDoodlebook] = useState<boolean>(readInitialDoodlebook);
   const [sseState, setSseState] = useState<ObservedAppState["sseState"]>("connecting");
   const [lastSnapshotTime, setLastSnapshotTime] = useState<string | null>(null);
   const { toasts, showToast, dismissToast, errors, setError, dismissError } = useGlobalState();
@@ -103,7 +105,7 @@ export function useAppState(): ObservedAppState {
     setSchedulerStatus,
     loadRegistryAndAi,
   } = useRegistryLoader(setError);
-  useThemePersistence(mode, density);
+  useThemePersistence(mode, density, doodlebook);
   useUrlStateSync(
     { tab, workspace: selectedWorkspace, plan: selectedPlan, task: inspectedTaskCode },
     { setTab, setSelectedWorkspace, setSelectedPlan, setInspectedTaskCode },
@@ -172,6 +174,7 @@ export function useAppState(): ObservedAppState {
     busy,
     mode,
     density,
+    doodlebook,
     sseState,
     lastSnapshotTime,
     onWorkspaceChange: actions.handleSwitchWorkspace,
@@ -182,6 +185,7 @@ export function useAppState(): ObservedAppState {
     onInspectTaskCode: setInspectedTaskCode,
     onModeChange: setMode,
     onDensityChange: setDensity,
+    onDoodlebookChange: setDoodlebook,
     onScanOs: actions.handleScanOs,
     onReindex: actions.handleReindex,
     onReap: actions.handleReap,

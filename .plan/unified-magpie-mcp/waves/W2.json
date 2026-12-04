@@ -1,0 +1,140 @@
+{
+    "schema_version":  "1.0.0",
+    "plan_id":  "unified-magpie-mcp",
+    "wave_id":  "W2",
+    "title":  "Wave 2: Subswarm Scheduler and Hostile Diff Audit",
+    "tasks":  [
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:unified-magpie-mcp:W2/T03",
+                      "code":  "T03",
+                      "kind":  "task",
+                      "title":  "Build parallel wave-scheduled Magpie subswarm engine",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "deep",
+                                        "risk_tier":  "R2",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "src/swarm/magpie-subswarm.ts",
+                                                             "test/magpie-subswarm.test.ts"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never edit files outside owner_files",
+                                                        "Never execute downstream agents before upstream depends_on complete"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+                                                       "T02"
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/unified-magpie-mcp/specs/W2.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/unified-magpie-mcp/ADR-001-unified-magpie-mcp.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx vitest run --config test/vitest.config.ts test/magpie-subswarm.test.ts",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "runMagpieSubswarm schedules waves in topological depends_on order and injects upstream summaries",
+                                                                       "Cycles or unknown depends_on targets fail closed before spawning any worker",
+                                                                       "Concurrency per wave is bounded by max_concurrency between 1 and 8",
+                                                                       "allow_push remains false unless both global and agent allow_push are true",
+                                                                       "test/magpie-subswarm.test.ts exits 0"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T03"
+                                      }
+                  },
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:unified-magpie-mcp:W2/T04",
+                      "code":  "T04",
+                      "kind":  "task",
+                      "title":  "Add hostile diff auditor supporting untracked and context files",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "standard",
+                                        "risk_tier":  "R1",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "src/swarm/magpie-audit.ts",
+                                                             "test/magpie-audit.test.ts"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never edit files outside owner_files",
+                                                        "Never mutate files during hostile diff audit"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+                                                       "T02"
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/unified-magpie-mcp/specs/W2.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/unified-magpie-mcp/ADR-001-unified-magpie-mcp.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx vitest run --config test/vitest.config.ts test/magpie-audit.test.ts",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "runMagpieAuditDiff collects git diff for tracked paths plus untracked files matching path filters",
+                                                                       "When explicit context_files exist and tracked git diff is empty, auditor still sends context_files to Magpie",
+                                                                       "Rejects path traversal outside repo cwd before reading files",
+                                                                       "Returns UNBROKEN when neither diff nor context_files contain changes",
+                                                                       "test/magpie-audit.test.ts exits 0"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T04"
+                                      }
+                  }
+              ]
+}

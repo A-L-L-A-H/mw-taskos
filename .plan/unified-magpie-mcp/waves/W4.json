@@ -1,0 +1,137 @@
+{
+    "schema_version":  "1.0.0",
+    "plan_id":  "unified-magpie-mcp",
+    "wave_id":  "W4",
+    "title":  "Wave 4: Global Skill Consolidation and Subject Agent Adapter",
+    "tasks":  [
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:unified-magpie-mcp:W4/T07",
+                      "code":  "T07",
+                      "kind":  "task",
+                      "title":  "Point universal-swarm skill and sync-manager to single MCP surface",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "fast",
+                                        "risk_tier":  "R1",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "skill/universal-swarm/SKILL.md",
+                                                             "src/swarm/sync-manager.ts"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never edit files outside owner_files",
+                                                        "Never overwrite unrelated user MCP servers during config merge"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+                                                       "T05"
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/unified-magpie-mcp/specs/W4.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/unified-magpie-mcp/ADR-001-unified-magpie-mcp.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx tsc --noEmit -p tsconfig.check.json",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "skill/universal-swarm/SKILL.md documents plan-taskos unified MCP tools alongside fallback CLI",
+                                                                       "sync-manager.ts preserves existing mcpServers entries while syncing plan-taskos and universal-swarm",
+                                                                       "npx tsc --noEmit -p tsconfig.check.json exits 0"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T07"
+                                      }
+                  },
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:unified-magpie-mcp:W4/T08",
+                      "code":  "T08",
+                      "kind":  "task",
+                      "title":  "Register subject-agent headless CLI runtime adapter in mw-taskos",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "standard",
+                                        "risk_tier":  "R1",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "src/swarm/builtin-adapters.ts",
+                                                             "test/subject-agent-adapter.test.ts"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never edit files outside owner_files",
+                                                        "Never break existing builtin agent adapter entries"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+                                                       "T06",
+                                                       "T07"
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/unified-magpie-mcp/specs/W4.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/unified-magpie-mcp/ADR-001-unified-magpie-mcp.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx vitest run --config test/vitest.config.ts test/subject-agent-adapter.test.ts",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "BUILTIN_AGENT_ADAPTERS registers subject-agent id with headless CLI invocation template",
+                                                                       "Adapter passes worktree cwd and model tier flags safely without shell injection",
+                                                                       "test/subject-agent-adapter.test.ts exits 0"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T08"
+                                      }
+                  }
+              ]
+}

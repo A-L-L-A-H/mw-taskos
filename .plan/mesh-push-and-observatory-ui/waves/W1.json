@@ -1,0 +1,317 @@
+{
+    "schema_version":  "1.0.0",
+    "plan_id":  "mesh-push-and-observatory-ui",
+    "wave_id":  "W1",
+    "title":  "Wave 1: Push Dispatcher, Observatory Routes \u0026 Blocking Wait MCP",
+    "tasks":  [
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:mesh-push-and-observatory-ui:W1/T01",
+                      "code":  "T01",
+                      "kind":  "task",
+                      "title":  "Add Layer 2 mesh push target store and dispatcher",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "standard",
+                                        "risk_tier":  "R1",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "src/mesh/mesh-store.ts",
+                                                             "src/mesh/push-dispatcher.ts",
+                                                             "test/mesh-push-dispatcher.test.ts"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never allow non-loopback webhook targets unless explicitly enabled",
+                                                        "Never throw on background push delivery failure"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/mesh-push-and-observatory-ui/specs/W1.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/mesh-push-and-observatory-ui/ADR-001-mesh-push-and-observatory-ui.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx vitest run --config test/vitest.config.ts test/mesh-push-dispatcher.test.ts test/mesh-store.test.ts",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "test/mesh-push-dispatcher.test.ts and test/mesh-store.test.ts exit 0"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T01"
+                                      }
+                  },
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:mesh-push-and-observatory-ui:W1/T02",
+                      "code":  "T02",
+                      "kind":  "task",
+                      "title":  "Export push helpers and wire Magpie job finish + cancel handler",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "standard",
+                                        "risk_tier":  "R1",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "src/mesh/index.ts",
+                                                             "src/swarm/magpie-jobs.ts",
+                                                             "src/server/observatory-routes-swarm.ts"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never block job completion while dispatching push notifications"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+                                                       "T01"
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/mesh-push-and-observatory-ui/specs/W1.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/mesh-push-and-observatory-ui/ADR-001-mesh-push-and-observatory-ui.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx vitest run --config test/vitest.config.ts test/magpie-jobs.test.ts test/observatory-jobs.test.ts",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "test/magpie-jobs.test.ts and test/observatory-jobs.test.ts exit 0"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T02"
+                                      }
+                  },
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:mesh-push-and-observatory-ui:W1/T03",
+                      "code":  "T03",
+                      "kind":  "task",
+                      "title":  "Register Observatory push-target and job-cancel HTTP routes",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "standard",
+                                        "risk_tier":  "R1",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "src/server/observatory-routes-mesh.ts",
+                                                             "src/server/observatory-server.ts",
+                                                             "test/observatory-push-and-cancel.test.ts"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never bypass loopback or same-origin HTTP POST guards"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+                                                       "T02"
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/mesh-push-and-observatory-ui/specs/W1.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/mesh-push-and-observatory-ui/ADR-001-mesh-push-and-observatory-ui.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx vitest run --config test/vitest.config.ts test/observatory-push-and-cancel.test.ts",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "Observatory push target routes return HTTP 200 and /api/swarm/jobs/cancel cancels jobs"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T03"
+                                      }
+                  },
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:mesh-push-and-observatory-ui:W1/T04",
+                      "code":  "T04",
+                      "kind":  "task",
+                      "title":  "Add blocking mesh_wait, mesh_push_*, and swarm_job_wait MCP tools",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "standard",
+                                        "risk_tier":  "R1",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "src/mcp/mesh-tools.ts",
+                                                             "src/mcp/magpie-tools.ts",
+                                                             "test/mcp-wait-tools.test.ts"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never exceed bounded wait timeout caps in MCP wait handlers"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+                                                       "T02"
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/mesh-push-and-observatory-ui/specs/W1.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/mesh-push-and-observatory-ui/ADR-001-mesh-push-and-observatory-ui.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx vitest run --config test/vitest.config.ts test/mcp-wait-tools.test.ts test/mcp-magpie-tools.test.ts",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "mesh_wait, mesh_push_register, mesh_push_list, and swarm_job_wait pass test/mcp-wait-tools.test.ts"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T04"
+                                      }
+                  },
+                  {
+                      "urn":  "urn:mw:work:A-L-L-A-H/mw-taskos:mesh-push-and-observatory-ui:W1/T05",
+                      "code":  "T05",
+                      "kind":  "task",
+                      "title":  "Document blocking wait and Layer 2 push tools in universal-swarm skill",
+                      "lifecycle":  {
+                                        "status":  "done",
+                                        "delivery_stage":  "local",
+                                        "model_tier":  "fast",
+                                        "risk_tier":  "R1",
+                                        "attempts":  0
+                                    },
+                      "governance":  {
+                                         "owner_files":  [
+                                                             "skill/universal-swarm/SKILL.md"
+                                                         ],
+                                         "owner_globs":  [
+
+                                                         ],
+                                         "invariants":  [
+
+                                                        ],
+                                         "do_not":  [
+                                                        "Never reintroduce cron polling instructions"
+                                                    ]
+                                     },
+                      "graph":  {
+                                    "depends_on":  [
+                                                       "T04"
+                                                   ]
+                                },
+                      "knowledge":  {
+                                        "spec_files":  [
+                                                           ".plan/mesh-push-and-observatory-ui/specs/W1.md"
+                                                       ],
+                                        "adr_files":  [
+                                                          ".plan/mesh-push-and-observatory-ui/ADR-001-mesh-push-and-observatory-ui.md"
+                                                      ],
+                                        "invariant_urns":  [
+
+                                                           ],
+                                        "doc_urns":  [
+
+                                                     ]
+                                    },
+                      "verification":  {
+                                           "commands":  [
+                                                            {
+                                                                "cmd":  "npx vitest run --config test/vitest.config.ts test/mcp-stdio-smoke.test.ts",
+                                                                "expected_exit_code":  0
+                                                            }
+                                                        ],
+                                           "acceptance_criteria":  [
+                                                                       "SKILL.md includes swarm_job_wait, mesh_wait, and mesh_push_register"
+                                                                   ]
+                                       },
+                      "projections":  {
+                                          "taskos_code":  "T05"
+                                      }
+                  }
+              ]
+}

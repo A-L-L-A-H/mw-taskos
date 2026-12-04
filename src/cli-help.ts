@@ -41,6 +41,8 @@ export function printHelp(): void {
       "  autopilot [plan-id] [--dry-run] bagiin crayon otomatis ke swarm tanpa tabrakan",
       "  swarm <title|add|post|read|wait|status|model|thread|monitor|kill|runtimes>",
       "                                  panggung multi-agent swarm universal",
+      "  mesh <who|announce|post|read|wait>",
+      "                                  papan pesan, presence & reactive watcher lintas-project",
       "  export-swarm [plan-id] [--wave W1] [--max-parallel 4]",
       "                                  ekspor brief /swarm terpisah per agen",
       "  watch [plan-id] [--once]        pantau kelas live di terminal (DAG & agen)",
