@@ -39,7 +39,7 @@ function renderVersionModule(value, lineEnding = "\n") {
     " * Generated and maintained by scripts/build/sync-version.mjs from package.json.",
     " * Do not edit manually.",
     " */",
-    `export const APP_VERSION = ${JSON.stringify(value)};`,
+    `export const APP_VERSION = ${JSON.stringify(value)}; // x-release-please-version`,
     "",
     "/** Convenience alias for API surfaces that report a service version. */",
     "export const SERVICE_VERSION = APP_VERSION;",

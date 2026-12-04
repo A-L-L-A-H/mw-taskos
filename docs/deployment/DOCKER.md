@@ -90,7 +90,7 @@ docker inspect --format='{{json .State.Health}}' taskos-observatory | jq
 
 # HTTP health endpoint
 curl -s http://localhost:4550/healthz
-# Expected output: {"ok":true,"service":"plan-taskos-observatory","version":"1.2.1",...}
+# Expected output: {"ok":true,"service":"plan-taskos-observatory","version":"1.3.0",...}
 
 # Heartbeat probe
 curl -s -X POST http://localhost:4550/api/heartbeat -H "Content-Type: application/json" -d '{}'
