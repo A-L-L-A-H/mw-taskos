@@ -70,7 +70,7 @@ import type { LoadedPlanBundle, PlanTaskIR } from "./core/types.js";
 import { APP_VERSION } from "./core/version.js";
 import { reconcilePlan } from "./reconciliation/index.js";
 
-import { printHelp } from "./cli-help.js";
+import { printHelp, printCommandHelp } from "./cli-help.js";
 import {
   cmdInit,
   cmdLint,
@@ -104,6 +104,7 @@ export interface ParsedArgs {
 }
 
 const BOOLEAN_FLAGS = new Set([
+  "help",
   "claim",
   "json",
   "commit",
@@ -152,6 +153,8 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
       }
     } else if (!command) {
       command = arg;
+    } else if (arg === "-h") {
+      flags.h = true;
     } else {
       positional.push(arg);
     }
@@ -320,6 +323,14 @@ async function main(): Promise<void> {
   const explicitRepo = args.flags.repo as string | undefined;
   const repoRoot = resolve(explicitRepo ?? process.cwd());
   const json = args.flags.json === true;
+
+  // Intercept --help / -h for subcommands before dispatching side effects.
+  const helpFlag = args.flags.help === true || args.flags.h === true;
+  const positionalHelp = args.positional.includes("--help") || args.positional.includes("-h");
+  if (helpFlag || positionalHelp) {
+    printCommandHelp(args.command);
+    return;
+  }
 
   const handler = COMMANDS[args.command];
   if (!handler) fail(`unknown command: ${args.command} (run with --help)`);
