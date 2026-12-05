@@ -15,6 +15,7 @@ import {
   type FederatedScope,
   type FederatedSnapshotFilter,
 } from "./discovery-snapshot.js";
+import { handleMcpRequest } from "../mcp/http-server.js";
 import { buildDelta } from "./observatory-delta.js";
 import { createObservatoryEventBus } from "./observatory-events.js";
 import type { ObservatorySnapshot } from "./discovery-types.js";
@@ -105,6 +106,7 @@ export interface ObservatoryServerOptions {
   readonly enableCloudScheduler?: boolean;
   readonly cloudSchedulerIntervalMs?: number;
   readonly cloudSchedulerOptions?: Partial<TaskosSyncSchedulerOptions>;
+  readonly mcpAllowWrite?: boolean;
 }
 
 export interface ObservatoryServerHandle {
@@ -429,9 +431,16 @@ async function handleConfiguredScanRegistry(
 }
 
 /** Exact `METHOD /path` routes; anything else falls through to detail routes, the UI, or 405. */
-function buildRoutes(configPath: string): ReadonlyMap<string, RouteHandler> {
-  return new Map<string, RouteHandler>([
+function buildRoutes(configPath: string, mcpAllowWrite: boolean): ReadonlyMap<string, RouteHandler> {
+  const routes = new Map<string, RouteHandler>([
     ["GET /healthz", (_req, res, _url, ctx) => handleHealth(res, ctx.state)],
+    ["POST /mcp", async (req, res, _url, ctx) => {
+      await handleMcpRequest(req, res, {
+        repoRoot: ctx.state.repoRoot,
+        store: ctx.state.store,
+        allowWrite: mcpAllowWrite,
+      });
+    }],
     ["GET /.well-known/mw-capabilities", (_req, res, _url, _ctx) => handleCapabilities(res)],
     ["GET /api/policy", (_req, res, _url, ctx) => handlePolicy(res, ctx.state)],
     ["GET /api/automation/status", (_req, res, _url, ctx) => handleAutomationStatus(res, ctx)],
@@ -534,6 +543,7 @@ function buildRoutes(configPath: string): ReadonlyMap<string, RouteHandler> {
     ["POST /api/mesh/push-unregister", async (req, res) => handleMeshPushUnregister(req, res)],
     ["POST /api/plans/init", async (req, res, _url, ctx) => handlePlanInit(req, res, ctx.state, ctx.broadcast)],
   ]);
+  return routes;
 }
 
 const REINDEX_PREFIX = "/api/plans/";
@@ -713,7 +723,7 @@ export async function startObservatoryServer(
   const requestedPort = options.port ?? 4550;
   const uiDistDir = options.uiDistDir ?? join(process.cwd(), "ui", "dist");
   const configPath = options.configPath ?? defaultConfigPath();
-  const routes = buildRoutes(configPath);
+  const routes = buildRoutes(configPath, options.mcpAllowWrite ?? false);
   const sseClients = new Set<ServerResponse>();
   const state = buildState(options);
   const { broadcast, resetDelta } = buildBroadcast(state, sseClients);

@@ -167,6 +167,7 @@ async function startForegroundMode(
   args: ParsedArgs,
   repoRoot: string,
   json: boolean,
+  allowWrite: boolean,
 ): Promise<void> {
   const store = await openStoreFor(repoRoot);
   const uiDistDir = join(__dirname, "..", "ui", "dist");
@@ -179,6 +180,7 @@ async function startForegroundMode(
     uiDistDir,
     registry,
     pidFilePath: defaultPidFilePath(),
+    mcpAllowWrite: allowWrite,
   });
   process.stdout.write(
     `plan-taskos observatory listening on ${handle.url} ` +
@@ -211,6 +213,7 @@ function isLoopbackHost(host: string): boolean {
 export async function cmdServe(explicitRepo: string | undefined, args: ParsedArgs, json: boolean): Promise<void> {
   const port = args.flags.port ? Number(args.flags.port) : 4550;
   const host = (args.flags.host as string | undefined) ?? "127.0.0.1";
+  const allowWrite = args.flags["allow-write"] === true;
 
   if (!isLoopbackHost(host)) {
     const allowExternal =
@@ -248,7 +251,7 @@ export async function cmdServe(explicitRepo: string | undefined, args: ParsedArg
     return;
   }
 
-  await startForegroundMode(url, args, repoRoot, json);
+  await startForegroundMode(url, args, repoRoot, json, allowWrite);
 }
 
 export async function cmdMcp(repoRoot: string, args: ParsedArgs): Promise<void> {
