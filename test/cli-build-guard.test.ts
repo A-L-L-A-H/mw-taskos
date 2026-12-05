@@ -106,7 +106,6 @@ describe("plan-taskos root CLI build guard", () => {
         cwd: fixtureRoot,
         encoding: "utf8",
         windowsHide: true,
-        shell: true,
       });
 
       if (rootScript.status !== 0) {

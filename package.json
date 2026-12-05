@@ -62,6 +62,7 @@
     "test": "tsc --noEmit -p tsconfig.check.json && vitest run --config test/vitest.config.ts",
     "test:coverage": "vitest run --config test/vitest.config.ts --coverage",
     "verify:smoke": "node scripts/verify/smoke-and-bench.mjs",
+    "verify:all": "node scripts/ci/verify-all.mjs",
     "prepublishOnly": "bun run ui:build && bun run build && bun run test",
     "plan-taskos": "node scripts/build/build-guard.mjs && node dist/cli.js"
   },

@@ -349,7 +349,7 @@ Jujur, tanpa bungkus kado:
 | Observatory UI | ✅ 16 tab, 4 lajur FlowBoard, 3 tema, responsif 1920 → 375 |
 | MCP server | ✅ 36 tool (12 plan + 10 swarm + 7 mesh + 7 Magpie) |
 | Storage adapter | ✅ SQLite (default), D1, Turso |
-| npm publish | ❌ Belum ada di registry (`E404`) — instal dari source / binary |
+| npm publish | ⚠️ Siap untuk publish (`publishConfig.access=public`, `prepublishOnly` tersedia) namun **belum dirilis** ke npm registry (`E404` pada `npx @moonwitness/plan-taskos`). Instal dari source atau gunakan single binary sampai publish pertama selesai. Lihat [Known gaps](#-status--known-gaps). |
 | `package.json` version | ✅ `1.3.0` (selaras dengan release manifest, `src/core/version.ts`, dan tag `v1.3.0`) |
 | `/api/snapshot` cold load | ⚠️ ~4–8 s pada 43 workspace; sudah dimitigasi SSE setelah load pertama |
 
@@ -361,6 +361,7 @@ Roadmap dan audit lengkap ada di [`docs/release/`](./docs/release) dan [`docs/pr
 
 | Mulai dari | Isi |
 |---|---|
+| [`docs/INDEX.md`](./docs/INDEX.md) | **Indeks kanonis** — satu dokumen resmi per topik |
 | [`docs/CRAYON-STORY.md`](./docs/CRAYON-STORY.md) | Dongeng & filosofi produk |
 | [`docs/architecture/SYSTEM_ARCHITECTURE.md`](./docs/architecture/SYSTEM_ARCHITECTURE.md) | Arsitektur sistem, data flow, ERD |
 | [`docs/api/API_REFERENCE.md`](./docs/api/API_REFERENCE.md) | Referensi HTTP API + `openapi.yaml` |

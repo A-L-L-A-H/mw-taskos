@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mkdtemp, rm, writeFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { commitFixtureAll, gitFixtureOrThrow, initFixtureRepo } from "./helpers/git-fixture.js";
 import type { BrainStorageDriver } from "../src/brain/storage.js";
 import { openBrainStore } from "../src/brain/storage.js";
 import { initializeBrainSchema } from "../src/brain/schema.js";
@@ -88,17 +89,13 @@ describe("mcp/tools: MCP tool schemas and handlers", () => {
     await writeFile(join(waveDir, "wave-W1.json"), JSON.stringify(wave, null, 2), "utf8");
 
     // Initialize git repo for scope-gate
-    const { execSync } = await import("node:child_process");
-    execSync("git init", { cwd: repoRoot, encoding: "utf8" });
-    execSync("git config user.name 'Test User'", { cwd: repoRoot, encoding: "utf8" });
-    execSync("git config user.email 'test@example.com'", { cwd: repoRoot, encoding: "utf8" });
-    execSync('git config core.hooksPath /dev/null', { cwd: repoRoot, encoding: "utf8" });
+    initFixtureRepo(repoRoot);
     await writeFile(join(repoRoot, "README.md"), "# Test\n", "utf8");
-    execSync("git add -A && git commit -m \"initial\"", { cwd: repoRoot, encoding: "utf8" });
+    commitFixtureAll(repoRoot, "initial");
     await mkdir(join(repoRoot, "src"), { recursive: true });
     await writeFile(join(repoRoot, "src", "foo.ts"), "export const foo = 1;\n", "utf8");
     await writeFile(join(repoRoot, "src", "bar.ts"), "export const bar = 2;\n", "utf8");
-    execSync("git add -A && git commit -m \"add src\"", { cwd: repoRoot, encoding: "utf8" });
+    commitFixtureAll(repoRoot, "add src");
 
     // Populate the brain graph from the fixture plan. Tool handlers query the
     // brain (nodes/edges), not the raw wave JSON, for impact/recall/claims.
