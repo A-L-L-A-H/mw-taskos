@@ -1,4 +1,4 @@
-# Known Issues & Accepted Residual Risks — TaskOS (`@moonwitness/plan-taskos@1.2.0`)
+# Known Issues & Accepted Residual Risks — TaskOS (`@moonwitness/plan-taskos@1.3.0`)
 
 Transparent register of non-blocking items intentionally deferred beyond `v1.0.0` or inherent to the local-first design.
 

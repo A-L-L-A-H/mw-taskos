@@ -66,6 +66,17 @@ Every push and PR targeting `dev` or `main` triggers `.github/workflows/ci.yml`:
 
 ---
 
+## ⚠️ Security Notice — Unauthenticated Observatory
+
+The Observatory HTTP server has **no built-in authentication**.
+
+- Default bind is `127.0.0.1` (loopback only).
+- Never set `HOST=0.0.0.0` or pass `--insecure-host` / `--allow-external` on an untrusted network.
+- If external access is required, place an authenticating reverse proxy (e.g. Cloudflare Access) in front of the container or use network isolation.
+- See `docs/architecture/SECURITY_ARCHITECTURE.md` for the full threat model and trust boundaries.
+
+---
+
 ## 4. Release Engineering & Artifacts
 
 When changes land on `main`, `.github/workflows/release.yml` triggers automatically:

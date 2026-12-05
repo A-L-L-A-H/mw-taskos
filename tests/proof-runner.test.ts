@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
+import { commitFixtureAll, initFixtureRepo } from "./helpers/git-fixture.js";
 import type { BrainStorageDriver } from "../src/brain/storage.js";
 import { openBrainStore } from "../src/brain/storage.js";
 import { initializeBrainSchema } from "../src/brain/schema.js";
@@ -76,10 +77,7 @@ const W1_TASKS: any[] = [
 ];
 
 async function initGitRepo(repoPath: string) {
-  const { execSync } = await import("node:child_process");
-  execSync("git init", { cwd: repoPath, encoding: "utf8" });
-  execSync("git config user.name 'Test User'", { cwd: repoPath, encoding: "utf8" });
-  execSync("git config user.email 'test@example.com'", { cwd: repoPath, encoding: "utf8" });
+  initFixtureRepo(repoPath);
 }
 
 async function writePlanBase(repoPath: string) {
@@ -123,10 +121,7 @@ async function writeSpecAndSources(repoPath: string) {
 }
 
 async function commitAll(repoPath: string, message: string) {
-  const { execSync } = await import("node:child_process");
-  execSync("git add -A", { cwd: repoPath, encoding: "utf8" });
-  execSync('git config core.hooksPath /dev/null', { cwd: repoPath, encoding: "utf8" });
-  execSync(`git commit -m "${message}"`, { cwd: repoPath, encoding: "utf8" });
+  commitFixtureAll(repoPath, message);
 }
 
 async function initializeTestRepo(repoPath: string) {
