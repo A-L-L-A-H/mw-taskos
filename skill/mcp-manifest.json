@@ -3,13 +3,18 @@
     "plan-taskos": {
       "transport": "stdio",
       "command": "plan-taskos",
-      "args": ["mcp"],
+      "args": [
+        "mcp"
+      ],
       "env": {}
     },
     "plan-taskos-writable": {
       "transport": "stdio",
       "command": "plan-taskos",
-      "args": ["mcp", "--allow-write"],
+      "args": [
+        "mcp",
+        "--allow-write"
+      ],
       "env": {}
     }
   },
@@ -17,12 +22,18 @@
     {
       "runtime": "bun",
       "command": "bunx",
-      "args": ["@moonwitness/plan-taskos", "mcp"]
+      "args": [
+        "@moonwitness/plan-taskos",
+        "mcp"
+      ]
     },
     {
       "runtime": "node",
       "command": "npx",
-      "args": ["@moonwitness/plan-taskos", "mcp"]
+      "args": [
+        "@moonwitness/plan-taskos",
+        "mcp"
+      ]
     }
   ],
   "tools": {
@@ -32,24 +43,40 @@
         "description": "List all plans under .plan/ with per-wave task progress counts."
       },
       {
+        "name": "plan_query",
+        "description": "Query and paginate compact task rows by plan_id, wave_id, status, priority, model_tier, ready_only, or search."
+      },
+      {
         "name": "plan_dag",
-        "description": "Return DAG stats for a plan: wave counts, ready/active/blocked states, and Critical Path."
+        "description": "Return the DAG stats for a plan: wave counts, ready/active/blocked, frontier, and Boss Critical Path. Supports wave_id, compact, and frontier_limit."
       },
       {
         "name": "plan_next",
-        "description": "Compile the O(1) Cognitive Micro-Brief for the next ready task of a plan."
+        "description": "Compile the O(1) Cognitive Micro-Brief for the next ready task (or specific task_id) of a plan. Supports wave_id, task_id, max_chars, and format (json|markdown|both)."
       },
       {
         "name": "plan_recall",
-        "description": "Hybrid BM25 (+optional local embedding) semantic recall over the Cognitive Brain."
+        "description": "Hybrid BM25 (+optional Ollama) semantic recall over the Cognitive Brain."
       },
       {
         "name": "plan_impact",
         "description": "Compute the 2-hop blast radius of a file path or task URN from the Brain knowledge graph."
       },
       {
+        "name": "plan_reconcile",
+        "description": "Read-only authority and projection reconciliation for a canonical plan (with local swarm/markdown readers)."
+      },
+      {
         "name": "plan_graph",
-        "description": "Export a knowledge-graph subgraph (nodes + edges) as JSON."
+        "description": "Export a bounded knowledge-graph subgraph (nodes + edges) as JSON. Defaults to 100 nodes / 200 edges max; supports kind, wave_id, status, and summary_only."
+      },
+      {
+        "name": "plan_lint_fix",
+        "description": "Validate a plan bundle and optionally apply safe v1 auto-repairs when fix=true (fix=true requires --allow-write)."
+      },
+      {
+        "name": "agent_fleet",
+        "description": "Unified read-only fleet summary: active leases, stale/reaped leases, latest heartbeat per session, and detected runtimes."
       },
       {
         "name": "swarm_status",
@@ -60,75 +87,267 @@
         "description": "Read swarm blackboard messages since a sequence number or specific sequence IDs."
       },
       {
-        "name": "plan_reconcile",
-        "description": "Read-only authority and projection reconciliation for a canonical plan."
+        "name": "mesh_who",
+        "description": "List active coding-agent sessions and locked files across all repositories on the Global Mesh."
+      },
+      {
+        "name": "mesh_read",
+        "description": "Read Global Mesh messages across one channel or all channels ('*')."
+      },
+      {
+        "name": "mesh_wait",
+        "description": "Block with zero LLM token consumption until a matching Global Mesh message arrives or timeout_sec elapses."
+      },
+      {
+        "name": "mesh_push_list",
+        "description": "List Layer 2 push wakeup targets registered on the Global Mesh."
+      },
+      {
+        "name": "swarm_audit_diff",
+        "description": "Run a read-only Hostile Prosecutor audit over tracked git diffs, untracked files, and context_files."
+      },
+      {
+        "name": "swarm_job_status",
+        "description": "Inspect status, progress log, and result of an async swarm_agent_run / swarm_subswarm job."
+      },
+      {
+        "name": "swarm_job_wait",
+        "description": "Block with zero LLM tokens until a running Magpie background job finishes or timeout_sec elapses."
+      },
+      {
+        "name": "swarm_models",
+        "description": "List live routing groups and models from local Magpie Router (127.0.0.1:3425/v1)."
+      },
+      {
+        "name": "ecosystem.health",
+        "description": "Probe HTTP /health endpoints across all 6 MoonWitness ecosystem services (or a single target service)."
+      },
+      {
+        "name": "mw_xv.health",
+        "description": "Check HTTP /health status of mw-xv."
+      },
+      {
+        "name": "mw_xv.board",
+        "description": "Fetch project board snapshot from mw-xv (:3001 GET /api/board)."
+      },
+      {
+        "name": "mw_cp.health",
+        "description": "Check HTTP /health status of mw-cp."
+      },
+      {
+        "name": "mw_isp.health",
+        "description": "Check HTTP /health status of mw-isp."
+      },
+      {
+        "name": "mw_corpus.health",
+        "description": "Check HTTP /health status of mw-corpus."
+      },
+      {
+        "name": "mw_echo.health",
+        "description": "Check HTTP /health status of mw-echo."
+      },
+      {
+        "name": "mw_echo.stats",
+        "description": "Read operational statistics from mw-echo (:4310 GET /api/stats)."
+      },
+      {
+        "name": "mw_echo.observatory_services",
+        "description": "List observed services from mw-echo observatory (:4310 GET /api/observatory/services)."
+      },
+      {
+        "name": "mw_rid.health",
+        "description": "Check HTTP /health status of mw-rid."
+      },
+      {
+        "name": "mw_rid.openid_config",
+        "description": "Read OIDC discovery document from mw-rid (:4480 GET /.well-known/openid-configuration)."
+      },
+      {
+        "name": "mw_rid.jwks",
+        "description": "Read JSON Web Key Set from mw-rid (:4480 GET /jwks)."
+      },
+      {
+        "name": "mw_rid.me",
+        "description": "Inspect authenticated principal profile via mw-rid (:4480 GET /me) with Bearer forwarding."
+      },
+      {
+        "name": "web.jina_read",
+        "description": "Fetch a public web page as clean LLM-ready Markdown via keyless Jina Reader (r.jina.ai)"
+      },
+      {
+        "name": "docs.context7_query",
+        "description": "Query up-to-date library documentation via Context7 API"
+      },
+      {
+        "name": "web.firecrawl_scrape",
+        "description": "Scrape a public URL to Markdown via Firecrawl (supports optional FIRECRAWL_API_KEY or keyless tier)"
+      },
+      {
+        "name": "web.tavily_search",
+        "description": "Run AI web search via Tavily Search API (requires TAVILY_API_KEY)"
+      },
+      {
+        "name": "google.drive.list",
+        "description": "List files in Google Drive (free 15GB Workspace storage) via OAuth2 Bearer token"
+      },
+      {
+        "name": "google.gmail.list_messages",
+        "description": "List Gmail messages via Gmail API v1 using OAuth2 Bearer token"
+      },
+      {
+        "name": "google.calendar.list_events",
+        "description": "List upcoming Google Calendar events via Calendar API v3"
+      },
+      {
+        "name": "nexus.verify_claim",
+        "description": "Verifies a factual or invariant claim against the MoonWitness epistemic nexus and knowledge graph."
+      },
+      {
+        "name": "corpus.semantic_search",
+        "description": "Searches the MoonWitness corpus for relevant architectural documents, RFCs, and code context."
+      },
+      {
+        "name": "lore.get_provenance",
+        "description": "Retrieves cryptographic provenance, git commit origin, and audit trail for a file or artifact."
       }
     ],
     "write": [
       {
         "name": "plan_claim",
-        "description": "Claim a task lease (BEGIN IMMEDIATE) with baseline dirty-file capture for exclusive execution.",
+        "description": "Claim a task lease (controlled write; requires --allow-write).",
         "requiresAllowWrite": true
       },
       {
         "name": "plan_verify",
-        "description": "Run the verify commands of a task against its expected exit codes.",
+        "description": "Run the verify commands of a task and report results.",
         "requiresAllowWrite": true
       },
       {
         "name": "plan_complete",
-        "description": "Mark a task complete: verify, enforce scoped ownership, seal DAG-Merkle proof, optional atomic commit.",
+        "description": "Mark a task complete with proof sealing (controlled write; requires --allow-write).",
         "requiresAllowWrite": true
       },
       {
         "name": "plan_fail",
-        "description": "Record a task failure episode with root cause (feeds model-tier escalation).",
+        "description": "Record a task failure with reason (controlled write; requires --allow-write).",
+        "requiresAllowWrite": true
+      },
+      {
+        "name": "plan_escalate",
+        "description": "Escalate a task model tier, block a task, or hand off its lease (controlled write; requires --allow-write).",
+        "requiresAllowWrite": true
+      },
+      {
+        "name": "plan_sleep",
+        "description": "Run Non-REM sleep consolidation over episodic memory and report invariant proposals (controlled write; requires --allow-write).",
         "requiresAllowWrite": true
       },
       {
         "name": "plan_sync",
-        "description": "Run Non-REM sleep consolidation and report invariant proposals.",
+        "description": "Invoke projection sync/reconciliation for a plan (target: orm|github|docs|taskos|md, mode: check|apply|pull). Empty args fall back to Non-REM sleep consolidation for backward compatibility.",
         "requiresAllowWrite": true
       },
       {
         "name": "swarm_title",
-        "description": "Initialize or title a universal WorkGraph swarm session.",
+        "description": "Create or title a universal WorkGraph swarm session (requires --allow-write).",
         "requiresAllowWrite": true
       },
       {
         "name": "swarm_add",
-        "description": "Spawn or register a swarm worker onto a disjoint task and post its @brief.",
+        "description": "Spawn or register a swarm worker/verifier/monitor onto a disjoint task and post its @brief.",
         "requiresAllowWrite": true
       },
       {
         "name": "swarm_post",
-        "description": "Post a message to the universal swarm blackboard with @mentions and [done] markers.",
+        "description": "Post a message to the universal swarm board supporting @mentions and [done] markers.",
         "requiresAllowWrite": true
       },
       {
         "name": "swarm_wait",
-        "description": "Park cleanly and wake on unread board messages mentioning the agent or @all.",
+        "description": "Park a swarm member cleanly and wake on new board messages mentioning it or @all.",
         "requiresAllowWrite": true
       },
       {
         "name": "swarm_model",
-        "description": "Switch a swarm member's model/tier without dropping task context.",
+        "description": "Switch an active swarm member's model/tier without losing task state or history.",
         "requiresAllowWrite": true
       },
       {
         "name": "swarm_thread",
-        "description": "Create or update an overview thread grouping swarm workers under a shared goal.",
+        "description": "Create or update an overview thread grouping swarm workers under a clear sub-goal.",
         "requiresAllowWrite": true
       },
       {
         "name": "swarm_monitor",
-        "description": "Run deterministic stall detection across working swarm members.",
+        "description": "Run deterministic stall detection across working swarm members and post nudge notices.",
         "requiresAllowWrite": true
       },
       {
         "name": "swarm_kill",
-        "description": "Terminate a swarm member cleanly, clean temp worktrees, and release leases.",
+        "description": "Terminate a finished swarm worker, clean its worktree, and release its leases.",
         "requiresAllowWrite": true
+      },
+      {
+        "name": "mesh_announce",
+        "description": "Register or update this agent session's live presence and active file locks on the Global Cross-Project Mesh.",
+        "requiresAllowWrite": true
+      },
+      {
+        "name": "mesh_post",
+        "description": "Post a cross-project message or @mention handoff to a Global Mesh channel (#global, #<repo>, etc.).",
+        "requiresAllowWrite": true
+      },
+      {
+        "name": "mesh_push_register",
+        "description": "Register a Layer 2 loopback webhook or Antigravity ConversationService push wakeup target (requires --allow-write).",
+        "requiresAllowWrite": true
+      },
+      {
+        "name": "swarm_agent_run",
+        "description": "Run an autonomous tool-calling Magpie worker agent inside scoped owner_files (requires --allow-write).",
+        "requiresAllowWrite": true
+      },
+      {
+        "name": "swarm_subswarm",
+        "description": "Run a parallel wave-scheduled Magpie subswarm with topological depends_on ordering (requires --allow-write).",
+        "requiresAllowWrite": true
+      },
+      {
+        "name": "swarm_job_cancel",
+        "description": "Cancel a running async Magpie swarm job (requires --allow-write).",
+        "requiresAllowWrite": true
+      },
+      {
+        "name": "mw_xv.request",
+        "description": "Execute an authenticated HTTP request against mw-xv (:3001)."
+      },
+      {
+        "name": "mw_cp.request",
+        "description": "Execute an authenticated HTTP request against mw-cp control-plane (:4440)."
+      },
+      {
+        "name": "mw_isp.request",
+        "description": "Execute an authenticated HTTP request against mw-isp (:8091)."
+      },
+      {
+        "name": "mw_corpus.request",
+        "description": "Execute an authenticated HTTP request against mw-corpus epistemic archive (:4420)."
+      },
+      {
+        "name": "mw_echo.request",
+        "description": "Execute an authenticated HTTP request against mw-echo (:4310)."
+      },
+      {
+        "name": "mw_rid.request",
+        "description": "Execute an authenticated HTTP request against mw-rid (:4480)."
+      },
+      {
+        "name": "ocr.llamaparse_parse",
+        "description": "Parse a document URL to clean Markdown via LlamaParse (requires LLAMA_CLOUD_API_KEY)"
+      },
+      {
+        "name": "google.sheets.append_row",
+        "description": "Append a row to a Google Sheet via Sheets API v4"
       }
     ]
   }

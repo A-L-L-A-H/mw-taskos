@@ -50,3 +50,6 @@ Thumbs.db
 
 .buyer-execution-hooks/
 test-results/
+
+# Local audit artifacts (not committed)
+/.audit/

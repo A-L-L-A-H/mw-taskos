@@ -76,9 +76,9 @@ bun run build:bin:all          # win-x64, linux-x64, darwin-arm64, darwin-x64 + 
 ### Jalur 3 — Alur kerja satu halaman
 
 ```bash
-plan-taskos init gambar-pertama --title "Beresin Fitur X"
-plan-taskos wave add gambar-pertama --id W1 --title "Fondasi"
-plan-taskos task add gambar-pertama --wave W1 --code W1-01 ...
+plan-taskos init <plan-id> --title "<title>"
+plan-taskos wave add <plan-id> --id W1 --title "<title>"
+plan-taskos task add <plan-id> --wave W1 --code <CODE> ...
 
 plan-taskos preflight                    # cek blast radius sebelum agen dilepas
 plan-taskos autopilot --dry-run          # simulasi pembagian crayon
@@ -127,16 +127,18 @@ flowchart LR
 
 ---
 
-## 🖥️ Observatory — 16 Tab, 4 Kelompok
+## 🖥️ Observatory — 6 Workspace
 
 UI React 19 + Vite, di-*embed* langsung ke dalam binary (tidak ada folder `dist/` yang harus dikirim).
 
-| Kelompok | Tab |
+| Workspace | Isi |
 |---|---|
-| **Observe** | `flow` Meja Kerja · `riot` Activity View · `timeline` Jejak Gambar · `radar` Absen 24 Crayon · `workspace-atlas` Peta Sekolah |
-| **Act** | `command` Papan Piket · `swarm` Kelas Swarm · `operations` Pinjam Crayon |
-| **Verify** | `workgraph` Peta Garis · `proof-chain` Rantai Stempel · `reconciliation` Cek Ulang · `governance` Tata Tertib |
-| **Explore** | `intel` Buku Pintar · `connect` Sambung Agen · `memory` Laci Ingatan · `focus` Mode Fokus |
+| `flow` | Flow Studio + p5.js Live Flow Studio |
+| `command` | Workboard |
+| `swarm` | Fleet & Swarm |
+| `operations` | Leases & Watchdog |
+| `reconciliation` | Proofs & Sync |
+| `memory` | Workspaces & Brain |
 
 ### Yang benar-benar jalan di UI
 
@@ -203,22 +205,24 @@ Global flags: `--json`, `--plan <id>`, `--repo <path>`, `--check`, `--apply`.
 
 ---
 
-## 🔌 MCP Server (36 tools)
+## 🔌 MCP Server (41 tools)
 
 `plan-taskos mcp` menjalankan stdio JSON-RPC server. Default read-only; tambahkan `--allow-write` untuk operasi mutasi.
 
 | Grup | Tools |
 |---|---|
-| **Plan** (12) | `plan_list` · `plan_dag` · `plan_next` · `plan_recall` · `plan_impact` · `plan_graph` · `plan_reconcile` · `plan_claim` · `plan_verify` · `plan_complete` · `plan_fail` · `plan_sync` |
+| **Plan** (17) | `plan_list` · `plan_query` · `plan_dag` · `plan_next` · `plan_recall` · `plan_impact` · `plan_graph` · `plan_reconcile` · `plan_lint_fix` · `agent_fleet` · `plan_claim` · `plan_verify` · `plan_complete` · `plan_fail` · `plan_escalate` · `plan_sleep` · `plan_sync` |
 | **Swarm** (10) | `swarm_status` · `swarm_read` · `swarm_title` · `swarm_add` · `swarm_post` · `swarm_wait` · `swarm_model` · `swarm_thread` · `swarm_monitor` · `swarm_kill` |
 | **Mesh** (7) | `mesh_announce` · `mesh_who` · `mesh_post` · `mesh_read` · `mesh_wait` · `mesh_push_register` · `mesh_push_list` |
 | **Magpie** (7) | `swarm_agent_run` · `swarm_subswarm` · `swarm_audit_diff` · `swarm_job_status` · `swarm_job_wait` · `swarm_job_cancel` · `swarm_models` |
+
+Selain 41 core tool di atas, `stdio-server.ts` dan HTTP `/mcp` juga mendaftarkan 31 tool **Rocksoul** terintegrasi (`ecosystem.*`, `mw_*.*`, riset web/dokumen, Google Workspace, serta verifier epistemik `nexus`/`corpus`/`lore`) — total **72 tool** sesuai [`skill/mcp-manifest.json`](./skill/mcp-manifest.json).
 
 ---
 
 ## 🌐 HTTP API (Observatory)
 
-Server default di `127.0.0.1:4550` dan hanya mengikat loopback.
+Server default di `127.0.0.1:4550` dan hanya mengikat loopback. Mutasi HTTP memerlukan header `X-TaskOS-Token` (token lokal dari meta tag HTML / file token), bukan kredensial cloud — lihat ADR-005.
 
 | Endpoint | Method | Kegunaan |
 |---|---|---|
@@ -266,7 +270,7 @@ flowchart TB
     end
 
     subgraph EDGE["Interfaces"]
-        MCP["stdio MCP server<br/>36 tools"]
+        MCP["stdio MCP server<br/>41 core + 31 Rocksoul tools"]
         HTTP["Observatory HTTP + SSE"]
         UI["React UI (embedded)"]
         GH["GitHub adapter<br/>issue poller · intake"]
@@ -332,7 +336,7 @@ bun run verify:smoke  # smoke test + benchmark
 **CI** (`.github/workflows/ci.yml`) berjalan di `ubuntu-24.04` **dan** `windows-latest`:
 
 1. `commitlint` — Conventional Commits, hanya untuk PR / `dev`
-2. `verify` — typecheck → lint → format check → build → test
+2. `verify` — `bun run verify:all` (typecheck, lint, format check, build, test, verify:smoke, check-pinned-actions, check-release-state, check-doc-contracts)
 3. `security` — gitleaks (pinned 8.30.1 + checksum) di seluruh history, lalu `bun audit --audit-level high`
 
 Alur rilis: PR ke `dev` → `promote.yml` ke `main` → `release.yml` (release-please + artefak binary multi-platform).
@@ -346,12 +350,14 @@ Jujur, tanpa bungkus kado:
 | Item | Status |
 |---|---|
 | Test suite | ✅ Vitest suite dikonfigurasi di `test/vitest.config.ts` (jalankan `bun run test`) |
-| Observatory UI | ✅ 16 tab, 4 lajur FlowBoard, 3 tema, responsif 1920 → 375 |
-| MCP server | ✅ 36 tool (12 plan + 10 swarm + 7 mesh + 7 Magpie) |
+| Observatory UI | ✅ 6 workspace, FlowBoard + p5.js Live Flow Studio, 3 tema, responsif 1920 → 375 |
+| MCP server | ✅ 41 tool (17 plan + 10 swarm + 7 mesh + 7 Magpie) + 31 Rocksoul (total 72 stdio/HTTP) |
 | Storage adapter | ✅ SQLite (default), D1, Turso |
 | npm publish | ⚠️ Siap untuk publish (`publishConfig.access=public`, `prepublishOnly` tersedia) namun **belum dirilis** ke npm registry (`E404` pada `npx @moonwitness/plan-taskos`). Instal dari source atau gunakan single binary sampai publish pertama selesai. Lihat [Known gaps](#-status--known-gaps). |
 | `package.json` version | ✅ `1.3.0` (selaras dengan release manifest, `src/core/version.ts`, dan tag `v1.3.0`) |
-| `/api/snapshot` cold load | ⚠️ ~4–8 s pada 43 workspace; sudah dimitigasi SSE setelah load pertama |
+| `/api/snapshot` cold load | ⚠️ ~4–8 s pada workspace besar; sudah dimitigasi SSE setelah load pertama |
+| Ekosistem | ✅ 3 domain: TaskOS (control plane), A-L-L-A-H (portal/konten), MoonWitness (corpus/identitas/riset). WorkGraph v2 + sinkronisasi I1–I6. |
+| Modul lokal | ✅ `src/mesh/`, `src/reconciliation/`, dan `src/sync/` sebagai authority boundary lintas workspace. |
 
 Roadmap dan audit lengkap ada di [`docs/release/`](./docs/release) dan [`docs/product/`](./docs/product).
 
