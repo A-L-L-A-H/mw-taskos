@@ -37,14 +37,16 @@ import { defineConfig } from "vitest/config";
  * Env ini HANYA memengaruhi proses test (Vitest menyalakannya ke anak), bukan
  * build/publish/CI yang berjalan lewat `bun run <script>` biasa.
  *
- * `TMPDIR`/`TEMP`/`TMP` diarahkan ke `%TEMP%` pada drive C karena pada host
- * Windows ini `os.tmpdir()` resolvenya berada di drive Z yang penuh; puluhan
- * fixture `mkdtemp` + SQLite gagal dengan ENOSPC walaupun logika test benar.
- * CI Linux tetap memakai variabel bawaan karena nilai di atas diambil dari
- * `process.platform` saat config dimuat, bukan hard-code lintas platform.
+ * `TMPDIR`/`TEMP`/`TMP` tidak lagi di-hardcode ke path host developer
+ * (`C:\Users\<user>\AppData\Local\Temp`), karena path itu tidak ada di GitHub
+ * Actions runner (`runneradmin`) maupun di container Linux — hasilnya setiap
+ * fixture `mkdtemp` gagal dengan ENOENT dan seluruh suite ikut gagal.
+ * Sekarang temp root diambil dari `os.tmpdir()`, yang selalu menunjuk direktori
+ * temp yang benar-benar ada di platform saat ini.
  */
-const windowsTemp =
-  process.platform === "win32" ? "C:\\Users\\bjo16\\AppData\\Local\\Temp" : "";
+import { tmpdir } from "node:os";
+
+const windowsTemp = process.platform === "win32" ? tmpdir() : "";
 const quietGitEnv: Record<string, string> = {
   ...(windowsTemp ? { TMPDIR: windowsTemp, TEMP: windowsTemp, TMP: windowsTemp } : {}),
   GIT_CONFIG_NOSYSTEM: "1",
