@@ -1,11 +1,28 @@
-import { describe, it, expect } from "vitest";
-import { mkdtemp, writeFile, mkdir, readFile } from "node:fs/promises";
+import { describe, it, expect, afterEach } from "vitest";
+import { mkdtemp, writeFile, mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { discoverPlans, loadPlanBundle } from "../src/core/loader.js";
 
 const REPO_ROOT = join(__dirname, "..");
 import { validatePlanBundle } from "../src/core/validator.js";
+
+// Fixture dirs live in %TEMP% and used to leak one tree per test run, which
+// fills the host temp volume over repeated suites. Track and remove them.
+const tempDirs: string[] = [];
+
+async function makeTempDir(prefix: string): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(async () => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()!;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
 async function writeLegacyPlan(dir: string, planId: string, masterMarkdown: string): Promise<void> {
   await mkdir(join(dir, ".plan"), { recursive: true });
@@ -42,7 +59,7 @@ async function writeTempV2Bundle(
 
 describe("loader + validator (Wave 1)", () => {
   it("detects missing spec section via anchor (regression for specs/W0.md#T01)", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "plan-taskos-missing-spec-"));
+    const dir = await makeTempDir("plan-taskos-missing-spec-");
     const specDir = join(dir, "specs");
     await mkdir(specDir, { recursive: true });
     await writeFile(join(specDir, "W0.md"), `# Spec W0\n\n## T02\n\nOnly T02 exists.\n`, "utf8");
@@ -111,7 +128,7 @@ describe("loader + validator (Wave 1)", () => {
   });
 
   it("discovers both v2 bundle and legacy plans in .plan/", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "plan-taskos-discover-"));
+    const dir = await makeTempDir("plan-taskos-discover-");
     // Write a v2 bundle
     await writeTempV2Bundle(dir, "v2-plan", {
       schema_version: "1.0.0",
@@ -179,7 +196,7 @@ describe("loader + validator (Wave 1)", () => {
   });
 
   it("loads v2 bundle with specs and documents from bundle directory", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "plan-taskos-docs-"));
+    const dir = await makeTempDir("plan-taskos-docs-");
     const planDir = join(dir, ".plan", "doc-plan");
     const specsDir = join(planDir, "specs");
     await mkdir(specsDir, { recursive: true });
@@ -211,7 +228,7 @@ describe("loader + validator (Wave 1)", () => {
   });
 
   it("returns empty array when .plan/ does not exist", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "plan-taskos-empty-"));
+    const dir = await makeTempDir("plan-taskos-empty-");
     const bundles = await discoverPlans(dir);
     expect(bundles).toEqual([]);
   });
@@ -222,7 +239,7 @@ describe("loader + validator (Wave 1)", () => {
   });
 
   it("rejects owner_file with .. traversal", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "plan-taskos-bad-path-"));
+    const dir = await makeTempDir("plan-taskos-bad-path-");
     await mkdir(join(dir, ".plan"), { recursive: true });
     await writeLegacyPlan(
       dir,
@@ -247,7 +264,7 @@ describe("loader + validator (Wave 1)", () => {
   });
 
   it("rejects done task without proof envelope (anti-fake-completion)", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "plan-taskos-fake-completion-"));
+    const dir = await makeTempDir("plan-taskos-fake-completion-");
     await writeTempV2Bundle(dir, "fakecomplete", {
       schema_version: "1.0.0",
       plan_id: "fakecomplete",
@@ -301,7 +318,7 @@ describe("loader + validator (Wave 1)", () => {
   });
 
   it("validates a clean v2 bundle", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "plan-taskos-clean-"));
+    const dir = await makeTempDir("plan-taskos-clean-");
     await writeTempV2Bundle(dir, "cleanplan", {
       schema_version: "1.0.0",
       plan_id: "cleanplan",
@@ -354,7 +371,7 @@ describe("loader + validator (Wave 1)", () => {
   });
 
   it("detects duplicate codes across waves", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "plan-taskos-dup-"));
+    const dir = await makeTempDir("plan-taskos-dup-");
     await writeTempV2Bundle(dir, "dupplan", {
       schema_version: "1.0.0",
       plan_id: "dupplan",
