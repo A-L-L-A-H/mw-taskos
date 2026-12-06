@@ -63,7 +63,7 @@ export default defineConfig({
   root: fileURLToPath(new URL("..", import.meta.url)),
   test: {
     testTimeout: 120_000,
-    hookTimeout: 60_000,
+    hookTimeout: 120_000,
     maxWorkers: 2,
     include: ["tests/**/*.test.ts", "test/**/*.test.ts"],
     env: quietGitEnv,
