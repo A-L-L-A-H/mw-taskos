@@ -347,4 +347,27 @@ describe("W5.02 Observatory IA Consolidation & UI Contracts", () => {
     expect(rec).toContain("Pull Human Edits");
     expect(rec).toContain("/board/projects?plan=");
   });
+
+  it("pre-declares the regeneratorRuntime global before importing p5 so the strict CSP never sees Function()", () => {
+    // p5's bundled regenerator-runtime installs itself via
+    // `try { regeneratorRuntime = rt } catch { Function("r", "regeneratorRuntime = r")(rt) }`.
+    // ES-module strict mode makes the bare assignment throw unless the binding exists,
+    // and the Observatory CSP (no 'unsafe-eval') turns the Function() fallback into a
+    // fatal EvalError that kills the Live Flow canvas. The boot path must therefore
+    // pre-declare the global binding before import("p5") and the CSP must stay strict.
+    const canvas = readFileSync(
+      join(ROOT, "ui/src/components/live-flow/LiveFlowCanvas.tsx"),
+      "utf8"
+    );
+    const bootIdx = canvas.indexOf("const boot = async () => {");
+    expect(bootIdx).toBeGreaterThan(-1);
+    const guardIdx = canvas.indexOf('"regeneratorRuntime" in globalScope');
+    const importIdx = canvas.indexOf('await import("p5")');
+    expect(guardIdx).toBeGreaterThan(-1);
+    expect(importIdx).toBeGreaterThan(guardIdx);
+
+    const http = readFileSync(join(ROOT, "src/server/observatory-http.ts"), "utf8");
+    expect(http).toContain("default-src 'self'");
+    expect(http).not.toContain("unsafe-eval");
+  });
 });

@@ -613,6 +613,22 @@ export function LiveFlowCanvas({
 
     const boot = async () => {
       try {
+        // p5's bundled regenerator-runtime runs `try { regeneratorRuntime = rt } catch {
+        // Function("r", "regeneratorRuntime = r")(rt) }` at module scope. ES modules
+        // are strict mode, so the bare assignment throws a ReferenceError unless the
+        // binding already exists on the global object, and the CSP (no 'unsafe-eval')
+        // turns the Function() fallback into a fatal EvalError. Pre-declaring the
+        // global binding makes the try-branch succeed so the fallback never runs and
+        // the CSP stays strict.
+        const globalScope = globalThis as typeof globalThis & { regeneratorRuntime?: unknown };
+        if (!("regeneratorRuntime" in globalScope)) {
+          Object.defineProperty(globalThis, "regeneratorRuntime", {
+            value: undefined,
+            writable: true,
+            configurable: true,
+            enumerable: false,
+          });
+        }
         const mod = await import("p5");
         if (cancelled || !hostRef.current) return;
 
