@@ -11,9 +11,10 @@
  *   4. bun run build          (sync schemas/UI + tsc)
  *   5. bun run test           (typecheck + vitest)
  *   6. bun run verify:smoke   (scripts/verify/smoke-and-bench.mjs)
- *   7. node scripts/ci/check-pinned-actions.mjs
- *   8. node scripts/ci/check-release-state.mjs
- *   9. node scripts/ci/check-doc-contracts.mjs
+ *   7. bun run skill:sync     (scripts/build/sync-skills.mjs --check)
+ *   8. node scripts/ci/check-pinned-actions.mjs
+ *   9. node scripts/ci/check-release-state.mjs
+ *  10. node scripts/ci/check-doc-contracts.mjs
  *
  * Exits 0 when every step passes; non-zero on first failure.
  * Safe to run locally and in CI on ubuntu-24.04 / windows-latest.
@@ -31,9 +32,22 @@ const STEPS = [
   { name: "build", cmd: "bun", args: ["run", "build"] },
   { name: "test", cmd: "bun", args: ["run", "test"] },
   { name: "verify:smoke", cmd: "bun", args: ["run", "verify:smoke"] },
-  { name: "check-pinned-actions", cmd: "node", args: ["scripts/ci/check-pinned-actions.mjs"] },
-  { name: "check-release-state", cmd: "node", args: ["scripts/ci/check-release-state.mjs"] },
-  { name: "check-doc-contracts", cmd: "node", args: ["scripts/ci/check-doc-contracts.mjs"] },
+  { name: "skill:sync", cmd: "bun", args: ["run", "skill:sync"] },
+  {
+    name: "check-pinned-actions",
+    cmd: "node",
+    args: ["scripts/ci/check-pinned-actions.mjs"],
+  },
+  {
+    name: "check-release-state",
+    cmd: "node",
+    args: ["scripts/ci/check-release-state.mjs"],
+  },
+  {
+    name: "check-doc-contracts",
+    cmd: "node",
+    args: ["scripts/ci/check-doc-contracts.mjs"],
+  },
 ];
 
 function runStep(step) {
@@ -46,7 +60,9 @@ function runStep(step) {
     console.log(`\n✅ ${step.name}: PASS`);
     return true;
   } catch (error) {
-    console.error(`\n❌ ${step.name}: FAIL (exit code ${error.status ?? "unknown"})`);
+    console.error(
+      `\n❌ ${step.name}: FAIL (exit code ${error.status ?? "unknown"})`,
+    );
     return false;
   }
 }
@@ -64,7 +80,9 @@ function main() {
     console.log("\n🎉 All verification steps passed.");
     process.exit(0);
   }
-  console.error("\n💥 Verification contract failed. Fix the failing step before proceeding.");
+  console.error(
+    "\n💥 Verification contract failed. Fix the failing step before proceeding.",
+  );
   process.exit(1);
 }
 

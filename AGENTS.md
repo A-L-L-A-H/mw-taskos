@@ -14,7 +14,7 @@ Run from the repository root:
 - `bun run lint` — eslint
 - `bun run format:check` — build guard
 - `bun run verify:smoke` — smoke and bench
-- `node scripts/build/sync-skills.mjs --check` — skill manifest parity
+- `bun run skill:sync` — skill manifest parity
 
 PowerShell rule: never chain commands with `&&`; use `;` and check `$LASTEXITCODE`.
 

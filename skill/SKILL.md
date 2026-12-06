@@ -15,12 +15,12 @@ TaskOS is the control plane of the current three-domain ecosystem: TaskOS itself
 
 WorkGraph v2 uses canonical URNs (`urn:mw:work:<org>/<repo>:<plan>:<wave>/<task>`), explicit `work_status`/`delivery_stage` enums, and split-authority projections (`local`, `brain`, `board`). Source contracts live in `contracts/workgraph/v2`; local validation is covered by `tests/workgraph-contract.test.ts`.
 
-| Canonical Tier | Legacy Alias | Use |
-|---|---|---|
-| `fast` | `flash` | narrow edits, formatting, focused tests |
-| `standard` | `neon` | multi-file wiring, debugging, API contracts |
-| `deep` | `argon` | security, migrations, architecture |
-| `human` | `human` | credentials, money, DNS, external approval |
+| Canonical Tier | Legacy Alias | Use                                         |
+| -------------- | ------------ | ------------------------------------------- |
+| `fast`         | `flash`      | narrow edits, formatting, focused tests     |
+| `standard`     | `neon`       | multi-file wiring, debugging, API contracts |
+| `deep`         | `argon`      | security, migrations, architecture          |
+| `human`        | `human`      | credentials, money, DNS, external approval  |
 
 Configure new plans with canonical tier names. Escalation follows `fast -> standard -> deep -> human`.
 
@@ -66,14 +66,14 @@ plan-taskos sync --target md|taskos|docs|github|orm [--check|--apply]
 
 `reconcile` is read-only: exit `0` means in sync, exit `2` means drift or conflict. Split-authority sync obeys:
 
-| Invariant | Rule |
-|---|---|
-| I1 | Field ownership is disjoint across Git/Brain/board. |
-| I2 | Concurrency uses compare-and-swap; stale writes fail with HTTP 409. |
-| I3 | Echo updates from the board are suppressed. |
-| I4 | `--pull` never writes a dirty Git working tree or roadmap file. |
-| I5 | Tombstones prune removed tasks without deleting authoritative history. |
-| I6 | apply -> pull -> apply reaches an empty diff (fixed point). |
+| Invariant | Rule                                                                   |
+| --------- | ---------------------------------------------------------------------- |
+| I1        | Field ownership is disjoint across Git/Brain/board.                    |
+| I2        | Concurrency uses compare-and-swap; stale writes fail with HTTP 409.    |
+| I3        | Echo updates from the board are suppressed.                            |
+| I4        | `--pull` never writes a dirty Git working tree or roadmap file.        |
+| I5        | Tombstones prune removed tasks without deleting authoritative history. |
+| I6        | apply -> pull -> apply reaches an empty diff (fixed point).            |
 
 Implementation lives in `src/reconciliation/` and `src/sync/`. Historical plans are inspect-only; do not activate or claim them without explicit owner instruction.
 
@@ -108,4 +108,4 @@ MCP is read-only by default (`plan-taskos mcp`); `--allow-write` enables mutatio
 - PowerShell: never chain with `&&`; use `;` and check `$LASTEXITCODE`.
 - Keep one `.plan/` root per workspace; pass `--repo <root>`.
 - Never commit `.plan/.brain/`, lease files, or compiled binaries. Do not push or create PRs without explicit instruction.
-- Run `node scripts/build/sync-skills.mjs --check` in CI; it never writes outside the repository by default.
+- Run `bun run skill:sync` in CI; it never writes outside the repository by default.
