@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import type { BrainStorageDriver } from "./brain/storage.js";
 import { discoverPlans, loadPlanBundle } from "./core/loader.js";
+import { matchesTaskIdentifier } from "./core/urn.js";
 import { buildWorkGraphDag, selectDisjointFrontier } from "./core/dag.js";
 import { listActiveLeases, reapExpiredLeases } from "./runner/lease-manager.js";
 
@@ -97,7 +98,7 @@ export async function cmdHeartbeat(
     const planId = args.flags.plan as string | undefined;
     const bundles = planId ? [await loadPlanBundle(repoRoot, planId)].filter(Boolean) : await discoverPlans(repoRoot);
     for (const bundle of bundles) {
-      const found = bundle?.waves.flatMap((w) => w.tasks).find((t) => t.code === target);
+      const found = bundle?.waves.flatMap((w) => w.tasks).find((t) => matchesTaskIdentifier(t, target));
       if (found) {
         taskUrn = found.urn;
         break;

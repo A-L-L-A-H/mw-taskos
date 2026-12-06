@@ -44,16 +44,24 @@ function checkTaskSize(task: PlanTaskIR): TaskQualityViolation | null {
   return null;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const NON_BINARY_PATTERNS = NON_BINARY_WORDS.map((word) => ({
+  word,
+  regex: new RegExp(`\\b${escapeRegExp(word)}\\b`, "i"),
+}));
+
 function checkAcceptanceCriteria(task: PlanTaskIR): TaskQualityViolation[] {
   const violations: TaskQualityViolation[] = [];
 
   for (const criterion of task.verification.acceptance_criteria ?? []) {
-    const lower = criterion.toLowerCase();
-    const nonBinaryWord = NON_BINARY_WORDS.find((word) => lower.includes(word));
-    if (nonBinaryWord) {
+    const match = NON_BINARY_PATTERNS.find(({ regex }) => regex.test(criterion));
+    if (match) {
       violations.push(violation(
         "ACCEPTANCE_NOT_BINARY",
-        `Criterion "${criterion}" contains non-binary word "${nonBinaryWord}"`,
+        `Criterion "${criterion}" contains non-binary word "${match.word}"`,
         task.code
       ));
     }

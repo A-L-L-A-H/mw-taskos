@@ -129,3 +129,38 @@ export function normalizeOrmTaskCode(rawCode: string): string {
   }
   return normalized;
 }
+
+/**
+ * Match a task by canonical URN, normalized code (`M14_01`), display code (`M14.01`),
+ * `external_ref`, or `taskos_code`.
+ */
+export function matchesTaskIdentifier(
+  task: {
+    readonly urn: string;
+    readonly code: string;
+    readonly display_code?: string;
+    readonly projections?: {
+      readonly taskos_code?: string;
+      readonly external_ref?: string;
+    };
+  },
+  rawId: string
+): boolean {
+  if (!rawId) return false;
+  if (
+    task.code === rawId ||
+    task.urn === rawId ||
+    task.display_code === rawId ||
+    task.projections?.external_ref === rawId ||
+    task.projections?.taskos_code === rawId
+  ) {
+    return true;
+  }
+  try {
+    const normalized = normalizeOrmTaskCode(rawId);
+    if (task.code === normalized) return true;
+  } catch {
+    // non-code identifier (e.g. URN that didn't match exact string)
+  }
+  return false;
+}

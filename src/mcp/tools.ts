@@ -11,6 +11,7 @@
 
 import type { BrainStorageDriver } from "../brain/storage.js";
 import { discoverPlans, loadPlanBundle } from "../core/loader.js";
+import { matchesTaskIdentifier } from "../core/urn.js";
 import { buildWorkGraphDag, selectDisjointFrontier } from "../core/dag.js";
 import { compileCognitiveMicroBrief } from "../runner/brief-compiler.js";
 import { hybridRecall } from "../brain/hybrid-recall.js";
@@ -289,7 +290,7 @@ export const TOOL_HANDLERS: Readonly<Record<string, ToolHandler>> = {
   async plan_claim(args, ctx) {
     const bundle = await resolveBundle(ctx.repoRoot, args.plan_id as string | undefined);
     if (!bundle) throw new Error(`Plan not found: ${args.plan_id ?? "(none discovered)"}`);
-    const task = allTasks(bundle).find((t) => t.code === args.task_id);
+    const task = allTasks(bundle).find((t) => matchesTaskIdentifier(t, String(args.task_id ?? "")));
     if (!task) throw new Error(`Task not found: ${args.task_id}`);
     const targetPaths = [...task.governance.owner_files, ...(task.governance.owner_globs ?? [])];
     const baselineDirtyFiles = await captureBaselineDirtyFiles(ctx.repoRoot, { targetPaths });
@@ -306,7 +307,7 @@ export const TOOL_HANDLERS: Readonly<Record<string, ToolHandler>> = {
   async plan_verify(args, ctx) {
     const bundle = await resolveBundle(ctx.repoRoot, args.plan_id as string | undefined);
     if (!bundle) throw new Error(`Plan not found: ${args.plan_id ?? "(none discovered)"}`);
-    const task = allTasks(bundle).find((t) => t.code === args.task_id);
+    const task = allTasks(bundle).find((t) => matchesTaskIdentifier(t, String(args.task_id ?? "")));
     if (!task) throw new Error(`Task not found: ${args.task_id}`);
     const results = await executeVerifyCommands(
       task.verification.commands.map((c) => ({
@@ -332,7 +333,9 @@ export const TOOL_HANDLERS: Readonly<Record<string, ToolHandler>> = {
   async plan_complete(args, ctx) {
     const bundle = await resolveBundle(ctx.repoRoot, args.plan_id as string | undefined);
     if (!bundle) throw new Error(`Plan not found: ${args.plan_id ?? "(none discovered)"}`);
-    return completeMicroTask(ctx.store, ctx.repoRoot, bundle.manifest.plan_id, String(args.task_id), {
+    const task = allTasks(bundle).find((t) => matchesTaskIdentifier(t, String(args.task_id ?? "")));
+    if (!task) throw new Error(`Task not found: ${args.task_id}`);
+    return completeMicroTask(ctx.store, ctx.repoRoot, bundle.manifest.plan_id, task.code, {
       sessionId: String(args.session_id ?? "mcp"),
       agentRuntime: (args.agent_runtime as string | undefined) ?? "mcp",
       autoCommit: args.commit === true,
@@ -343,9 +346,9 @@ export const TOOL_HANDLERS: Readonly<Record<string, ToolHandler>> = {
   async plan_fail(args, ctx) {
     const bundle = await resolveBundle(ctx.repoRoot, args.plan_id as string | undefined);
     if (!bundle) throw new Error(`Plan not found: ${args.plan_id ?? "(none discovered)"}`);
-    const task = allTasks(bundle).find((t) => t.code === args.task_id);
+    const task = allTasks(bundle).find((t) => matchesTaskIdentifier(t, String(args.task_id ?? "")));
     if (!task) throw new Error(`Task not found: ${args.task_id}`);
-    await recordMicroTaskFailure(ctx.store, ctx.repoRoot, bundle.manifest.plan_id, String(args.task_id), {
+    await recordMicroTaskFailure(ctx.store, ctx.repoRoot, bundle.manifest.plan_id, task.code, {
       taskCode: task.code,
       planId: bundle.manifest.plan_id,
       verifyResults: [],

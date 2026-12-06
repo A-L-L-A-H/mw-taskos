@@ -216,10 +216,12 @@ export async function validatePlanBundle(
     }
   }
 
-  // 3. Spec Parity
-  for (const { task, waveId } of allTasks) {
-    const specErrors = await validateSpecParity(repoRoot, task, waveId);
-    errors.push(...specErrors);
+  // 3. Spec Parity (.plan/ bundles)
+  if (bundle.format !== "roadmap/v2") {
+    for (const { task, waveId } of allTasks) {
+      const specErrors = await validateSpecParity(repoRoot, task, waveId);
+      errors.push(...specErrors);
+    }
   }
 
   // 4. Path Containment
@@ -279,32 +281,33 @@ export async function validatePlanBundle(
     warnings.push(...invariantWarnings);
   }
 
-  // 7. V30: Realistic Verify Command Policy
-  for (const { task, waveId } of allTasks) {
-    const verifyViolations = validateTaskVerifyCommands(task, options?.verifyPolicy);
-    for (const violation of verifyViolations) {
-      errors.push({
-        code: violation.code,
-        message:
-          `Task ${task.code} verify command rejected (V30): ` +
-          `${violation.reason} [${violation.matchedRule}] -> "${violation.cmd}"`,
-        taskCode: task.code,
-        waveId,
-      });
+  // 7. V30: Realistic Verify Command Policy & 8. Task Quality Validation (.plan/ bundles)
+  if (bundle.format !== "roadmap/v2") {
+    for (const { task, waveId } of allTasks) {
+      const verifyViolations = validateTaskVerifyCommands(task, options?.verifyPolicy);
+      for (const violation of verifyViolations) {
+        errors.push({
+          code: violation.code,
+          message:
+            `Task ${task.code} verify command rejected (V30): ` +
+            `${violation.reason} [${violation.matchedRule}] -> "${violation.cmd}"`,
+          taskCode: task.code,
+          waveId,
+        });
+      }
     }
-  }
 
-  // 8. Task Quality Validation (R04-R05): size limits, acceptance quality, antislop, evidence
-  for (const { task, waveId } of allTasks) {
-    const qualityViolations = validateTaskQuality(task, waveId);
-    for (const violation of qualityViolations) {
-      errors.push({
-        code: violation.code,
-        message: violation.message,
-        taskCode: violation.taskCode,
-        waveId: violation.waveId,
-        path: violation.path,
-      });
+    for (const { task, waveId } of allTasks) {
+      const qualityViolations = validateTaskQuality(task, waveId);
+      for (const violation of qualityViolations) {
+        errors.push({
+          code: violation.code,
+          message: violation.message,
+          taskCode: violation.taskCode,
+          waveId: violation.waveId,
+          path: violation.path,
+        });
+      }
     }
   }
 
