@@ -9,7 +9,7 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { BrainStorageDriver } from "../brain/storage.js";
 import { redactCommandSecrets } from "../core/redaction.js";
@@ -68,7 +68,10 @@ export interface OrmPlanSyncTask {
     readonly verify_commands: readonly string[];
     readonly spec_ref: string | null;
   };
-  readonly acceptance_criteria: readonly { readonly text: string; readonly done: boolean }[];
+  readonly acceptance_criteria: readonly {
+    readonly text: string;
+    readonly done: boolean;
+  }[];
   readonly depends_on: readonly string[];
 }
 
@@ -91,6 +94,11 @@ export interface OrmPlanSyncPayload {
   readonly milestones: readonly OrmPlanSyncMilestone[];
   readonly tasks: readonly OrmPlanSyncTask[];
   readonly tombstones?: readonly OrmSyncTombstone[];
+}
+
+export interface OrmPlanSyncEnvelope {
+  readonly success?: boolean;
+  readonly data?: OrmPlanSyncPayload;
 }
 
 export interface PlanSyncDiffChange {
@@ -133,7 +141,7 @@ export function normalizeOrmCode(planId: string, taskCode: string): string {
  */
 export function buildPlanSyncPayload(
   bundle: LoadedPlanBundle,
-  options: BuildPlanSyncOptions = {}
+  options: BuildPlanSyncOptions = {},
 ): OrmPlanSyncPayload {
   const manifest = bundle.manifest;
   const planUrn = `urn:mw:work:${manifest.repo.org}/${manifest.repo.name}:${manifest.plan_id}`;
@@ -144,14 +152,17 @@ export function buildPlanSyncPayload(
     name: w.title,
     external_ref: `${planUrn}:${w.id}`,
     spec_file: w.spec_file ?? null,
-    depends_on: [...(w.depends_on ?? [])].map((dep) => `${manifest.plan_id}:${dep}`),
+    depends_on: [...(w.depends_on ?? [])].map(
+      (dep) => `${manifest.plan_id}:${dep}`,
+    ),
     sort_order: index + 1,
   }));
 
   const tasks: OrmPlanSyncTask[] = bundle.waves.flatMap((wave) =>
     wave.tasks.map((task: PlanTaskIR) => ({
       code: normalizeOrmCode(manifest.plan_id, task.code),
-      display_code: task.display_code ?? task.projections.external_ref ?? task.code,
+      display_code:
+        task.display_code ?? task.projections.external_ref ?? task.code,
       title: task.title,
       parent_code: null,
       milestone_code: `${manifest.plan_id}:${wave.wave_id}`,
@@ -160,24 +171,37 @@ export function buildPlanSyncPayload(
       work_status: task.lifecycle.status,
       delivery_stage: task.lifecycle.delivery_stage,
       ...(task.lifecycle.priority ? { priority: task.lifecycle.priority } : {}),
-      ...(task.lifecycle.model_tier ? { model_tier: task.lifecycle.model_tier } : {}),
-      ...(task.lifecycle.risk_tier ? { risk_tier: task.lifecycle.risk_tier } : {}),
+      ...(task.lifecycle.model_tier
+        ? { model_tier: task.lifecycle.model_tier }
+        : {}),
+      ...(task.lifecycle.risk_tier
+        ? { risk_tier: task.lifecycle.risk_tier }
+        : {}),
       attempts: task.lifecycle.attempts,
       evidence_ref: task.projections.evidence_ref ?? null,
       commit_sha: task.projections.commit_sha ?? null,
-      ...(task.projections.labels ? { labels: [...task.projections.labels] } : {}),
+      ...(task.projections.labels
+        ? { labels: [...task.projections.labels] }
+        : {}),
       scope_json: {
-        owner_files: [...task.governance.owner_files, ...(task.governance.owner_globs ?? [])],
+        owner_files: [
+          ...task.governance.owner_files,
+          ...(task.governance.owner_globs ?? []),
+        ],
         owner_globs: [...(task.governance.owner_globs ?? [])],
         verify_commands: task.verification.commands.map((c) => c.cmd),
         spec_ref: task.knowledge.spec_files?.[0] ?? null,
       },
       acceptance_criteria: task.verification.acceptance_criteria.map((c) => ({
         text: c,
-        done: task.lifecycle.status === "done" || task.lifecycle.status === "skipped",
+        done:
+          task.lifecycle.status === "done" ||
+          task.lifecycle.status === "skipped",
       })),
-      depends_on: task.graph.depends_on.map((d) => normalizeOrmCode(manifest.plan_id, d)),
-    }))
+      depends_on: task.graph.depends_on.map((d) =>
+        normalizeOrmCode(manifest.plan_id, d),
+      ),
+    })),
   );
 
   return {
@@ -185,7 +209,9 @@ export function buildPlanSyncPayload(
     ...(options.base_rev ? { base_rev: options.base_rev } : {}),
     ...(options.sync_origin ? { sync_origin: options.sync_origin } : {}),
     ...(options.sync_mode ? { sync_mode: options.sync_mode } : {}),
-    ...(options.prune_missing !== undefined ? { prune_missing: options.prune_missing } : {}),
+    ...(options.prune_missing !== undefined
+      ? { prune_missing: options.prune_missing }
+      : {}),
     project: {
       code: manifest.plan_id,
       name: manifest.title,
@@ -210,7 +236,7 @@ function sortedStrings(values: readonly string[] | undefined): string[] {
  */
 export function computePlanSyncDiff(
   expected: OrmPlanSyncPayload,
-  observed: OrmPlanSyncPayload | null
+  observed: OrmPlanSyncPayload | null,
 ): PlanSyncDiff {
   const added: string[] = [];
   const changed: string[] = [];
@@ -262,8 +288,12 @@ export function computePlanSyncDiff(
     }
     const diffFields: string[] = [];
     if (em.name !== om.name) diffFields.push("name");
-    if ((em.spec_file ?? null) !== (om.spec_file ?? null)) diffFields.push("spec_file");
-    if (JSON.stringify(sortedStrings(em.depends_on)) !== JSON.stringify(sortedStrings(om.depends_on))) {
+    if ((em.spec_file ?? null) !== (om.spec_file ?? null))
+      diffFields.push("spec_file");
+    if (
+      JSON.stringify(sortedStrings(em.depends_on)) !==
+      JSON.stringify(sortedStrings(om.depends_on))
+    ) {
       diffFields.push("depends_on");
     }
     if (diffFields.length > 0) {
@@ -274,8 +304,16 @@ export function computePlanSyncDiff(
         external_ref: em.external_ref,
         change_type: "changed",
         fields: diffFields,
-        expected: { name: em.name, spec_file: em.spec_file ?? null, depends_on: sortedStrings(em.depends_on) },
-        observed: { name: om.name, spec_file: om.spec_file ?? null, depends_on: sortedStrings(om.depends_on) },
+        expected: {
+          name: em.name,
+          spec_file: em.spec_file ?? null,
+          depends_on: sortedStrings(em.depends_on),
+        },
+        observed: {
+          name: om.name,
+          spec_file: om.spec_file ?? null,
+          depends_on: sortedStrings(om.depends_on),
+        },
       });
     }
   }
@@ -310,11 +348,18 @@ export function computePlanSyncDiff(
 
     const specDiffFields: string[] = [];
     if (et.title !== ot.title) specDiffFields.push("title");
-    if ((et.milestone_code ?? null) !== (ot.milestone_code ?? null)) specDiffFields.push("milestone_code");
-    if ((et.delivery_stage ?? "local") !== (ot.delivery_stage ?? "local")) specDiffFields.push("delivery_stage");
-    if ((et.commit_sha ?? null) !== (ot.commit_sha ?? null)) specDiffFields.push("commit_sha");
-    if ((et.evidence_ref ?? null) !== (ot.evidence_ref ?? null)) specDiffFields.push("evidence_ref");
-    if (JSON.stringify(sortedStrings(et.depends_on)) !== JSON.stringify(sortedStrings(ot.depends_on))) {
+    if ((et.milestone_code ?? null) !== (ot.milestone_code ?? null))
+      specDiffFields.push("milestone_code");
+    if ((et.delivery_stage ?? "local") !== (ot.delivery_stage ?? "local"))
+      specDiffFields.push("delivery_stage");
+    if ((et.commit_sha ?? null) !== (ot.commit_sha ?? null))
+      specDiffFields.push("commit_sha");
+    if ((et.evidence_ref ?? null) !== (ot.evidence_ref ?? null))
+      specDiffFields.push("evidence_ref");
+    if (
+      JSON.stringify(sortedStrings(et.depends_on)) !==
+      JSON.stringify(sortedStrings(ot.depends_on))
+    ) {
       specDiffFields.push("depends_on");
     }
     if (
@@ -328,8 +373,10 @@ export function computePlanSyncDiff(
     const observedStatus = ot.work_status ?? ot.status;
     const statusDiffFields: string[] = [];
     if (expectedStatus !== observedStatus) statusDiffFields.push("work_status");
-    if ((et.attempts ?? 0) !== (ot.attempts ?? 0)) statusDiffFields.push("attempts");
-    if ((et.model_tier ?? null) !== (ot.model_tier ?? null)) statusDiffFields.push("model_tier");
+    if ((et.attempts ?? 0) !== (ot.attempts ?? 0))
+      statusDiffFields.push("attempts");
+    if ((et.model_tier ?? null) !== (ot.model_tier ?? null))
+      statusDiffFields.push("model_tier");
 
     if (specDiffFields.length > 0) {
       changed.push(et.code);
@@ -339,8 +386,16 @@ export function computePlanSyncDiff(
         external_ref: et.external_ref,
         change_type: "changed",
         fields: specDiffFields,
-        expected: { title: et.title, depends_on: sortedStrings(et.depends_on), delivery_stage: et.delivery_stage ?? "local" },
-        observed: { title: ot.title, depends_on: sortedStrings(ot.depends_on), delivery_stage: ot.delivery_stage ?? "local" },
+        expected: {
+          title: et.title,
+          depends_on: sortedStrings(et.depends_on),
+          delivery_stage: et.delivery_stage ?? "local",
+        },
+        observed: {
+          title: ot.title,
+          depends_on: sortedStrings(ot.depends_on),
+          delivery_stage: ot.delivery_stage ?? "local",
+        },
       });
     }
     if (statusDiffFields.length > 0) {
@@ -351,8 +406,16 @@ export function computePlanSyncDiff(
         external_ref: et.external_ref,
         change_type: "status_drift",
         fields: statusDiffFields,
-        expected: { work_status: expectedStatus, attempts: et.attempts ?? 0, model_tier: et.model_tier ?? null },
-        observed: { work_status: observedStatus, attempts: ot.attempts ?? 0, model_tier: ot.model_tier ?? null },
+        expected: {
+          work_status: expectedStatus,
+          attempts: et.attempts ?? 0,
+          model_tier: et.model_tier ?? null,
+        },
+        observed: {
+          work_status: observedStatus,
+          attempts: ot.attempts ?? 0,
+          model_tier: ot.model_tier ?? null,
+        },
       });
     }
   }
@@ -364,7 +427,15 @@ export function computePlanSyncDiff(
     tombstoned.length === 0;
 
   const content_hash = createHash("sha256")
-    .update(JSON.stringify({ added, changed, status_drift: statusDrift, tombstoned, changes }))
+    .update(
+      JSON.stringify({
+        added,
+        changed,
+        status_drift: statusDrift,
+        tombstoned,
+        changes,
+      }),
+    )
     .digest("hex");
 
   return {
@@ -411,7 +482,7 @@ export async function applyHumanEditsToBrain(
   store: BrainStorageDriver,
   repoRoot: string,
   planId: string,
-  snapshot: OrmPlanSyncPayload
+  snapshot: OrmPlanSyncPayload,
 ): Promise<ApplyHumanEditsResult> {
   store.exec(`
     CREATE TABLE IF NOT EXISTS orm_pull_metadata (
@@ -451,7 +522,7 @@ export async function applyHumanEditsToBrain(
       JSON.stringify(task.labels ?? []),
       task.rev ?? null,
       task.board_rev ?? null,
-      now
+      now,
     );
     updatedTasks += 1;
   }
@@ -479,9 +550,9 @@ export async function applyHumanEditsToBrain(
           })),
         },
         null,
-        2
+        2,
       ),
-      "utf8"
+      "utf8",
     );
     planMetaWritten = true;
   }
@@ -517,7 +588,10 @@ export interface WorkContractPayload {
 export function buildWorkContractPayload(
   task: PlanTaskIR,
   modelTier: string,
-  options: { readonly base_rev?: string; readonly sync_origin?: SyncOrigin } = {}
+  options: {
+    readonly base_rev?: string;
+    readonly sync_origin?: SyncOrigin;
+  } = {},
 ): WorkContractPayload {
   return {
     task_urn: task.urn,
@@ -549,16 +623,22 @@ function normalizeApiBase(baseUrl: string): string {
  */
 export async function postPlanSync(
   payload: OrmPlanSyncPayload,
-  options: OrmHttpClientOptions
+  options: OrmHttpClientOptions,
 ): Promise<{ ok: boolean; status: number; body: string }> {
   const doFetch = options.fetchFn ?? fetch;
   const projectId = payload.project.code;
   const base = normalizeApiBase(options.baseUrl);
-  const response = await doFetch(`${base}/projects/${encodeURIComponent(projectId)}/plan-sync`, {
-    method: "POST",
-    headers: { "content-type": "application/json", ...(options.headers ?? {}) },
-    body: JSON.stringify(payload),
-  });
+  const response = await doFetch(
+    `${base}/projects/${encodeURIComponent(projectId)}/plan-sync`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(options.headers ?? {}),
+      },
+      body: JSON.stringify(payload),
+    },
+  );
   const body = await response.text();
   return { ok: response.ok, status: response.status, body };
 }
@@ -568,23 +648,93 @@ export async function postPlanSync(
  */
 export async function fetchOrmPlanSyncSnapshot(
   projectCode: string,
-  options: OrmHttpClientOptions
+  options: OrmHttpClientOptions,
 ): Promise<OrmPlanSyncPayload | null> {
   const doFetch = options.fetchFn ?? fetch;
   const base = normalizeApiBase(options.baseUrl);
-  const response = await doFetch(`${base}/projects/${encodeURIComponent(projectCode)}/plan-sync`, {
-    method: "GET",
-    headers: { ...(options.headers ?? {}) },
-  });
+  const response = await doFetch(
+    `${base}/projects/${encodeURIComponent(projectCode)}/plan-sync`,
+    {
+      method: "GET",
+      headers: { ...(options.headers ?? {}) },
+    },
+  );
   if (response.status === 404) return null;
   if (!response.ok) {
-    throw new Error(`ORM plan-sync snapshot failed with HTTP ${response.status}`);
+    throw new Error(
+      `ORM plan-sync snapshot failed with HTTP ${response.status}`,
+    );
   }
-  const raw = (await response.json()) as { success?: boolean; data?: OrmPlanSyncPayload } | OrmPlanSyncPayload;
+  const raw = (await response.json()) as
+    { success?: boolean; data?: OrmPlanSyncPayload } | OrmPlanSyncPayload;
   if (raw && typeof raw === "object" && "data" in raw && raw.data) {
     return raw.data;
   }
   return raw as OrmPlanSyncPayload;
+}
+
+/**
+ * Runtime validator for the ORM plan-sync payload shape.
+ *
+ * Verifies the three structural contract fields (`project`, `milestones`,
+ * `tasks`) are present with the right container types, so callers never accept
+ * a malformed or partial snapshot. Only checks the fields the diff engine
+ * depends on; individual task/milestone rows stay loosely typed on purpose.
+ */
+export function isOrmPlanSyncPayload(
+  value: unknown,
+): value is OrmPlanSyncPayload {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  const project = candidate.project;
+  return (
+    !!project &&
+    typeof project === "object" &&
+    Array.isArray(candidate.milestones) &&
+    Array.isArray(candidate.tasks)
+  );
+}
+
+/**
+ * Narrow a raw value that may be either a plan-sync payload or the
+ * `{ success, data }` API envelope into a validated {@link OrmPlanSyncPayload}.
+ *
+ * Throws a descriptive error when the value is neither, so a malformed snapshot
+ * fails loudly instead of silently diffing against an empty payload.
+ */
+export function unwrapOrmPlanSyncPayload(value: unknown): OrmPlanSyncPayload {
+  if (
+    value &&
+    typeof value === "object" &&
+    "data" in value &&
+    (value as { data?: unknown }).data != null
+  ) {
+    const inner = (value as { data: unknown }).data;
+    if (isOrmPlanSyncPayload(inner)) return inner;
+    throw new Error(
+      "ORM plan-sync envelope field `data` is not a valid plan-sync payload",
+    );
+  }
+  if (isOrmPlanSyncPayload(value)) return value;
+  throw new Error(
+    "ORM plan-sync payload is missing required fields (project, milestones, tasks)",
+  );
+}
+
+/**
+ * Read an ORM plan-sync snapshot from a local JSON file (read-only).
+ *
+ * Accepts both the raw payload shape and the `{ success, data }` envelope
+ * returned by the ORM API, so an exported snapshot can be replayed offline.
+ * The result is runtime-validated; a malformed file throws.
+ *
+ * @param filePath Absolute or repo-relative path to the snapshot JSON.
+ */
+export async function readOrmPlanSyncSnapshotFile(
+  filePath: string,
+): Promise<OrmPlanSyncPayload> {
+  const raw: unknown = JSON.parse(await readFile(filePath, "utf8"));
+  return unwrapOrmPlanSyncPayload(raw);
 }
 
 /**
@@ -594,21 +744,29 @@ export async function fetchOrmPlanSyncSnapshot(
 export async function postWorkContract(
   taskCode: string,
   payload: WorkContractPayload,
-  options: OrmHttpClientOptions
+  options: OrmHttpClientOptions,
 ): Promise<{ ok: boolean; status: number; body: string }> {
   const doFetch = options.fetchFn ?? fetch;
   const base = normalizeApiBase(options.baseUrl);
-  const response = await doFetch(`${base}/projects/tasks/${encodeURIComponent(taskCode)}/work-contract`, {
-    method: "POST",
-    headers: { "content-type": "application/json", ...(options.headers ?? {}) },
-    body: JSON.stringify(payload),
-  });
+  const response = await doFetch(
+    `${base}/projects/tasks/${encodeURIComponent(taskCode)}/work-contract`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(options.headers ?? {}),
+      },
+      body: JSON.stringify(payload),
+    },
+  );
   const body = await response.text();
   return { ok: response.ok, status: response.status, body };
 }
 
-export type TelemetryEscalationState = "open" | "acknowledged" | "resolved" | "dismissed";
-export type TelemetryEscalationDecision = "retry" | "escalate" | "block" | "reassign" | "dismiss";
+export type TelemetryEscalationState =
+  "open" | "acknowledged" | "resolved" | "dismissed";
+export type TelemetryEscalationDecision =
+  "retry" | "escalate" | "block" | "reassign" | "dismiss";
 
 export interface TelemetryIngestEventPayload {
   readonly kind?: string;
@@ -683,13 +841,14 @@ export interface PostProjectTelemetryOptions extends OrmHttpClientOptions {
 
 function redactTelemetryEvent(
   event: TelemetryIngestEventPayload,
-  knownSecrets?: readonly string[]
+  knownSecrets?: readonly string[],
 ): TelemetryIngestEventPayload {
   let redactedAttributes: Record<string, string | number | boolean> | undefined;
   if (event.attributes) {
     redactedAttributes = {};
     for (const [k, v] of Object.entries(event.attributes)) {
-      redactedAttributes[k] = typeof v === "string" ? redactCommandSecrets(v, knownSecrets) : v;
+      redactedAttributes[k] =
+        typeof v === "string" ? redactCommandSecrets(v, knownSecrets) : v;
     }
   }
   return {
@@ -715,11 +874,18 @@ function redactTelemetryEvent(
 export async function postProjectTelemetry(
   projectCode: string,
   events: readonly TelemetryIngestEventPayload[],
-  options: PostProjectTelemetryOptions
-): Promise<{ ok: boolean; status: number; body: string; idempotencyKey: string }> {
+  options: PostProjectTelemetryOptions,
+): Promise<{
+  ok: boolean;
+  status: number;
+  body: string;
+  idempotencyKey: string;
+}> {
   const doFetch = options.fetchFn ?? fetch;
   const base = normalizeApiBase(options.baseUrl);
-  const sanitizedEvents = events.map((ev) => redactTelemetryEvent(ev, options.knownSecrets));
+  const sanitizedEvents = events.map((ev) =>
+    redactTelemetryEvent(ev, options.knownSecrets),
+  );
   const payload = {
     project_code: projectCode,
     events: sanitizedEvents,
@@ -731,15 +897,18 @@ export async function postProjectTelemetry(
       ? rawIdem
       : `telem-${createHash("sha256").update(`${projectCode}:${bodyJson}`).digest("hex").slice(0, 32)}`;
 
-  const response = await doFetch(`${base}/projects/${encodeURIComponent(projectCode)}/telemetry`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      ...(options.headers ?? {}),
-      "Idempotency-Key": idempotencyKey,
+  const response = await doFetch(
+    `${base}/projects/${encodeURIComponent(projectCode)}/telemetry`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(options.headers ?? {}),
+        "Idempotency-Key": idempotencyKey,
+      },
+      body: bodyJson,
     },
-    body: bodyJson,
-  });
+  );
   const body = await response.text();
   return { ok: response.ok, status: response.status, body, idempotencyKey };
 }
@@ -750,17 +919,22 @@ export async function postProjectTelemetry(
  */
 export async function fetchProjectBoardSnapshot(
   projectCode: string,
-  options: OrmHttpClientOptions
+  options: OrmHttpClientOptions,
 ): Promise<ProjectBoardSnapshotResponse | null> {
   const doFetch = options.fetchFn ?? fetch;
   const base = normalizeApiBase(options.baseUrl);
-  const response = await doFetch(`${base}/projects/${encodeURIComponent(projectCode)}/board`, {
-    method: "GET",
-    headers: { ...(options.headers ?? {}) },
-  });
+  const response = await doFetch(
+    `${base}/projects/${encodeURIComponent(projectCode)}/board`,
+    {
+      method: "GET",
+      headers: { ...(options.headers ?? {}) },
+    },
+  );
   if (response.status === 404) return null;
   if (!response.ok) {
-    throw new Error(`ORM project board snapshot failed with HTTP ${response.status}`);
+    throw new Error(
+      `ORM project board snapshot failed with HTTP ${response.status}`,
+    );
   }
   const raw = (await response.json()) as
     | { success?: boolean; data?: ProjectBoardSnapshotResponse }
@@ -771,7 +945,11 @@ export async function fetchProjectBoardSnapshot(
   return raw as ProjectBoardSnapshotResponse;
 }
 
-const APPLIED_ESCALATION_STATES = new Set<string>(["resolved", "dismissed", "acknowledged"]);
+const APPLIED_ESCALATION_STATES = new Set<string>([
+  "resolved",
+  "dismissed",
+  "acknowledged",
+]);
 
 const ESCALATION_RESOLUTIONS_DDL = `
   CREATE TABLE IF NOT EXISTS orm_escalation_resolutions (
@@ -820,7 +998,7 @@ export interface ApplyEscalationResolutionsResult {
 export function applyEscalationResolutionsToBrain(
   store: BrainStorageDriver,
   planId: string,
-  escalations: readonly EscalationResolutionRecord[]
+  escalations: readonly EscalationResolutionRecord[],
 ): ApplyEscalationResolutionsResult {
   store.exec(ESCALATION_RESOLUTIONS_DDL);
 
@@ -829,7 +1007,9 @@ export function applyEscalationResolutionsToBrain(
   let skippedOpen = 0;
 
   for (const esc of escalations) {
-    const normalizedState = String(esc.state ?? "").trim().toLowerCase();
+    const normalizedState = String(esc.state ?? "")
+      .trim()
+      .toLowerCase();
     if (!APPLIED_ESCALATION_STATES.has(normalizedState)) {
       skippedOpen += 1;
       continue;
@@ -838,7 +1018,9 @@ export function applyEscalationResolutionsToBrain(
     const escalationId = String(esc.id);
     const resolutionKey = `${planId}:${escalationId}`;
     const resolvedBy =
-      esc.resolved_by !== undefined && esc.resolved_by !== null ? String(esc.resolved_by) : null;
+      esc.resolved_by !== undefined && esc.resolved_by !== null
+        ? String(esc.resolved_by)
+        : null;
 
     store.run(
       `INSERT INTO orm_escalation_resolutions
@@ -865,7 +1047,7 @@ export function applyEscalationResolutionsToBrain(
       esc.resolution_note ?? null,
       resolvedBy,
       esc.resolved_at ?? null,
-      now
+      now,
     );
     appliedRecords.push(esc);
   }
@@ -883,13 +1065,13 @@ export function applyEscalationResolutionsToBrain(
  */
 export function listEscalationResolutionsFromBrain(
   store: BrainStorageDriver,
-  planId: string
+  planId: string,
 ): StoredEscalationResolutionRow[] {
   store.exec(ESCALATION_RESOLUTIONS_DDL);
   return store.all<StoredEscalationResolutionRow>(
     `SELECT resolution_key, plan_id, escalation_id, task_code, task_urn, session_key, state, decision, resolution_note, resolved_by, resolved_at, updated_at
      FROM orm_escalation_resolutions
      WHERE plan_id = ?`,
-    planId
+    planId,
   );
 }
