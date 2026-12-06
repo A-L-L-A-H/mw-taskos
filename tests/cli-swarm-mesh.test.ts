@@ -59,6 +59,63 @@ describe("swarm and mesh CLI commands", () => {
       const read = run(repo, ["mesh", "read", "--since", "0", "--json"], homeEnv);
       expect(read.status).toBe(0);
       expect(read.stdout).toContain("mesh parity check");
+
+      const who = run(repo, ["mesh", "who", "--json"], homeEnv);
+      expect(who.status).toBe(0);
+      const whoParsed = JSON.parse(who.stdout) as { ok: boolean; count: number; presence: Array<{ agent: string }> };
+      expect(whoParsed.ok).toBe(true);
+      expect(whoParsed.presence.some((p) => p.agent === "w6-docs")).toBe(true);
+
+      const waitHit = run(repo, ["mesh", "wait", "--since", "0", "--timeout", "1", "--json"], homeEnv);
+      expect(waitHit.status).toBe(0);
+      expect(JSON.parse(waitHit.stdout).timedOut).toBe(false);
+
+      const waitTimeout = run(repo, ["mesh", "wait", "--since", String(posted.message.seq), "--timeout", "1", "--interval-ms", "100", "--json"], homeEnv);
+      expect(waitTimeout.status).toBe(0);
+      expect(JSON.parse(waitTimeout.stdout).timedOut).toBe(true);
+
+      const badMesh = run(repo, ["mesh", "bogus"], homeEnv);
+      expect(badMesh.status).toBe(1);
+      expect(badMesh.stderr).toContain("unknown mesh subcommand: bogus");
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it("swarm add, model, thread, monitor, runtimes, status, and kill lifecycle", () => {
+    const repo = mkdtempSync(join(tmpdir(), "taskos-swarm-life-"));
+    try {
+      initFixtureRepo(repo);
+      expect(run(repo, ["swarm", "title", "Lifecycle Board", "--json"]).status).toBe(0);
+
+      const added = run(repo, ["swarm", "add", "worker", "--n", "2", "--brief", "check files", "--json"]);
+      expect(added.status).toBe(0);
+      const members = JSON.parse(added.stdout) as Array<{ member: { name: string } }>;
+      expect(members.map((m) => m.member.name)).toEqual(["worker-1", "worker-2"]);
+
+      const switched = run(repo, ["swarm", "model", "worker-1", "--model", "fast-tier", "--reason", "test", "--json"]);
+      expect(switched.status).toBe(0);
+      expect(JSON.parse(switched.stdout).model).toBe("fast-tier");
+
+      const thread = run(repo, ["swarm", "thread", "--id", "t1", "--title", "Coverage", "--members", "worker-1,worker-2", "--json"]);
+      expect(thread.status).toBe(0);
+      expect(JSON.parse(thread.stdout).thread_id).toBe("t1");
+
+      const monitor = run(repo, ["swarm", "monitor", "--stall-minutes", "60", "--json"]);
+      expect(monitor.status).toBe(0);
+      expect(JSON.parse(monitor.stdout)).toHaveProperty("stalled");
+
+      const runtimes = run(repo, ["swarm", "runtimes", "--json"]);
+      expect(runtimes.status).toBe(0);
+      expect(Array.isArray(JSON.parse(runtimes.stdout).detected)).toBe(true);
+
+      const status = run(repo, ["swarm", "status", "--json"]);
+      expect(status.status).toBe(0);
+      expect(JSON.parse(status.stdout).members.length).toBeGreaterThanOrEqual(2);
+
+      const killed = run(repo, ["swarm", "kill", "worker-1", "--json"]);
+      expect(killed.status).toBe(0);
+      expect(JSON.parse(killed.stdout).killed).toBe(true);
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }

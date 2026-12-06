@@ -112,4 +112,89 @@ describe("native CLI authoring", () => {
       rmSync(repo, { recursive: true, force: true });
     }
   });
+
+  it("status reports JSON and text summaries and errors on unknown plan", () => {
+    const repo = mkdtempSync(join(tmpdir(), "taskos-status-"));
+    try {
+      initFixtureRepo(repo);
+      expect(run(repo, "init", "status-demo", "--title", "Status Demo", "--json").status).toBe(0);
+      expect(run(repo, "wave", "add", "status-demo", "--id", "W1", "--title", "Wave 1", "--json").status).toBe(0);
+      expect(
+        run(
+          repo,
+          "task",
+          "add",
+          "status-demo",
+          "--wave",
+          "W1",
+          "--code",
+          "T01",
+          "--title",
+          "First",
+          "--owner",
+          "src/a.ts,src/b.ts,src/c.ts,src/d.ts",
+          "--inv",
+          "INV-1=must hold",
+          "--do-not",
+          "never touch docs",
+          "--tier",
+          "standard",
+          "--risk",
+          "R2",
+          "--verify",
+          "node -e \"process.exit(0)\"",
+          "--json",
+        ).status,
+      ).toBe(0);
+
+      const waveJson = JSON.parse(readFileSync(join(repo, ".plan/status-demo/waves/W1.json"), "utf8")) as {
+        tasks: Array<{
+          governance: { owner_files: string[]; owner_globs: string[]; invariants: Array<{ id: string }>; do_not: string[] };
+          lifecycle: { model_tier: string; risk_tier: string };
+        }>;
+      };
+      expect(waveJson.tasks[0]?.governance.owner_files).toHaveLength(3);
+      expect(waveJson.tasks[0]?.governance.owner_globs).toContain("src/d.ts");
+      expect(waveJson.tasks[0]?.governance.invariants[0]?.id).toBe("INV-1");
+      expect(waveJson.tasks[0]?.governance.do_not).toContain("never touch docs");
+      expect(waveJson.tasks[0]?.lifecycle.model_tier).toBe("standard");
+      expect(waveJson.tasks[0]?.lifecycle.risk_tier).toBe("R2");
+
+      const statusJson = run(repo, "status", "status-demo", "--json");
+      expect(statusJson.status).toBe(0);
+      const parsed = JSON.parse(statusJson.stdout) as { plan_id: string; total: number; done: number; frontier: string[] };
+      expect(parsed.plan_id).toBe("status-demo");
+      expect(parsed.total).toBe(1);
+      expect(parsed.done).toBe(0);
+      expect(parsed.frontier).toContain("T01");
+
+      const statusText = run(repo, "status", "status-demo");
+      expect(statusText.status).toBe(0);
+      expect(statusText.stdout).toContain("status-demo: 0/1");
+
+      const missing = run(repo, "status", "does-not-exist", "--json");
+      expect(missing.status).toBe(1);
+      expect(missing.stderr).toContain("plan not found: does-not-exist");
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it("wave add rejects duplicates and compile-spec rejects missing --from", () => {
+    const repo = mkdtempSync(join(tmpdir(), "taskos-authoring-err-"));
+    try {
+      initFixtureRepo(repo);
+      expect(run(repo, "init", "err-demo", "--title", "Err Demo", "--json").status).toBe(0);
+      expect(run(repo, "wave", "add", "err-demo", "--id", "W1", "--json").status).toBe(0);
+      const dupWave = run(repo, "wave", "add", "err-demo", "--id", "W1", "--json");
+      expect(dupWave.status).toBe(1);
+      expect(dupWave.stderr).toContain("wave already exists: W1");
+
+      const noFrom = run(repo, "compile-spec", "--json");
+      expect(noFrom.status).toBe(1);
+      expect(noFrom.stderr).toContain("compile-spec requires --from");
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
 });
