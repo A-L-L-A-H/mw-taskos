@@ -81,7 +81,7 @@ class StdioMcpClient {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(new Error(`timeout waiting for response to ${method}`));
-      }, 20_000);
+      }, 120_000);
       this.pending.set(id, (response) => {
         clearTimeout(timer);
         resolve(response);

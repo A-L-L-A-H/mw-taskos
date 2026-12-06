@@ -51,7 +51,7 @@ function drawStatusGlyph(
   shape: ReturnType<typeof getTaskStatusShape>,
   cx: number,
   cy: number,
-  color: string
+  color: string,
 ): void {
   g.push();
   g.stroke(color);
@@ -90,7 +90,7 @@ function drawStaticClusterPill(
   g: p5.Graphics,
   cluster: FlowWaveClusterNode,
   palette: LiveFlowPalette,
-  showLabels: boolean
+  showLabels: boolean,
 ): void {
   g.push();
   // Hard shadow
@@ -101,7 +101,7 @@ function drawStaticClusterPill(
     cluster.y + palette.hardShadowOffset,
     cluster.width,
     cluster.height,
-    18
+    18,
   );
 
   // Pill frame
@@ -128,7 +128,7 @@ function drawStaticClusterPill(
       ringD,
       ringD,
       -Math.PI / 2,
-      -Math.PI / 2 + Math.PI * 2 * Math.min(1, cluster.progress)
+      -Math.PI / 2 + Math.PI * 2 * Math.min(1, cluster.progress),
     );
   }
 
@@ -142,14 +142,18 @@ function drawStaticClusterPill(
     g.textAlign(g.LEFT, g.TOP);
     g.textSize(12);
     g.fill(palette.textPrimary);
-    g.text(truncateLabel(`${cluster.waveId} · ${cluster.title}`, 24), cluster.x + 70, cluster.y + 14);
+    g.text(
+      truncateLabel(`${cluster.waveId} · ${cluster.title}`, 24),
+      cluster.x + 70,
+      cluster.y + 14,
+    );
 
     g.textSize(10);
     g.fill(palette.textSecondary);
     g.text(
       `${cluster.done}/${cluster.total} done · ${cluster.active} active · ${cluster.blocked} blocked`,
       cluster.x + 70,
-      cluster.y + 36
+      cluster.y + 36,
     );
 
     g.fill(palette.nodeSelected);
@@ -162,7 +166,7 @@ function drawStaticTaskNode(
   g: p5.Graphics,
   node: FlowTaskNode,
   palette: LiveFlowPalette,
-  showLabels: boolean
+  showLabels: boolean,
 ): void {
   const statusColor = getTaskStatusColor(node.status, node.ready, palette);
   const shape = getTaskStatusShape(node.status, node.ready);
@@ -176,7 +180,7 @@ function drawStaticTaskNode(
     node.y + palette.hardShadowOffset,
     node.width,
     node.height,
-    6
+    6,
   );
 
   // Blocker halo if waiting on incomplete upstream dependency
@@ -190,7 +194,11 @@ function drawStaticTaskNode(
   // Main body
   g.fill(palette.nodeFill);
   g.stroke(node.onCriticalPath ? palette.edgeCritical : palette.nodeBorder);
-  g.strokeWeight(node.onCriticalPath ? palette.strokeWeightBase + 0.8 : palette.strokeWeightBase);
+  g.strokeWeight(
+    node.onCriticalPath
+      ? palette.strokeWeightBase + 0.8
+      : palette.strokeWeightBase,
+  );
   g.rect(node.x, node.y, node.width, node.height, 6);
 
   // Status accent strip on left
@@ -214,7 +222,11 @@ function drawStaticTaskNode(
 
     g.fill(palette.textSecondary);
     g.textSize(9);
-    g.text(`${node.tier || "std"} · ${node.risk || "R1"} · #${node.attempts}`, node.x + 12, node.y + 40);
+    g.text(
+      `${node.tier || "std"} · ${node.risk || "R1"} · #${node.attempts}`,
+      node.x + 12,
+      node.y + 40,
+    );
   }
   g.pop();
 }
@@ -225,7 +237,7 @@ function rasterizeStaticTile(
   scene: LiveFlowScene,
   palette: LiveFlowPalette,
   showLabels: boolean,
-  density: number
+  density: number,
 ): p5.Graphics {
   const g = p.createGraphics(coord.width, coord.height);
   g.pixelDensity(density);
@@ -268,9 +280,12 @@ function rasterizeStaticTile(
       g.textAlign(g.LEFT, g.TOP);
       g.textSize(11);
       g.text(
-        truncateLabel(`${band.waveId} · ${band.title} (${band.done}/${band.total})`, 30),
+        truncateLabel(
+          `${band.waveId} · ${band.title} (${band.done}/${band.total})`,
+          30,
+        ),
         band.rect.x + 12,
-        band.rect.y + 11
+        band.rect.y + 11,
       );
     }
     g.pop();
@@ -278,7 +293,8 @@ function rasterizeStaticTile(
 
   // Dependency edges (with Blocker Glow)
   for (const edge of scene.dependencyEdges) {
-    if (!isSegmentVisible(edge.fromX, edge.fromY, edge.toX, edge.toY, tileRect)) continue;
+    if (!isSegmentVisible(edge.fromX, edge.fromY, edge.toX, edge.toY, tileRect))
+      continue;
     const dx = Math.max(28, Math.abs(edge.toX - edge.fromX) * 0.45);
     g.push();
     g.noFill();
@@ -288,22 +304,64 @@ function rasterizeStaticTile(
       const ctx = g.drawingContext as CanvasRenderingContext2D;
       ctx.save();
       ctx.globalAlpha = 0.28;
-      g.bezier(edge.fromX, edge.fromY, edge.fromX + dx, edge.fromY, edge.toX - dx, edge.toY, edge.toX, edge.toY);
+      g.bezier(
+        edge.fromX,
+        edge.fromY,
+        edge.fromX + dx,
+        edge.fromY,
+        edge.toX - dx,
+        edge.toY,
+        edge.toX,
+        edge.toY,
+      );
       ctx.restore();
 
       g.stroke(palette.edgeBlockerGlow);
       g.strokeWeight(2);
-      g.bezier(edge.fromX, edge.fromY, edge.fromX + dx, edge.fromY, edge.toX - dx, edge.toY, edge.toX, edge.toY);
+      g.bezier(
+        edge.fromX,
+        edge.fromY,
+        edge.fromX + dx,
+        edge.fromY,
+        edge.toX - dx,
+        edge.toY,
+        edge.toX,
+        edge.toY,
+      );
     } else {
-      g.stroke(edge.onCriticalPath ? palette.edgeCritical : palette.edgeDefault);
+      g.stroke(
+        edge.onCriticalPath ? palette.edgeCritical : palette.edgeDefault,
+      );
       g.strokeWeight(edge.onCriticalPath ? 2.2 : 1.3);
-      g.bezier(edge.fromX, edge.fromY, edge.fromX + dx, edge.fromY, edge.toX - dx, edge.toY, edge.toX, edge.toY);
+      g.bezier(
+        edge.fromX,
+        edge.fromY,
+        edge.fromX + dx,
+        edge.fromY,
+        edge.toX - dx,
+        edge.toY,
+        edge.toX,
+        edge.toY,
+      );
     }
 
     // Directional arrowhead
-    g.fill(edge.isBlockerGlow ? palette.edgeBlockerGlow : edge.onCriticalPath ? palette.edgeCritical : palette.edgeDefault);
+    g.fill(
+      edge.isBlockerGlow
+        ? palette.edgeBlockerGlow
+        : edge.onCriticalPath
+          ? palette.edgeCritical
+          : palette.edgeDefault,
+    );
     g.noStroke();
-    g.triangle(edge.toX, edge.toY, edge.toX - 7, edge.toY - 3.5, edge.toX - 7, edge.toY + 3.5);
+    g.triangle(
+      edge.toX,
+      edge.toY,
+      edge.toX - 7,
+      edge.toY - 3.5,
+      edge.toX - 7,
+      edge.toY + 3.5,
+    );
     g.pop();
   }
 
@@ -331,7 +389,7 @@ function drawAgentNode(
   elapsedSec: number,
   reducedMotion: boolean,
   showLabels: boolean,
-  selected: boolean
+  selected: boolean,
 ): void {
   const spec = getLivenessVisualSpec(agent.liveness, skin);
   const ctx = p.drawingContext as CanvasRenderingContext2D;
@@ -361,10 +419,24 @@ function drawAgentNode(
     p.noFill();
     p.stroke(spec.color);
     p.strokeWeight(3);
-    p.arc(agent.x, agent.y, (r + 6) * 2, (r + 6) * 2, angle, angle + Math.PI * 1.25);
+    p.arc(
+      agent.x,
+      agent.y,
+      (r + 6) * 2,
+      (r + 6) * 2,
+      angle,
+      angle + Math.PI * 1.25,
+    );
     p.stroke(spec.accentColor);
     p.strokeWeight(1.5);
-    p.arc(agent.x, agent.y, (r + 6) * 2, (r + 6) * 2, angle + Math.PI * 1.4, angle + Math.PI * 1.8);
+    p.arc(
+      agent.x,
+      agent.y,
+      (r + 6) * 2,
+      (r + 6) * 2,
+      angle + Math.PI * 1.4,
+      angle + Math.PI * 1.8,
+    );
   } else if (spec.ring === "dashed-orange") {
     p.noFill();
     p.stroke(spec.color);
@@ -405,7 +477,14 @@ function drawAgentNode(
     p.fill(spec.color);
     p.stroke(palette.ink);
     p.strokeWeight(1.2);
-    p.triangle(agent.x, agent.y - 9, agent.x - 9, agent.y + 7, agent.x + 9, agent.y + 7);
+    p.triangle(
+      agent.x,
+      agent.y - 9,
+      agent.x - 9,
+      agent.y + 7,
+      agent.x + 9,
+      agent.y + 7,
+    );
     p.stroke(palette.ink);
     p.strokeWeight(1.8);
     p.line(agent.x, agent.y - 4, agent.x, agent.y + 2);
@@ -438,7 +517,11 @@ function drawAgentNode(
 
     p.fill(spec.color);
     p.textSize(9);
-    p.text(`${spec.badgeGlyph} ${spec.label} · ${agent.modelTier}`, agent.x, labelY + 12);
+    p.text(
+      `${spec.badgeGlyph} ${spec.label} · ${agent.modelTier}`,
+      agent.x,
+      labelY + 12,
+    );
   }
   p.pop();
 }
@@ -447,10 +530,16 @@ function drawMinimap(
   p: p5,
   scene: LiveFlowScene,
   palette: LiveFlowPalette,
-  camera: CameraState
+  camera: CameraState,
 ): void {
   const frame = computeMinimapFrame(p.width, p.height, scene.worldBounds);
-  const vp = computeMinimapViewportRect(p.width, p.height, scene.worldBounds, frame, camera);
+  const vp = computeMinimapViewportRect(
+    p.width,
+    p.height,
+    scene.worldBounds,
+    frame,
+    camera,
+  );
 
   p.push();
   p.fill(palette.minimapBg);
@@ -462,24 +551,31 @@ function drawMinimap(
   p.noStroke();
   p.fill(palette.bandFill);
   for (const band of scene.waveBands) {
-    const pos = worldToMinimap(band.rect.x, band.rect.y, scene.worldBounds, frame);
+    const pos = worldToMinimap(
+      band.rect.x,
+      band.rect.y,
+      scene.worldBounds,
+      frame,
+    );
     p.rect(
       pos.x,
       pos.y,
       Math.max(3, band.rect.width * frame.scale),
-      Math.max(3, band.rect.height * frame.scale)
+      Math.max(3, band.rect.height * frame.scale),
     );
   }
 
   // Task / Cluster dots
   for (const cluster of scene.clusters) {
     const pos = worldToMinimap(cluster.x, cluster.y, scene.worldBounds, frame);
-    p.fill(cluster.blocked > 0 ? palette.statusBlocked : palette.clusterRingFill);
+    p.fill(
+      cluster.blocked > 0 ? palette.statusBlocked : palette.clusterRingFill,
+    );
     p.rect(
       pos.x,
       pos.y,
       Math.max(4, cluster.width * frame.scale),
-      Math.max(3, cluster.height * frame.scale)
+      Math.max(3, cluster.height * frame.scale),
     );
   }
   for (const node of scene.taskNodes) {
@@ -489,7 +585,7 @@ function drawMinimap(
       pos.x,
       pos.y,
       Math.max(2, node.width * frame.scale),
-      Math.max(2, node.height * frame.scale)
+      Math.max(2, node.height * frame.scale),
     );
   }
 
@@ -620,7 +716,9 @@ export function LiveFlowCanvas({
         // turns the Function() fallback into a fatal EvalError. Pre-declaring the
         // global binding makes the try-branch succeed so the fallback never runs and
         // the CSP stays strict.
-        const globalScope = globalThis as typeof globalThis & { regeneratorRuntime?: unknown };
+        const globalScope = globalThis as typeof globalThis & {
+          regeneratorRuntime?: unknown;
+        };
         if (!("regeneratorRuntime" in globalScope)) {
           Object.defineProperty(globalThis, "regeneratorRuntime", {
             value: undefined,
@@ -632,7 +730,8 @@ export function LiveFlowCanvas({
         const mod = await import("p5");
         if (cancelled || !hostRef.current) return;
 
-        const rawDefault = (mod as unknown as { default?: unknown }).default ?? mod;
+        const rawDefault =
+          (mod as unknown as { default?: unknown }).default ?? mod;
         const P5Ctor = (
           typeof rawDefault === "function"
             ? rawDefault
@@ -668,11 +767,16 @@ export function LiveFlowCanvas({
 
             p.background(palette.background);
 
-            const frustum = computeVisibleWorldRect(p.width, p.height, cam, 128);
+            const frustum = computeVisibleWorldRect(
+              p.width,
+              p.height,
+              cam,
+              128,
+            );
             const visibleTiles = computeVisibleTiles(
               cur.scene.worldBounds,
               frustum,
-              DEFAULT_TILE_SIZE
+              DEFAULT_TILE_SIZE,
             );
 
             p.push();
@@ -690,11 +794,17 @@ export function LiveFlowCanvas({
                   cur.scene,
                   palette,
                   showLabels,
-                  density
+                  density,
                 );
                 entry = tileCache.set(coord, gfx, sig);
               }
-              p.image(entry.graphics, coord.worldX, coord.worldY, coord.width, coord.height);
+              p.image(
+                entry.graphics,
+                coord.worldX,
+                coord.worldY,
+                coord.width,
+                coord.height,
+              );
             }
 
             // 2. Highlight overlays for selected / changed task nodes
@@ -707,14 +817,29 @@ export function LiveFlowCanvas({
               p.noFill();
               p.stroke(isSelected ? palette.nodeSelected : palette.nodeChanged);
               p.strokeWeight(isSelected ? 3.2 : 2.2);
-              p.rect(node.x - 4, node.y - 4, node.width + 8, node.height + 8, 8);
+              p.rect(
+                node.x - 4,
+                node.y - 4,
+                node.width + 8,
+                node.height + 8,
+                8,
+              );
               p.pop();
             }
 
             // 3. Escalation arcs (frustum culled)
             const ctx = p.drawingContext as CanvasRenderingContext2D;
             for (const arc of cur.scene.escalationArcs) {
-              if (!isSegmentVisible(arc.fromX, arc.fromY, arc.toX, arc.toY, frustum)) continue;
+              if (
+                !isSegmentVisible(
+                  arc.fromX,
+                  arc.fromY,
+                  arc.toX,
+                  arc.toY,
+                  frustum,
+                )
+              )
+                continue;
               p.push();
               p.noFill();
               p.stroke(palette.escalationArc);
@@ -731,7 +856,16 @@ export function LiveFlowCanvas({
 
             // 4. Fleet hierarchy edges (coordinator -> child subagents / Magpie waves)
             for (const hEdge of cur.scene.hierarchyEdges) {
-              if (!isSegmentVisible(hEdge.fromX, hEdge.fromY, hEdge.toX, hEdge.toY, frustum)) continue;
+              if (
+                !isSegmentVisible(
+                  hEdge.fromX,
+                  hEdge.fromY,
+                  hEdge.toX,
+                  hEdge.toY,
+                  frustum,
+                )
+              )
+                continue;
               const midY = (hEdge.fromY + hEdge.toY) / 2;
               p.push();
               p.noFill();
@@ -745,14 +879,23 @@ export function LiveFlowCanvas({
                 hEdge.toX,
                 midY,
                 hEdge.toX,
-                hEdge.toY
+                hEdge.toY,
               );
               p.pop();
             }
 
             // 5. Curved lease tethers + animated packet pulses
             for (const tether of cur.scene.leaseTethers) {
-              if (!isSegmentVisible(tether.fromX, tether.fromY, tether.toX, tether.toY, frustum)) continue;
+              if (
+                !isSegmentVisible(
+                  tether.fromX,
+                  tether.fromY,
+                  tether.toX,
+                  tether.toY,
+                  frustum,
+                )
+              )
+                continue;
               const spec = getLivenessVisualSpec(tether.liveness, cur.skin);
               p.push();
               p.noFill();
@@ -769,11 +912,15 @@ export function LiveFlowCanvas({
                 tether.ctrl2X,
                 tether.ctrl2Y,
                 tether.toX,
-                tether.toY
+                tether.toY,
               );
               ctx.restore();
 
-              const pulses = sampleTetherPulses(tether, elapsedSec, cur.reducedMotion);
+              const pulses = sampleTetherPulses(
+                tether,
+                elapsedSec,
+                cur.reducedMotion,
+              );
               for (const pulse of pulses) {
                 p.noStroke();
                 p.fill(spec.accentColor);
@@ -802,7 +949,7 @@ export function LiveFlowCanvas({
                 elapsedSec,
                 cur.reducedMotion,
                 showLabels,
-                cur.selectedAgentName === agent.name
+                cur.selectedAgentName === agent.name,
               );
             }
 
@@ -813,11 +960,20 @@ export function LiveFlowCanvas({
           };
 
           p.mousePressed = () => {
-            if (p.mouseX < 0 || p.mouseY < 0 || p.mouseX > p.width || p.mouseY > p.height) {
+            if (
+              p.mouseX < 0 ||
+              p.mouseY < 0 ||
+              p.mouseX > p.width ||
+              p.mouseY > p.height
+            ) {
               return;
             }
             const cur = stateRef.current;
-            const mmFrame = computeMinimapFrame(p.width, p.height, cur.scene.worldBounds);
+            const mmFrame = computeMinimapFrame(
+              p.width,
+              p.height,
+              cur.scene.worldBounds,
+            );
             if (isPointInMinimap(p.mouseX, p.mouseY, mmFrame)) {
               draggingMinimap = true;
               dragMoved = true;
@@ -828,7 +984,7 @@ export function LiveFlowCanvas({
                 p.height,
                 cur.scene.worldBounds,
                 mmFrame,
-                cur.camera
+                cur.camera,
               );
               cur.onCameraChange(nextCam);
               return;
@@ -843,7 +999,11 @@ export function LiveFlowCanvas({
           p.mouseDragged = () => {
             const cur = stateRef.current;
             if (draggingMinimap) {
-              const mmFrame = computeMinimapFrame(p.width, p.height, cur.scene.worldBounds);
+              const mmFrame = computeMinimapFrame(
+                p.width,
+                p.height,
+                cur.scene.worldBounds,
+              );
               const nextCam = cameraFromMinimapPoint(
                 p.mouseX,
                 p.mouseY,
@@ -851,7 +1011,7 @@ export function LiveFlowCanvas({
                 p.height,
                 cur.scene.worldBounds,
                 mmFrame,
-                cur.camera
+                cur.camera,
               );
               cur.onCameraChange(nextCam);
               return;
@@ -874,7 +1034,13 @@ export function LiveFlowCanvas({
             draggingCanvas = false;
             draggingMinimap = false;
             if (!wasCanvasClick) return;
-            if (p.mouseX < 0 || p.mouseY < 0 || p.mouseX > p.width || p.mouseY > p.height) return;
+            if (
+              p.mouseX < 0 ||
+              p.mouseY < 0 ||
+              p.mouseX > p.width ||
+              p.mouseY > p.height
+            )
+              return;
 
             const cur = stateRef.current;
             const worldPt = screenToWorld(p.mouseX, p.mouseY, cur.camera);
@@ -894,13 +1060,21 @@ export function LiveFlowCanvas({
           };
 
           p.mouseWheel = (event: WheelEvent) => {
-            if (p.mouseX < 0 || p.mouseY < 0 || p.mouseX > p.width || p.mouseY > p.height) {
+            if (
+              p.mouseX < 0 ||
+              p.mouseY < 0 ||
+              p.mouseX > p.width ||
+              p.mouseY > p.height
+            ) {
               return true;
             }
             event.preventDefault();
             const cur = stateRef.current;
             const zoomFactor = event.deltaY > 0 ? 0.9 : 1.11;
-            const nextZoom = Math.max(0.2, Math.min(2.2, cur.camera.zoom * zoomFactor));
+            const nextZoom = Math.max(
+              0.2,
+              Math.min(2.2, cur.camera.zoom * zoomFactor),
+            );
             const before = screenToWorld(p.mouseX, p.mouseY, cur.camera);
             const nextOffsetX = p.mouseX - before.x * nextZoom;
             const nextOffsetY = p.mouseY - before.y * nextZoom;
@@ -931,7 +1105,11 @@ export function LiveFlowCanvas({
         }
       } catch (err) {
         if (!cancelled) {
-          setLoadError(err instanceof Error ? err.message : "Failed to initialize p5 canvas");
+          setLoadError(
+            err instanceof Error
+              ? err.message
+              : "Failed to initialize p5 canvas",
+          );
         }
       }
     };
@@ -949,11 +1127,14 @@ export function LiveFlowCanvas({
         resizeObserver.disconnect();
         resizeObserver = null;
       }
-      tileCache.clear();
+      // Remove p5 instance FIRST so its renderer and element registry are still
+      // alive when we clear the tile cache. Calling p5.Graphics.remove() after
+      // instance.remove() triggers 'indexOf' on undefined in p5.Element.remove().
       if (instance) {
         instance.remove();
         instance = null;
       }
+      tileCache.clear();
       p5Ref.current = null;
     };
   }, []);
@@ -961,7 +1142,15 @@ export function LiveFlowCanvas({
   // Trigger debounced tile invalidation and reduced-motion redraws on state updates.
   useEffect(() => {
     rasterTriggerRef.current?.();
-  }, [scene, skin, selectedTaskCode, selectedAgentName, changedTaskCodes, reducedMotion, camera]);
+  }, [
+    scene,
+    skin,
+    selectedTaskCode,
+    selectedAgentName,
+    changedTaskCodes,
+    reducedMotion,
+    camera,
+  ]);
 
   return (
     <div className="obs-live-flow-canvas-wrap" data-skin={skin}>

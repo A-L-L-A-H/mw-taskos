@@ -23,7 +23,9 @@ export interface DisposableGraphics {
   remove(): void;
 }
 
-export interface CachedTileEntry<TGraphics extends DisposableGraphics = DisposableGraphics> {
+export interface CachedTileEntry<
+  TGraphics extends DisposableGraphics = DisposableGraphics,
+> {
   readonly coord: TileCoord;
   readonly graphics: TGraphics;
   readonly signature: string;
@@ -46,14 +48,20 @@ export function tileKey(col: number, row: number): string {
 export function computeVisibleTiles(
   worldBounds: WorldRect,
   visibleFrustum: WorldRect,
-  tileSize = DEFAULT_TILE_SIZE
+  tileSize = DEFAULT_TILE_SIZE,
 ): TileCoord[] {
   const size = clampTileSize(tileSize);
 
   const minX = Math.max(worldBounds.x, visibleFrustum.x);
   const minY = Math.max(worldBounds.y, visibleFrustum.y);
-  const maxX = Math.min(worldBounds.x + worldBounds.width, visibleFrustum.x + visibleFrustum.width);
-  const maxY = Math.min(worldBounds.y + worldBounds.height, visibleFrustum.y + visibleFrustum.height);
+  const maxX = Math.min(
+    worldBounds.x + worldBounds.width,
+    visibleFrustum.x + visibleFrustum.width,
+  );
+  const maxY = Math.min(
+    worldBounds.y + worldBounds.height,
+    visibleFrustum.y + visibleFrustum.height,
+  );
 
   if (maxX <= minX || maxY <= minY) return [];
 
@@ -92,7 +100,7 @@ export function computeVisibleTiles(
  */
 export function computeAllWorldTiles(
   worldBounds: WorldRect,
-  tileSize = DEFAULT_TILE_SIZE
+  tileSize = DEFAULT_TILE_SIZE,
 ): TileCoord[] {
   return computeVisibleTiles(worldBounds, worldBounds, tileSize);
 }
@@ -101,7 +109,9 @@ export function computeAllWorldTiles(
  * Bounded LRU tile cache that strictly calls `.remove()` on every evicted or
  * cleared offscreen `p5.Graphics` buffer (React 19 StrictMode safe).
  */
-export class WorldTileCache<TGraphics extends DisposableGraphics = DisposableGraphics> {
+export class WorldTileCache<
+  TGraphics extends DisposableGraphics = DisposableGraphics,
+> {
   private readonly entries = new Map<string, CachedTileEntry<TGraphics>>();
   private readonly maxTiles: number;
   private clock = 0;
@@ -114,7 +124,10 @@ export class WorldTileCache<TGraphics extends DisposableGraphics = DisposableGra
     return this.entries.size;
   }
 
-  get(key: string, expectedSignature: string): CachedTileEntry<TGraphics> | undefined {
+  get(
+    key: string,
+    expectedSignature: string,
+  ): CachedTileEntry<TGraphics> | undefined {
     const entry = this.entries.get(key);
     if (!entry) return undefined;
     if (entry.signature !== expectedSignature) {
@@ -126,10 +139,19 @@ export class WorldTileCache<TGraphics extends DisposableGraphics = DisposableGra
     return entry;
   }
 
-  set(coord: TileCoord, graphics: TGraphics, signature: string): CachedTileEntry<TGraphics> {
+  set(
+    coord: TileCoord,
+    graphics: TGraphics,
+    signature: string,
+  ): CachedTileEntry<TGraphics> {
     const existing = this.entries.get(coord.key);
     if (existing) {
-      existing.graphics.remove();
+      try {
+        existing.graphics.remove();
+      } catch {
+        // p5.Graphics.remove() can throw if p5 instance was already torn down.
+        // Ignore — the entry is being replaced anyway.
+      }
       this.entries.delete(coord.key);
     }
     this.clock += 1;
@@ -147,13 +169,23 @@ export class WorldTileCache<TGraphics extends DisposableGraphics = DisposableGra
   delete(key: string): void {
     const existing = this.entries.get(key);
     if (!existing) return;
-    existing.graphics.remove();
+    try {
+      existing.graphics.remove();
+    } catch {
+      // p5.Graphics.remove() can throw if p5 instance was already torn down (StrictMode double-mount).
+      // Ignore — the entry is being deleted anyway.
+    }
     this.entries.delete(key);
   }
 
   clear(): void {
     for (const entry of this.entries.values()) {
-      entry.graphics.remove();
+      try {
+        entry.graphics.remove();
+      } catch {
+        // p5.Graphics.remove() can throw if p5 instance was already torn down (StrictMode double-mount).
+        // Ignore — the cache is being cleared anyway.
+      }
     }
     this.entries.clear();
   }
@@ -174,9 +206,14 @@ export class WorldTileCache<TGraphics extends DisposableGraphics = DisposableGra
   }
 }
 
-export function getSafePixelDensity(devicePixelRatio: number | undefined): number {
-  const raw = typeof devicePixelRatio === "number" && Number.isFinite(devicePixelRatio) && devicePixelRatio > 0
-    ? devicePixelRatio
-    : 1;
+export function getSafePixelDensity(
+  devicePixelRatio: number | undefined,
+): number {
+  const raw =
+    typeof devicePixelRatio === "number" &&
+    Number.isFinite(devicePixelRatio) &&
+    devicePixelRatio > 0
+      ? devicePixelRatio
+      : 1;
   return Math.min(2, raw);
 }
