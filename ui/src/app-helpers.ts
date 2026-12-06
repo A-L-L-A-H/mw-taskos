@@ -13,6 +13,7 @@ import {
 
 export { ALL_VALUE };
 export type { TabId, LegacyTabId };
+export { tabForTarget, tabForVerify } from "./lib/tab-routing.js";
 
 type ErrorKey = "snapshot" | "registry" | "ai";
 type SetError = (key: ErrorKey, error: Error | null) => void;
@@ -132,40 +133,4 @@ export function retryAi(
   };
 }
 
-const TARGET_RULES: readonly (readonly [string, TabId])[] = [
-  ["workgraph", "flow"],
-  ["flow", "flow"],
-  ["operations", "operations"],
-  ["lease", "operations"],
-  ["governance", "operations"],
-  ["gate", "operations"],
-  ["proof", "reconciliation"],
-  ["reconcil", "reconciliation"],
-  ["timeline", "reconciliation"],
-  ["swarm", "swarm"],
-  ["thread", "swarm"],
-  ["radar", "swarm"],
-  ["agent", "swarm"],
-  ["memory", "memory"],
-  ["pitfall", "memory"],
-  ["workspace", "memory"],
-  ["atlas", "memory"],
-  ["command", "command"],
-  ["workboard", "command"],
-];
-
-export function tabForTarget(target: string, kind: string): TabId {
-  if (kind === "inspect") return "command";
-  if (kind === "claim") return "operations";
-  for (const [needle, tab] of TARGET_RULES) {
-    if (target.includes(needle)) return tab;
-  }
-  return "flow";
-}
-
-export function tabForVerify(target: string): TabId {
-  if (target.includes("proof") || target.includes("reconcil")) return "reconciliation";
-  if (target.includes("workgraph") || target.includes("flow")) return "flow";
-  return "operations";
-}
 

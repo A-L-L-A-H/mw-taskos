@@ -26,3 +26,42 @@ paths = [
 regexes = [
   "MIIEpAIBAAKCAQEA",
 ]
+
+[[allowlists]]
+description = "Synthetic redaction fixture: curl auth headers and api keys in tests/orm-telemetry-bridge-w4.test.ts"
+commits = [
+  "bf9a282ff0ca7b72cf4ce06e82ec45011f7c6447",
+]
+paths = [
+  "^tests/orm-telemetry-bridge-w4\\.test\\.ts$",
+]
+regexes = [
+  "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9\\.secret\\.sig",
+  "sk-proj-abc123456789xyz",
+  "sk-live-9999888877776666",
+  "Bearer tok_secret_abc",
+  "Bearer my-top-secret-jwt-token",
+  "sk-ant-secret987654321",
+  "Bearer inline-bearer-token-xyz",
+  "sync-secret",
+  "sk-secret-token-999999",
+]
+
+[[allowlists]]
+description = "Synthetic redaction fixture: curl auth headers and api keys in tests/watchdog-alerts-w3.test.ts"
+commits = [
+  "bf9a282ff0ca7b72cf4ce06e82ec45011f7c6447",
+]
+paths = [
+  "^tests/watchdog-alerts-w3\\.test\\.ts$",
+]
+regexes = [
+  "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9\\.abc\\.def",
+  "sk-proj-1234567890abcdef",
+  "OPENAI_KEY=supersecretval",
+  "TOKEN=tok_999",
+  "PASSWORD=hunter2",
+  "sk-live-secret9999",
+  "Bearer secret_tok_123",
+  "sk-live-9876543210",
+]

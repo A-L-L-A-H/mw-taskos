@@ -10,7 +10,7 @@ import {
   resolveTabSubmode,
   type TabId,
 } from "../ui/src/components/observatory-shell/constants.js";
-import { tabForTarget, tabForVerify } from "../ui/src/app-helpers.js";
+import { tabForTarget, tabForVerify } from "../ui/src/lib/tab-routing.js";
 import {
   applyAgentDelta,
   applyDelta,
