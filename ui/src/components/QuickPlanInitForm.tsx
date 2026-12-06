@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import { Input } from "@moonwitness/ui/components/input";
 import { CrayonNibIcon } from "./CrayonIcons";
+import { taskOsFetch } from "../app-actions";
 
 interface Props {
   readonly onCreated: () => void;
@@ -26,7 +27,7 @@ export function QuickPlanInitForm({ onCreated }: Props) {
     setError(null);
     setSuccess(null);
     try {
-      const res = await fetch("/api/plans/init", {
+      const res = await taskOsFetch("/api/plans/init", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ planId: cleanId, title: cleanTitle }),

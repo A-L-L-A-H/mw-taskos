@@ -88,6 +88,7 @@ import {
 } from "./cli-commands-exec.js";
 import { cmdServe, cmdMcp, cmdRegistry, cmdAsk, cmdSync, cmdReconcile, cmdIntake, cmdExportSwarm, openBrowserUrl } from "./cli-commands-serve.js";
 import { cmdDoctor } from "./cli-commands-doctor.js";
+import { cmdNotify } from "./cli-commands-notify.js";
 import { runSyncCommand } from "./sync/index.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -282,6 +283,7 @@ const COMMANDS: Record<string, (ctx: CommandCtx) => Promise<void>> = {
   ask: ({ explicitRepo, repoRoot, args, json }) =>
     cmdAsk(explicitRepo ? repoRoot : pickDefaultWorkspace(loadOrScanRegistry()), args, json),
   doctor: ({ repoRoot, json }) => cmdDoctor(repoRoot, json),
+  notify: ({ args, json }) => cmdNotify({ flags: args.flags, positional: args.positional, json }),
   preflight: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdPreflight(repoRoot, args, s, json)),
   autopilot: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdAutopilot(repoRoot, args, s, json)),
   mcp: ({ repoRoot, args }) => cmdMcp(repoRoot, args),

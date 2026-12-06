@@ -1,10 +1,23 @@
 import { useEffect } from "react";
 import { applyGenreDnaAttribute } from "@moonwitness/ui/themes";
 import type { ObservatorySnapshot } from "./types";
-import { applyDelta, type TaskUpdateFrame } from "./lib/deltaReducer";
+import {
+  applyAgentDelta,
+  applyDelta,
+  applyEscalationDelta,
+  applyLeaseDelta,
+  applySwarmDelta,
+  type AgentDeltaFrame,
+  type EscalationDeltaFrame,
+  type LeaseDeltaFrame,
+  type SwarmDeltaFrame,
+  type TaskUpdateFrame,
+} from "./lib/deltaReducer";
+import { buildStreamUrl } from "./app-helpers";
 import {
   ALL_VALUE,
-  TAB_LABELS,
+  resolveTabAlias,
+  resolveTabSubmode,
   type TabId,
   type ThemeMode,
   type SkinDensity,
@@ -12,13 +25,10 @@ import {
 
 export interface UrlUiState {
   tab: TabId;
+  submode?: string;
   workspace: string;
   plan: string;
   task: string | null;
-}
-
-function isValidTabId(value: string | null): value is TabId {
-  return value !== null && Object.prototype.hasOwnProperty.call(TAB_LABELS, value);
 }
 
 /** Reads Observatory navigation filters from the current browser query string. */
@@ -32,7 +42,8 @@ export function readInitialUrlState(): UrlUiState {
   const rawPlan = params.get("plan")?.trim();
   const rawTask = params.get("task")?.trim();
   return {
-    tab: isValidTabId(rawTab) ? rawTab : "flow",
+    tab: resolveTabAlias(rawTab),
+    submode: resolveTabSubmode(rawTab) ?? params.get("view")?.trim() ?? undefined,
     workspace: rawWorkspace && rawWorkspace.length > 0 ? rawWorkspace : ALL_VALUE,
     plan: rawPlan && rawPlan.length > 0 ? rawPlan : ALL_VALUE,
     task: rawTask && rawTask.length > 0 ? rawTask : null,
@@ -130,34 +141,54 @@ export function useSseStream(
   setSnapshot: React.Dispatch<React.SetStateAction<ObservatorySnapshot | null>>,
   setLastSnapshotTime: (time: string) => void,
   setSseState: (state: SseState) => void,
+  selectedWorkspace: string = ALL_VALUE,
+  selectedGithubAccount: string = ALL_VALUE,
 ) {
   useEffect(() => {
     void loadSnapshot();
     void loadRegistryAndAi();
-    const es = new EventSource("/api/stream");
+    const streamUrl = buildStreamUrl(selectedWorkspace, selectedGithubAccount);
+    const es = new EventSource(streamUrl);
     es.addEventListener("snapshot", (ev) => {
       const data = JSON.parse((ev as MessageEvent<string>).data) as ObservatorySnapshot;
-      setSnapshot((current) => {
-        if (current?.mode === "federated") {
-          return current;
-        }
-        return data;
-      });
+      setSnapshot(data);
       setLastSnapshotTime(data.generatedAt);
     });
     es.addEventListener("task.update", (ev) => {
       const frame = JSON.parse((ev as MessageEvent<string>).data) as TaskUpdateFrame;
-      setSnapshot((current) => {
-        if (current?.mode === "federated") {
-          void loadSnapshot();
-          return current;
-        }
-        return current ? applyDelta(current, frame) : current;
-      });
+      setSnapshot((current) => (current ? applyDelta(current, frame) : current));
+      setLastSnapshotTime(frame.generatedAt);
+    });
+    es.addEventListener("agent.delta", (ev) => {
+      const frame = JSON.parse((ev as MessageEvent<string>).data) as AgentDeltaFrame;
+      setSnapshot((current) => (current ? applyAgentDelta(current, frame) : current));
+      setLastSnapshotTime(frame.generatedAt);
+    });
+    es.addEventListener("swarm.delta", (ev) => {
+      const frame = JSON.parse((ev as MessageEvent<string>).data) as SwarmDeltaFrame;
+      setSnapshot((current) => (current ? applySwarmDelta(current, frame) : current));
+      setLastSnapshotTime(frame.generatedAt);
+    });
+    es.addEventListener("lease.delta", (ev) => {
+      const frame = JSON.parse((ev as MessageEvent<string>).data) as LeaseDeltaFrame;
+      setSnapshot((current) => (current ? applyLeaseDelta(current, frame) : current));
+      setLastSnapshotTime(frame.generatedAt);
+    });
+    es.addEventListener("escalation.delta", (ev) => {
+      const frame = JSON.parse((ev as MessageEvent<string>).data) as EscalationDeltaFrame;
+      setSnapshot((current) => (current ? applyEscalationDelta(current, frame) : current));
       setLastSnapshotTime(frame.generatedAt);
     });
     es.onopen = () => setSseState("live");
     es.onerror = () => setSseState(es.readyState === EventSource.CONNECTING ? "reconnecting" : "offline");
     return () => es.close();
-  }, [loadSnapshot, loadRegistryAndAi, setSnapshot, setLastSnapshotTime, setSseState]);
+  }, [
+    loadSnapshot,
+    loadRegistryAndAi,
+    setSnapshot,
+    setLastSnapshotTime,
+    setSseState,
+    selectedWorkspace,
+    selectedGithubAccount,
+  ]);
 }

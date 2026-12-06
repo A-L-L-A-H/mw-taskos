@@ -9,9 +9,12 @@
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { NodeSqliteBrainStore } from "../brain/sqlite-store.js";
+import { DEFAULT_POLICY } from "../core/policy.js";
 import { dispatchMeshPush } from "./push-dispatcher.js";
 
 export type MeshPresenceStatus = "working" | "idle" | "waiting" | "offline";
+
+export type MeshLiveness = "alive" | "stale" | "offline";
 
 export interface MeshPresenceEntry {
   readonly sessionId: string;
@@ -24,6 +27,14 @@ export interface MeshPresenceEntry {
   readonly activeFiles: readonly string[];
   readonly taskUrn: string;
   readonly lastSeenAt: string;
+  readonly pid: number | null;
+  readonly processStartTime: string;
+  readonly hostId: string;
+  readonly parentSession: string;
+  readonly depth: number;
+  readonly ttlSec: number;
+  /** Computed in `listMeshPresence` (defaults to `alive` for freshly announced rows). */
+  readonly liveness: MeshLiveness;
 }
 
 export interface MeshAnnounceInput {
@@ -36,6 +47,12 @@ export interface MeshAnnounceInput {
   readonly activeFiles?: readonly string[];
   readonly taskUrn?: string;
   readonly nowIso?: string;
+  readonly pid?: number | null;
+  readonly processStartTime?: string;
+  readonly hostId?: string;
+  readonly parentSession?: string;
+  readonly depth?: number;
+  readonly ttlSec?: number;
 }
 
 export interface MeshMessageRecord {
@@ -75,7 +92,13 @@ function initializeMeshSchema(store: NodeSqliteBrainStore): void {
       status       TEXT NOT NULL DEFAULT 'working',
       active_files TEXT NOT NULL DEFAULT '[]',
       task_urn     TEXT NOT NULL DEFAULT '',
-      last_seen_at TEXT NOT NULL
+      last_seen_at TEXT NOT NULL,
+      pid          INTEGER,
+      process_start_time TEXT DEFAULT '',
+      host_id      TEXT DEFAULT '',
+      parent_session TEXT DEFAULT '',
+      depth        INTEGER DEFAULT 0,
+      ttl_sec      INTEGER DEFAULT 900
     );
 
     CREATE INDEX IF NOT EXISTS idx_mesh_presence_repo ON mesh_presence(repo_root);
@@ -106,7 +129,23 @@ function initializeMeshSchema(store: NodeSqliteBrainStore): void {
 
     CREATE INDEX IF NOT EXISTS idx_mesh_push_agent ON mesh_push_targets(agent);
   `);
+  for (const [col, decl] of MESH_PRESENCE_MIGRATION_COLUMNS) {
+    try {
+      store.exec(`ALTER TABLE mesh_presence ADD COLUMN ${col} ${decl};`);
+    } catch {
+      // Column already exists.
+    }
+  }
 }
+
+const MESH_PRESENCE_MIGRATION_COLUMNS: readonly (readonly [string, string])[] = [
+  ["pid", "INTEGER"],
+  ["process_start_time", "TEXT DEFAULT ''"],
+  ["host_id", "TEXT DEFAULT ''"],
+  ["parent_session", "TEXT DEFAULT ''"],
+  ["depth", "INTEGER DEFAULT 0"],
+  ["ttl_sec", "INTEGER DEFAULT 900"],
+];
 
 export async function withMeshStore<T>(
   fn: (store: NodeSqliteBrainStore) => Promise<T> | T,
@@ -158,6 +197,54 @@ interface RawPresenceRow {
   active_files: string;
   task_urn: string;
   last_seen_at: string;
+  pid: number | null;
+  process_start_time: string | null;
+  host_id: string | null;
+  parent_session: string | null;
+  depth: number | null;
+  ttl_sec: number | null;
+}
+
+function computeLiveness(row: RawPresenceRow, nowMs: number): MeshLiveness {
+  if (row.status === "offline") return "offline";
+  const ttlSec = row.ttl_sec && row.ttl_sec > 0 ? row.ttl_sec : DEFAULT_POLICY.leaseTtlSec;
+  const seenMs = Date.parse(row.last_seen_at);
+  if (Number.isNaN(seenMs)) return "stale";
+  return nowMs - seenMs > ttlSec * 1000 ? "stale" : "alive";
+}
+
+function mapPresenceRow(r: RawPresenceRow, nowMs: number): MeshPresenceEntry {
+  return {
+    sessionId: r.session_id,
+    agent: r.agent,
+    runtime: r.runtime,
+    repoRoot: r.repo_root,
+    repoName: r.repo_name,
+    branch: r.branch,
+    status: (r.status as MeshPresenceStatus) || "working",
+    activeFiles: safeParseArray(r.active_files),
+    taskUrn: r.task_urn,
+    lastSeenAt: r.last_seen_at,
+    pid: r.pid ?? null,
+    processStartTime: r.process_start_time ?? "",
+    hostId: r.host_id ?? "",
+    parentSession: r.parent_session ?? "",
+    depth: r.depth ?? 0,
+    ttlSec: r.ttl_sec ?? DEFAULT_POLICY.leaseTtlSec,
+    liveness: computeLiveness(r, nowMs),
+  };
+}
+
+/** Read a single presence row (with computed liveness). */
+export async function readMeshPresence(
+  sessionId: string,
+  options: { readonly nowIso?: string; readonly meshDbPath?: string } = {},
+): Promise<MeshPresenceEntry | null> {
+  const nowMs = options.nowIso ? Date.parse(options.nowIso) : Date.now();
+  return withMeshStore((store) => {
+    const row = store.get<RawPresenceRow>(`SELECT * FROM mesh_presence WHERE session_id = ?;`, sessionId);
+    return row ? mapPresenceRow(row, nowMs) : null;
+  }, options.meshDbPath);
 }
 
 interface RawMessageRow {
@@ -184,12 +271,19 @@ export async function announceMeshPresence(
   const activeFiles = [...new Set((input.activeFiles ?? []).map((f) => f.replace(/\\/g, "/")))];
   const taskUrn = input.taskUrn?.trim() ?? "";
   const lastSeenAt = input.nowIso ?? new Date().toISOString();
+  const pid = input.pid ?? null;
+  const processStartTime = input.processStartTime ?? "";
+  const hostId = input.hostId ?? "";
+  const parentSession = input.parentSession ?? "";
+  const depth = Math.max(0, Math.trunc(input.depth ?? 0));
+  const ttlSec = Math.max(1, Math.trunc(input.ttlSec ?? DEFAULT_POLICY.leaseTtlSec));
 
   await withMeshStore((store) => {
     store.run(
       `INSERT INTO mesh_presence (
-         session_id, agent, runtime, repo_root, repo_name, branch, status, active_files, task_urn, last_seen_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         session_id, agent, runtime, repo_root, repo_name, branch, status, active_files, task_urn, last_seen_at,
+         pid, process_start_time, host_id, parent_session, depth, ttl_sec
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(session_id) DO UPDATE SET
          agent = excluded.agent,
          runtime = excluded.runtime,
@@ -199,7 +293,13 @@ export async function announceMeshPresence(
          status = excluded.status,
          active_files = excluded.active_files,
          task_urn = excluded.task_urn,
-         last_seen_at = excluded.last_seen_at;`,
+         last_seen_at = excluded.last_seen_at,
+         pid = excluded.pid,
+         process_start_time = excluded.process_start_time,
+         host_id = excluded.host_id,
+         parent_session = excluded.parent_session,
+         depth = excluded.depth,
+         ttl_sec = excluded.ttl_sec;`,
       input.sessionId,
       input.agent,
       runtime,
@@ -210,6 +310,12 @@ export async function announceMeshPresence(
       JSON.stringify(activeFiles),
       taskUrn,
       lastSeenAt,
+      pid,
+      processStartTime,
+      hostId,
+      parentSession,
+      depth,
+      ttlSec,
     );
   }, meshDbPath);
 
@@ -224,25 +330,38 @@ export async function announceMeshPresence(
     activeFiles,
     taskUrn,
     lastSeenAt,
+    pid,
+    processStartTime,
+    hostId,
+    parentSession,
+    depth,
+    ttlSec,
+    liveness: "alive",
   };
 }
+
+/** Alias of `announceMeshPresence` for concise imports. */
+export const announceMesh = announceMeshPresence;
 
 export async function listMeshPresence(
   options: {
     readonly repoFilter?: string;
     readonly includeStale?: boolean;
+    /** Alias of `includeStale`: return offline/expired rows flagged via `liveness`. */
+    readonly includeOffline?: boolean;
     readonly staleMinutes?: number;
     readonly nowIso?: string;
     readonly meshDbPath?: string;
   } = {},
 ): Promise<MeshPresenceEntry[]> {
-  const staleMinutes = Math.max(1, options.staleMinutes ?? 30);
+  const staleMinutes = Math.max(1, options.staleMinutes ?? DEFAULT_POLICY.meshStaleSec / 60);
+  const includeAll = options.includeStale === true || options.includeOffline === true;
   const nowMs = options.nowIso ? Date.parse(options.nowIso) : Date.now();
   const cutoffIso = new Date(nowMs - staleMinutes * 60_000).toISOString();
   const repoNeedle = options.repoFilter?.trim().toLowerCase();
 
   return withMeshStore((store) => {
-    const rows = options.includeStale
+    const rows = includeAll
       ? store.all<RawPresenceRow>(
           `SELECT * FROM mesh_presence ORDER BY last_seen_at DESC LIMIT 200;`,
         )
@@ -252,20 +371,7 @@ export async function listMeshPresence(
         );
 
     return rows
-      .map(
-        (r): MeshPresenceEntry => ({
-          sessionId: r.session_id,
-          agent: r.agent,
-          runtime: r.runtime,
-          repoRoot: r.repo_root,
-          repoName: r.repo_name,
-          branch: r.branch,
-          status: (r.status as MeshPresenceStatus) || "working",
-          activeFiles: safeParseArray(r.active_files),
-          taskUrn: r.task_urn,
-          lastSeenAt: r.last_seen_at,
-        }),
-      )
+      .map((r) => mapPresenceRow(r, nowMs))
       .filter((entry) =>
         repoNeedle
           ? entry.repoName.toLowerCase().includes(repoNeedle) ||

@@ -19,6 +19,14 @@ import {
   type PollCursorStore,
 } from "../adapters/github/index.js";
 import {
+  applyEscalationResolutionsToBrain,
+  fetchProjectBoardSnapshot,
+  postProjectTelemetry,
+  type EscalationResolutionRecord,
+  type TelemetryIngestEventPayload,
+} from "../adapters/orm-http.adapter.js";
+import type { BrainStorageDriver } from "../brain/storage.js";
+import {
   defaultConfigPath,
   loadOrScanRegistry,
   readWorkspaceConfig,
@@ -99,6 +107,40 @@ export interface CloudSyncClientLike {
   push(payload: SyncPushPayload, options?: { dryRun?: boolean }): Promise<SyncPushResponse>;
 }
 
+export interface OrmBridgeSyncStatus {
+  readonly enabled: boolean;
+  readonly projectCode: string | null;
+  readonly lastRunAt: string | null;
+  readonly lastSuccessAt: string | null;
+  readonly lastError: string | null;
+  readonly lastPushedTelemetry: number;
+  readonly lastAppliedEscalations: number;
+}
+
+export interface OrmBridgeTickResult {
+  readonly ok: boolean;
+  readonly pushedTelemetry: number;
+  readonly appliedEscalations: number;
+  readonly error: string | null;
+}
+
+export interface OrmTelemetryBridgeOptions {
+  readonly enabled?: boolean;
+  readonly baseUrl?: string;
+  readonly planId?: string;
+  readonly projectCode?: string;
+  readonly store?: BrainStorageDriver;
+  readonly collectTelemetryEvents?: () =>
+    | Promise<readonly TelemetryIngestEventPayload[]>
+    | readonly TelemetryIngestEventPayload[];
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly fetchFn?: typeof fetch;
+  readonly knownSecrets?: readonly string[];
+  readonly onEscalationsApplied?: (
+    resolutions: readonly EscalationResolutionRecord[]
+  ) => Promise<void> | void;
+}
+
 export interface TaskosSyncSchedulerStatus {
   readonly enabled: boolean;
   readonly running: boolean;
@@ -111,6 +153,7 @@ export interface TaskosSyncSchedulerStatus {
   readonly lastSyncedWorkspaces: number;
   readonly lastPolledIssues: number;
   readonly nextRunAt: string | null;
+  readonly ormBridge?: OrmBridgeSyncStatus;
 }
 
 export interface TaskosSyncSchedulerTickResult {
@@ -122,6 +165,7 @@ export interface TaskosSyncSchedulerTickResult {
   readonly polledIssues: number;
   readonly error: string | null;
   readonly status: TaskosSyncSchedulerStatus;
+  readonly ormBridge?: OrmBridgeTickResult;
 }
 
 export interface TaskosSyncSchedulerOptions {
@@ -145,6 +189,28 @@ export interface TaskosSyncSchedulerOptions {
   }>;
   readonly nowFn?: () => Date;
   readonly onTick?: (result: TaskosSyncSchedulerTickResult) => Promise<void> | void;
+  readonly ormBridge?: OrmTelemetryBridgeOptions;
+}
+
+interface RawOrmConfigSection {
+  readonly enabled?: boolean;
+  readonly url?: string;
+  readonly baseUrl?: string;
+  readonly planId?: string;
+  readonly projectCode?: string;
+  readonly token?: string;
+  readonly tokenEnv?: string;
+}
+
+interface ResolvedOrmBridgeConfig {
+  readonly baseUrl: string;
+  readonly projectCode: string;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly fetchFn?: typeof fetch;
+  readonly store?: BrainStorageDriver;
+  readonly collectTelemetryEvents?: OrmTelemetryBridgeOptions["collectTelemetryEvents"];
+  readonly knownSecrets?: readonly string[];
+  readonly onEscalationsApplied?: OrmTelemetryBridgeOptions["onEscalationsApplied"];
 }
 
 function sha16(value: string): string {
@@ -166,6 +232,7 @@ export class TaskosSyncScheduler {
   readonly #collectFn: NonNullable<TaskosSyncSchedulerOptions["collectFn"]>;
   readonly #nowFn: () => Date;
   readonly #onTick?: TaskosSyncSchedulerOptions["onTick"];
+  readonly #ormBridgeOverride?: OrmTelemetryBridgeOptions;
 
   #timer: ReturnType<typeof setInterval> | null = null;
   #isRunning = false;
@@ -177,6 +244,7 @@ export class TaskosSyncScheduler {
   #lastSyncedWorkspaces = 0;
   #lastPolledIssues = 0;
   #nextRunAt: string | null = null;
+  #ormBridgeStatus?: OrmBridgeSyncStatus;
 
   constructor(options: TaskosSyncSchedulerOptions = {}) {
     this.#enabled = options.enabled ?? true;
@@ -197,6 +265,7 @@ export class TaskosSyncScheduler {
       ((repoRoot, opts) => collectLocalSyncData(repoRoot, { visibility: opts.visibility, nowIso: opts.nowIso }));
     this.#nowFn = options.nowFn ?? (() => new Date());
     this.#onTick = options.onTick;
+    this.#ormBridgeOverride = options.ormBridge;
   }
 
   getStatus(): TaskosSyncSchedulerStatus {
@@ -212,6 +281,7 @@ export class TaskosSyncScheduler {
       lastSyncedWorkspaces: this.#lastSyncedWorkspaces,
       lastPolledIssues: this.#lastPolledIssues,
       nextRunAt: this.#nextRunAt,
+      ...(this.#ormBridgeStatus ? { ormBridge: this.#ormBridgeStatus } : {}),
     };
   }
 
@@ -285,114 +355,130 @@ export class TaskosSyncScheduler {
         this.#visibilityOverride ?? taskosCfg.cloud?.defaultVisibility ?? "private";
 
       const client = this.#resolveClient(taskosCfg.cloud);
-      if (!client) {
+      const ormCfg = this.#resolveOrmBridgeConfig(taskosCfg.cloud);
+      if (!client && !ormCfg) {
         throw new Error("Cloud sync is not configured (missing cloud.url or syncToken)");
       }
 
-      // 1. Federated workspace registry scan
-      const registry = await this.#runRegistryScan();
-
-      // 2. Multi-account GitHub issue poll (tokens live only in memory per cycle)
-      const hadExistingCursors = Object.keys(this.#cursorStore.getAllCursors()).length > 0;
-      const transport = this.#transportOverride ?? new GhCliTransport();
-      const poller = new IssuePoller({
-        transport,
-        cursorStore: this.#cursorStore,
-        autoClosePolicy: "report-only",
-      });
-      const pollResult = await poller.poll();
-      const polledIssues = pollResult.issues.length;
-      if (pollResult.accountsPolled.length > 0 || polledIssues > 0) {
-        writeCachedGitHubIssues(
-          pollResult.issues,
-          pollResult.accountsPolled,
-          ranAt,
-          this.#configPath,
-          hadExistingCursors
-        );
-      }
-
-      // 3. Merge local plan-hub tasks + polled GitHub issues & workspaces
-      const taskMap = new Map<string, SyncTaskMutation>();
-      const workspaceMap = new Map<string, SyncWorkspaceMutation>();
-
-      for (const entry of registry.entries) {
-        const fp = sha16(entry.path);
-        workspaceMap.set(fp, {
-          fingerprint: fp,
-          updatedAt: ranAt,
-          payload: {
-            name: entry.name,
-            kind: entry.kind,
-            planIds: entry.planIds,
-            gitRepoCount: entry.gitRepoCount,
-            githubAccounts: entry.githubAccounts ?? [],
-          },
-        });
-
-        if (entry.planIds.length > 0) {
-          try {
-            const local = await this.#collectFn(entry.path, { visibility, nowIso: ranAt });
-            for (const task of local.tasks) {
-              taskMap.set(task.urn, task);
-            }
-          } catch {
-            // Isolate unreadable workspaces so remaining workspaces still sync.
-          }
-        }
-      }
-
-      for (const ghTask of pollResult.tasks) {
-        taskMap.set(ghTask.urn, {
-          urn: ghTask.urn,
-          source: "github",
-          visibility,
-          updatedAt: ranAt,
-          payload: ghTask,
-        });
-      }
-
-      const tasks = [...taskMap.values()];
-      const workspaces = [...workspaceMap.values()];
-
+      let polledIssues = 0;
       let appliedTasks = 0;
       let appliedWorkspaces = 0;
+      let partialPollError: string | null = null;
 
-      for (let i = 0; i < Math.max(tasks.length, workspaces.length); i += this.#batchSize) {
-        const taskSlice = tasks.slice(i, i + this.#batchSize);
-        const wsSlice = workspaces.slice(i, i + this.#batchSize);
-        if (taskSlice.length === 0 && wsSlice.length === 0) break;
+      if (client) {
+        // 1. Federated workspace registry scan
+        const registry = await this.#runRegistryScan();
 
-        const pushRes = await client.push({
-          mutationId: `sched-${sha16(`${ranAt}:${i}:${taskSlice.length}:${wsSlice.length}`)}`,
-          actor: "taskos-sync-scheduler",
-          tasks: taskSlice,
-          workspaces: wsSlice,
+        // 2. Multi-account GitHub issue poll (tokens live only in memory per cycle)
+        const hadExistingCursors = Object.keys(this.#cursorStore.getAllCursors()).length > 0;
+        const transport = this.#transportOverride ?? new GhCliTransport();
+        const poller = new IssuePoller({
+          transport,
+          cursorStore: this.#cursorStore,
+          autoClosePolicy: "report-only",
         });
-        appliedTasks += pushRes.appliedTasks;
-        appliedWorkspaces += pushRes.appliedWorkspaces;
+        const pollResult = await poller.poll();
+        polledIssues = pollResult.issues.length;
+        if (pollResult.accountsPolled.length > 0 || polledIssues > 0) {
+          writeCachedGitHubIssues(
+            pollResult.issues,
+            pollResult.accountsPolled,
+            ranAt,
+            this.#configPath,
+            hadExistingCursors
+          );
+        }
+
+        // 3. Merge local plan-hub tasks + polled GitHub issues & workspaces
+        const taskMap = new Map<string, SyncTaskMutation>();
+        const workspaceMap = new Map<string, SyncWorkspaceMutation>();
+
+        for (const entry of registry.entries) {
+          const fp = sha16(entry.path);
+          workspaceMap.set(fp, {
+            fingerprint: fp,
+            updatedAt: ranAt,
+            payload: {
+              name: entry.name,
+              kind: entry.kind,
+              planIds: entry.planIds,
+              gitRepoCount: entry.gitRepoCount,
+              githubAccounts: entry.githubAccounts ?? [],
+            },
+          });
+
+          if (entry.planIds.length > 0) {
+            try {
+              const local = await this.#collectFn(entry.path, { visibility, nowIso: ranAt });
+              for (const task of local.tasks) {
+                taskMap.set(task.urn, task);
+              }
+            } catch {
+              // Isolate unreadable workspaces so remaining workspaces still sync.
+            }
+          }
+        }
+
+        for (const ghTask of pollResult.tasks) {
+          taskMap.set(ghTask.urn, {
+            urn: ghTask.urn,
+            source: "github",
+            visibility,
+            updatedAt: ranAt,
+            payload: ghTask,
+          });
+        }
+
+        const tasks = [...taskMap.values()];
+        const workspaces = [...workspaceMap.values()];
+
+        for (let i = 0; i < Math.max(tasks.length, workspaces.length); i += this.#batchSize) {
+          const taskSlice = tasks.slice(i, i + this.#batchSize);
+          const wsSlice = workspaces.slice(i, i + this.#batchSize);
+          if (taskSlice.length === 0 && wsSlice.length === 0) break;
+
+          const pushRes = await client.push({
+            mutationId: `sched-${sha16(`${ranAt}:${i}:${taskSlice.length}:${wsSlice.length}`)}`,
+            actor: "taskos-sync-scheduler",
+            tasks: taskSlice,
+            workspaces: wsSlice,
+          });
+          appliedTasks += pushRes.appliedTasks;
+          appliedWorkspaces += pushRes.appliedWorkspaces;
+        }
+
+        partialPollError =
+          pollResult.errors.length > 0
+            ? `GitHub poll partial error(s): ${pollResult.errors.map((e) => `${e.account}: ${e.error}`).join("; ")}`
+            : null;
       }
 
-      const partialPollError =
-        pollResult.errors.length > 0
-          ? `GitHub poll partial error(s): ${pollResult.errors.map((e) => `${e.account}: ${e.error}`).join("; ")}`
-          : null;
+      // 4. Optional ORM telemetry push & HITL escalation polling (non-blocking)
+      const ormBridgeResult = ormCfg ? await this.#runOrmBridgeTick(ormCfg, ranAt) : undefined;
 
-      this.#lastSuccessAt = ranAt;
-      this.#lastError = partialPollError;
+      const tickOk = client ? true : (ormBridgeResult?.ok ?? true);
+      const tickError = client
+        ? partialPollError
+        : (ormBridgeResult?.error ?? partialPollError);
+
+      if (tickOk) {
+        this.#lastSuccessAt = ranAt;
+      }
+      this.#lastError = tickError;
       this.#lastSyncedTasks = appliedTasks;
       this.#lastSyncedWorkspaces = appliedWorkspaces;
       this.#lastPolledIssues = polledIssues;
       this.#isRunning = false;
 
       const result: TaskosSyncSchedulerTickResult = {
-        ok: true,
+        ok: tickOk,
         ranAt,
         syncedTasks: appliedTasks,
         syncedWorkspaces: appliedWorkspaces,
         polledIssues,
-        error: partialPollError,
+        error: tickError,
         status: this.getStatus(),
+        ...(ormBridgeResult ? { ormBridge: ormBridgeResult } : {}),
       };
       await this.#onTick?.(result);
       return result;
@@ -429,6 +515,144 @@ export class TaskosSyncScheduler {
       syncToken: cloud.syncToken,
       readToken: cloud.readToken,
     });
+  }
+
+  #readRawOrmConfig(): RawOrmConfigSection | null {
+    if (!existsSync(this.#configPath)) {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(readFileSync(this.#configPath, "utf8")) as { orm?: RawOrmConfigSection };
+      if (!parsed || typeof parsed !== "object" || !parsed.orm || typeof parsed.orm !== "object") {
+        return null;
+      }
+      return parsed.orm;
+    } catch {
+      return null;
+    }
+  }
+
+  #resolveOrmBridgeConfig(
+    cloud: ReturnType<typeof loadTaskosConfig>["cloud"]
+  ): ResolvedOrmBridgeConfig | null {
+    const override = this.#ormBridgeOverride;
+    if (override?.enabled === false) {
+      return null;
+    }
+
+    const rawOrm = this.#readRawOrmConfig();
+    const isOptedIn = Boolean(override) || rawOrm?.enabled === true;
+    if (!isOptedIn) {
+      return null;
+    }
+
+    const nonEmpty = (val: string | undefined): string | undefined => {
+      const trimmed = val?.trim();
+      return trimmed && trimmed.length > 0 ? trimmed : undefined;
+    };
+
+    const projectCode =
+      nonEmpty(override?.projectCode) ??
+      nonEmpty(override?.planId) ??
+      nonEmpty(rawOrm?.projectCode) ??
+      nonEmpty(rawOrm?.planId) ??
+      "";
+    const baseUrl =
+      nonEmpty(override?.baseUrl) ??
+      nonEmpty(rawOrm?.baseUrl) ??
+      nonEmpty(rawOrm?.url) ??
+      nonEmpty(cloud?.url) ??
+      "";
+
+    if (!projectCode || !baseUrl) {
+      return null;
+    }
+
+    const tokenEnvName = nonEmpty(rawOrm?.tokenEnv);
+    const configToken =
+      (tokenEnvName ? nonEmpty(process.env[tokenEnvName]) : undefined) ?? nonEmpty(rawOrm?.token);
+    const headers =
+      override?.headers ?? (configToken ? { authorization: `Bearer ${configToken}` } : undefined);
+
+    return {
+      baseUrl,
+      projectCode,
+      headers,
+      fetchFn: override?.fetchFn,
+      store: override?.store,
+      collectTelemetryEvents: override?.collectTelemetryEvents,
+      knownSecrets: override?.knownSecrets,
+      onEscalationsApplied: override?.onEscalationsApplied,
+    };
+  }
+
+  async #runOrmBridgeTick(
+    ormCfg: ResolvedOrmBridgeConfig,
+    ranAt: string
+  ): Promise<OrmBridgeTickResult> {
+    let pushedTelemetry = 0;
+    let appliedEscalations = 0;
+    const errors: string[] = [];
+
+    if (ormCfg.collectTelemetryEvents) {
+      try {
+        const events = await ormCfg.collectTelemetryEvents();
+        if (events.length > 0) {
+          const res = await postProjectTelemetry(ormCfg.projectCode, events, {
+            baseUrl: ormCfg.baseUrl,
+            headers: ormCfg.headers,
+            fetchFn: ormCfg.fetchFn,
+            knownSecrets: ormCfg.knownSecrets,
+          });
+          if (res.ok) {
+            pushedTelemetry = events.length;
+          } else {
+            errors.push(`ORM telemetry POST failed with HTTP ${res.status}`);
+          }
+        }
+      } catch (err) {
+        errors.push((err as Error)?.message ?? String(err));
+      }
+    }
+
+    try {
+      const board = await fetchProjectBoardSnapshot(ormCfg.projectCode, {
+        baseUrl: ormCfg.baseUrl,
+        headers: ormCfg.headers,
+        fetchFn: ormCfg.fetchFn,
+      });
+      if (board && board.escalations.length > 0 && ormCfg.store) {
+        const applied = applyEscalationResolutionsToBrain(
+          ormCfg.store,
+          ormCfg.projectCode,
+          board.escalations
+        );
+        appliedEscalations = applied.applied;
+        if (applied.applied > 0 && ormCfg.onEscalationsApplied) {
+          await ormCfg.onEscalationsApplied(applied.resolutions);
+        }
+      }
+    } catch (err) {
+      errors.push((err as Error)?.message ?? String(err));
+    }
+
+    const ormError = errors.length > 0 ? errors.join("; ") : null;
+    this.#ormBridgeStatus = {
+      enabled: true,
+      projectCode: ormCfg.projectCode,
+      lastRunAt: ranAt,
+      lastSuccessAt: ormError ? this.#ormBridgeStatus?.lastSuccessAt ?? null : ranAt,
+      lastError: ormError,
+      lastPushedTelemetry: pushedTelemetry,
+      lastAppliedEscalations: appliedEscalations,
+    };
+
+    return {
+      ok: ormError === null,
+      pushedTelemetry,
+      appliedEscalations,
+      error: ormError,
+    };
   }
 
   async #runRegistryScan(): Promise<WorkspaceRegistry> {

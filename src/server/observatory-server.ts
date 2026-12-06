@@ -5,8 +5,10 @@
  * `/healthz`, and the UI.
  */
 
+import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { BrainStorageDriver } from "../brain/storage.js";
 import { collectObservatorySnapshot } from "./discovery.js";
@@ -16,12 +18,14 @@ import {
   type FederatedSnapshotFilter,
 } from "./discovery-snapshot.js";
 import { handleMcpRequest } from "../mcp/http-server.js";
-import { buildDelta } from "./observatory-delta.js";
+import { buildAllDeltas } from "./observatory-delta.js";
 import { createObservatoryEventBus } from "./observatory-events.js";
 import type { ObservatorySnapshot } from "./discovery-types.js";
 import {
   HttpRequestError,
+  hasValidTaskOsToken,
   isLoopbackHostHeader,
+  isMutatingMethod,
   isSameOriginRequest,
   readJsonBody,
   sendJson,
@@ -36,12 +40,17 @@ import {
   handleAutomationStatus,
   handleCapabilities,
   handleHealth,
+  handleOrmSync,
   handlePolicy,
   handleReconciliation,
   handleSnapshot,
   handleStream,
 } from "./observatory-routes-core.js";
 import { createWatchdog } from "./watchdog.js";
+import { buildTelemetryStack } from "../adapters/telemetry.adapter.js";
+import { createWhatsAppAlertSinkSync } from "../adapters/whatsapp.adapter.js";
+import { loadWhatsAppConfig } from "../sync/config.js";
+import { recoverInterruptedMagpieJobsOnBoot } from "../swarm/magpie-jobs.js";
 import {
   handleGetRegistry,
   handleSelectRegistry,
@@ -51,12 +60,20 @@ import {
   handleAgentsSync,
   handleAiAnalyze,
   handleAiStatus,
+  handleEventsNotify,
   handleHeartbeat,
+  handleLeasesHandoff,
   handleLeasesReap,
 } from "./observatory-routes-agent.js";
 import { handleDetailRoute, handlePlanInit, handlePlanReindex } from "./observatory-routes-detail.js";
 import {
+  handleGetWhatsAppConfig,
+  handleSaveWhatsAppConfig,
+  handleWhatsAppTestSend,
+} from "./observatory-routes-whatsapp.js";
+import {
   handleSwarmAdd,
+  handleSwarmEscalate,
   handleSwarmJobCancel,
   handleSwarmJobs,
   handleSwarmKill,
@@ -107,11 +124,14 @@ export interface ObservatoryServerOptions {
   readonly cloudSchedulerIntervalMs?: number;
   readonly cloudSchedulerOptions?: Partial<TaskosSyncSchedulerOptions>;
   readonly mcpAllowWrite?: boolean;
+  readonly observatoryToken?: string;
+  readonly tokenFilePath?: string | null;
 }
 
 export interface ObservatoryServerHandle {
   readonly port: number;
   readonly url: string;
+  readonly observatoryToken: string;
   readonly broadcast: () => Promise<void>;
   readonly close: () => Promise<void>;
 }
@@ -500,7 +520,15 @@ function buildRoutes(configPath: string, mcpAllowWrite: boolean): ReadonlyMap<st
     ],
     ["GET /api/artifacts", async (_req, res, url, ctx) => handleArtifacts(url, res, ctx.state)],
     ["GET /api/reconciliation", async (_req, res, url, ctx) => handleReconciliation(url, res, ctx.state)],
-    ["GET /api/stream", async (req, res, _url, ctx) => handleStream(req, res, ctx.state, ctx.sseClients)],
+    ["POST /api/orm/sync", async (req, res, _url, ctx) => handleOrmSync(req, res, ctx)],
+    [
+      "GET /api/stream",
+      async (req, res, _url, ctx) =>
+        handleStream(req, res, ctx.state, ctx.sseClients, {
+          sseFilters: ctx.sseFilters,
+          collectFederated: ctx.collectFederated,
+        }),
+    ],
     ["GET /api/registry", (_req, res, _url, ctx) => handleGetRegistry(res, ctx.state)],
     [
       "GET /api/registry/config",
@@ -526,6 +554,8 @@ function buildRoutes(configPath: string, mcpAllowWrite: boolean): ReadonlyMap<st
     ["POST /api/ai/analyze", async (req, res, _url, ctx) => handleAiAnalyze(req, res, ctx.state)],
     ["POST /api/heartbeat", async (req, res, _url, ctx) => handleHeartbeat(req, res, ctx.state, ctx.broadcast)],
     ["POST /api/leases/reap", async (req, res, _url, ctx) => handleLeasesReap(req, res, ctx.state, ctx.broadcast)],
+    ["POST /api/leases/handoff", async (req, res, _url, ctx) => handleLeasesHandoff(req, res, ctx.state, ctx.broadcast)],
+    ["POST /api/events/notify", async (req, res, _url, ctx) => handleEventsNotify(req, res, ctx.state, ctx.broadcast)],
     ["POST /api/agents/sync", async (req, res, _url, ctx) => handleAgentsSync(req, res, ctx.state, ctx.broadcast)],
     ["GET /api/swarm", (_req, res, _url, ctx) => handleSwarmSnapshot(res, ctx.state)],
     ["GET /api/swarm/jobs", (_req, res, url) => handleSwarmJobs(url, res)],
@@ -534,6 +564,7 @@ function buildRoutes(configPath: string, mcpAllowWrite: boolean): ReadonlyMap<st
     ["POST /api/swarm/add", async (req, res, _url, ctx) => handleSwarmAdd(req, res, ctx.state, ctx.broadcast)],
     ["POST /api/swarm/post", async (req, res, _url, ctx) => handleSwarmPost(req, res, ctx.state, ctx.broadcast)],
     ["POST /api/swarm/monitor", async (_req, res, _url, ctx) => handleSwarmMonitor(res, ctx.state, ctx.broadcast)],
+    ["POST /api/swarm/escalate", async (req, res, _url, ctx) => handleSwarmEscalate(req, res, ctx.state, ctx.broadcast)],
     ["POST /api/swarm/kill", async (req, res, _url, ctx) => handleSwarmKill(req, res, ctx.state, ctx.broadcast)],
     ["GET /api/mesh", async (_req, res, url) => handleMeshSnapshot(url, res)],
     ["GET /api/mesh/push-targets", async (_req, res, url) => handleMeshPushTargets(url, res)],
@@ -542,6 +573,9 @@ function buildRoutes(configPath: string, mcpAllowWrite: boolean): ReadonlyMap<st
     ["POST /api/mesh/push-register", async (req, res) => handleMeshPushRegister(req, res)],
     ["POST /api/mesh/push-unregister", async (req, res) => handleMeshPushUnregister(req, res)],
     ["POST /api/plans/init", async (req, res, _url, ctx) => handlePlanInit(req, res, ctx.state, ctx.broadcast)],
+    ["GET /api/whatsapp/config", (_req, res) => handleGetWhatsAppConfig(res)],
+    ["POST /api/whatsapp/config", async (req, res) => handleSaveWhatsAppConfig(req, res)],
+    ["POST /api/whatsapp/test-send", async (req, res) => handleWhatsAppTestSend(req, res)],
   ]);
   return routes;
 }
@@ -576,39 +610,91 @@ function safeWriteSse(sseClients: Set<ServerResponse>, frame: string): void {
 
 function buildBroadcast(
   state: MutableServerState,
-  sseClients: Set<ServerResponse>
+  sseClients: Set<ServerResponse>,
+  sseFilters: Map<ServerResponse, FederatedSnapshotFilter | undefined>,
+  collectFederated: (filter?: FederatedSnapshotFilter) => Promise<ObservatorySnapshot>
 ): { broadcast: () => Promise<void>; resetDelta: () => void } {
-  let lastSnapshot: ObservatorySnapshot | null = null;
+  let lastLocalSnapshot: ObservatorySnapshot | null = null;
+  const lastFederatedByKey = new Map<string, ObservatorySnapshot>();
   let tick = 0;
-  let inFlight = false;
+  let broadcastTail: Promise<void> = Promise.resolve();
   const SNAPSHOT_EVERY_TICKS = 15;
 
-  const broadcast = async (): Promise<void> => {
-    if (sseClients.size === 0 || inFlight) return;
-    inFlight = true;
-    try {
-      const snap = await collectObservatorySnapshot(state.store, state.repoRoot);
-      tick += 1;
-
-      const delta = buildDelta(lastSnapshot, snap);
-      if (delta) {
-        safeWriteSse(sseClients, `event: task.update\ndata: ${JSON.stringify(delta)}\n\n`);
-      }
-
-      if (lastSnapshot === null || tick % SNAPSHOT_EVERY_TICKS === 0) {
-        safeWriteSse(sseClients, `event: snapshot\ndata: ${JSON.stringify(snap)}\n\n`);
-      }
-
-      lastSnapshot = snap;
-    } finally {
-      inFlight = false;
+  const emitFrames = (
+    clients: Set<ServerResponse>,
+    previous: ObservatorySnapshot | null,
+    next: ObservatorySnapshot,
+    emitSnapshot: boolean
+  ) => {
+    const frames = buildAllDeltas(previous, next);
+    for (const frame of frames) {
+      safeWriteSse(clients, `event: ${frame.event}\ndata: ${JSON.stringify(frame)}\n\n`);
     }
+    if (emitSnapshot) {
+      safeWriteSse(clients, `event: snapshot\ndata: ${JSON.stringify(next)}\n\n`);
+    }
+  };
+
+  const runBroadcast = async (): Promise<void> => {
+    if (sseClients.size === 0) return;
+    tick += 1;
+      const localClients = new Set<ServerResponse>();
+      const fedGroups = new Map<
+        string,
+        { filter: FederatedSnapshotFilter | undefined; clients: Set<ServerResponse> }
+      >();
+
+      for (const client of [...sseClients]) {
+        if (client.writableEnded || client.destroyed) {
+          sseClients.delete(client);
+          sseFilters.delete(client);
+          continue;
+        }
+        if (sseFilters.has(client)) {
+          const filter = sseFilters.get(client);
+          const key = JSON.stringify(filter ?? {});
+          const group = fedGroups.get(key) ?? { filter, clients: new Set<ServerResponse>() };
+          group.clients.add(client);
+          fedGroups.set(key, group);
+        } else {
+          localClients.add(client);
+        }
+      }
+
+      if (localClients.size > 0) {
+        const snap = await collectObservatorySnapshot(state.store, state.repoRoot);
+        emitFrames(
+          localClients,
+          lastLocalSnapshot,
+          snap,
+          lastLocalSnapshot === null || tick % SNAPSHOT_EVERY_TICKS === 0
+        );
+        lastLocalSnapshot = snap;
+      }
+
+      for (const [key, group] of fedGroups) {
+        const fedSnap = await collectFederated(group.filter);
+        const prevFed = lastFederatedByKey.get(key) ?? null;
+        emitFrames(
+          group.clients,
+          prevFed,
+          fedSnap,
+          prevFed === null || tick % SNAPSHOT_EVERY_TICKS === 0
+        );
+        lastFederatedByKey.set(key, fedSnap);
+      }
+  };
+
+  const broadcast = (): Promise<void> => {
+    broadcastTail = broadcastTail.then(runBroadcast, runBroadcast);
+    return broadcastTail;
   };
 
   return {
     broadcast,
     resetDelta: () => {
-      lastSnapshot = null;
+      lastLocalSnapshot = null;
+      lastFederatedByKey.clear();
       tick = 0;
     },
   };
@@ -660,9 +746,13 @@ async function dispatchRequest(
   const path = url.pathname;
   const method = (req.method ?? "GET").toUpperCase();
 
-  if (method === "POST") {
+  if (isMutatingMethod(method)) {
     if (!isSameOriginRequest(req)) {
       sendJson(res, 403, { error: "CROSS_ORIGIN_FORBIDDEN" });
+      return;
+    }
+    if (!hasValidTaskOsToken(req, ctx.authToken)) {
+      sendJson(res, 401, { error: "UNAUTHORIZED" });
       return;
     }
     const contentType = String(req.headers["content-type"] ?? "").toLowerCase();
@@ -681,7 +771,7 @@ async function dispatchRequest(
 
   if (method === "GET" && (await handleDetailRoute(path, req, res, ctx.state))) return;
   if (method === "GET") {
-    serveStaticUi(path, res, ctx.uiDistDir);
+    serveStaticUi(path, res, ctx.uiDistDir, ctx.authToken);
     return;
   }
 
@@ -716,6 +806,18 @@ function removeOwnPidFile(pidFilePath: string): void {
   }
 }
 
+function writeObservatoryTokenFile(tokenFilePath: string, token: string): void {
+  mkdirSync(dirname(tokenFilePath), { recursive: true });
+  writeFileSync(tokenFilePath, `${token}\n`, { encoding: "utf8", mode: 0o600 });
+  if (process.platform !== "win32") {
+    try {
+      chmodSync(tokenFilePath, 0o600);
+    } catch {
+      // Best-effort POSIX permission hardening.
+    }
+  }
+}
+
 export async function startObservatoryServer(
   options: ObservatoryServerOptions
 ): Promise<ObservatoryServerHandle> {
@@ -723,14 +825,74 @@ export async function startObservatoryServer(
   const requestedPort = options.port ?? 4550;
   const uiDistDir = options.uiDistDir ?? join(process.cwd(), "ui", "dist");
   const configPath = options.configPath ?? defaultConfigPath();
+  const authToken = options.observatoryToken ?? randomBytes(32).toString("hex");
+  const isTestEnv = process.env.NODE_ENV === "test" || process.env.VITEST === "true";
+  const resolvedTokenFilePath =
+    options.tokenFilePath === null
+      ? null
+      : options.tokenFilePath ?? (isTestEnv ? null : join(homedir(), ".plan-taskos", "observatory.token"));
+  if (resolvedTokenFilePath) {
+    writeObservatoryTokenFile(resolvedTokenFilePath, authToken);
+  }
   const routes = buildRoutes(configPath, options.mcpAllowWrite ?? false);
   const sseClients = new Set<ServerResponse>();
+  const sseFilters = new Map<ServerResponse, FederatedSnapshotFilter | undefined>();
   const state = buildState(options);
-  const { broadcast, resetDelta } = buildBroadcast(state, sseClients);
+  const collectFederated = async (filter?: FederatedSnapshotFilter): Promise<ObservatorySnapshot> => {
+    const snap = await collectFederatedSnapshot({
+      registry: state.registry,
+      registryPath: options.registryPath,
+      activeRepoRoot: state.repoRoot,
+      activeStore: state.store,
+      filter,
+    });
+    const cachedGithub = readCachedGitHubIssues(configPath);
+    return mergeCachedGithubIssues(snap, cachedGithub, filter);
+  };
+  try {
+    const hasMagpieJobs = state.store.get(
+      "SELECT 1 AS hit FROM sqlite_master WHERE type = 'table' AND name = 'magpie_jobs';"
+    ) as { hit?: number } | undefined;
+    if (hasMagpieJobs?.hit) {
+      recoverInterruptedMagpieJobsOnBoot(state.store);
+    }
+  } catch {
+    // Non-fatal: magpie_jobs recovery is best-effort on startup.
+  }
+
+  let waAlertSink = null;
+  if (!isTestEnv) {
+    try {
+      const waCfg = loadWhatsAppConfig({ configPath });
+      if (waCfg.enabled && waCfg.configured) {
+        waAlertSink = createWhatsAppAlertSinkSync({
+          authDir: waCfg.authDir,
+          phoneNumber: waCfg.phoneNumber,
+          targetJid: waCfg.targetJid,
+        });
+      }
+    } catch {
+      waAlertSink = null;
+    }
+  }
+  const fallbackWebhookUrl = process.env.TASKOS_ALERT_WEBHOOK_URL?.trim() || undefined;
+  const telemetrySink = buildTelemetryStack({
+    alertSink: waAlertSink,
+    alertOptions: {
+      entityCooldownMs: 300_000,
+      rateWindowMs: 60_000,
+      maxAlertsPerWindow: 5,
+      fallbackWebhookUrl,
+    },
+  });
+
+  const { broadcast, resetDelta } = buildBroadcast(state, sseClients, sseFilters, collectFederated);
   const watchdog = createWatchdog({
     getStore: () => state.store,
     getRepoRoot: () => state.repoRoot,
     onMutated: broadcast,
+    telemetrySink,
+    skipMeshPush: isTestEnv,
   });
 
   let cloudConfigured = false;
@@ -780,10 +942,14 @@ export async function startObservatoryServer(
   const ctx: RouteContext = {
     state,
     sseClients,
+    sseFilters,
+    collectFederated,
     broadcast,
     resetDelta,
     registryPath: options.registryPath,
+    configPath,
     uiDistDir,
+    authToken,
     getWatchdogStatus: watchdog.getStatus,
     runWatchdogNow: () => watchdog.runOnce(),
     getSchedulerStatus: () => cloudScheduler?.getStatus() ?? defaultDisabledStatus,
@@ -803,11 +969,16 @@ export async function startObservatoryServer(
   const port = typeof addr === "object" && addr ? addr.port : requestedPort;
   if (options.pidFilePath) writePidFile(options.pidFilePath, port, host, state.repoRoot);
 
-  const eventBus = createObservatoryEventBus(state.repoRoot, () => {
-    void broadcast().catch(() => {
-      // Prevent transient collection failures from crashing the Observatory server.
-    });
-  });
+  const eventBus = createObservatoryEventBus(
+    state.repoRoot,
+    () => {
+      void broadcast().catch(() => {
+        // Prevent transient collection failures from crashing the Observatory server.
+      });
+    },
+    150,
+    state.store
+  );
 
   const pollTimer = setInterval(() => {
     void broadcast().catch(() => {
@@ -818,6 +989,7 @@ export async function startObservatoryServer(
   return {
     port,
     url: `http://${host}:${port}`,
+    observatoryToken: authToken,
     broadcast,
     close: async () => {
       cloudScheduler?.stop();

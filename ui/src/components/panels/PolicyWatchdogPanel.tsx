@@ -5,6 +5,7 @@ import { Panel } from "@moonwitness/ui/components/panel";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
 import { SkeletonRows } from "../ChangePulse";
 import { BoundaryRuleIcon } from "../CrayonIcons";
+import { taskOsFetch } from "../../app-actions";
 
 interface WorkspacePolicyDto {
   readonly leaseTtlSec: number;
@@ -84,7 +85,7 @@ export function PolicyWatchdogPanel() {
     setTickMessage(null);
     setError(null);
     try {
-      const res = await fetch("/api/automation/run", {
+      const res = await taskOsFetch("/api/automation/run", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: "{}",

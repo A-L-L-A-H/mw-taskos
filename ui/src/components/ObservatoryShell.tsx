@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import { PageHeader } from "@moonwitness/ui/components/page-header";
 import { Progress } from "@moonwitness/ui/components/progress";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@moonwitness/ui/components/tabs";
+import { Tabs } from "@moonwitness/ui/components/tabs";
 import crayonLockupDarkUrl from "@moonwitness/assets/illustrations/crayon-pack/brand/crayon-lockup-dark.webp";
 import crayonLockupLightUrl from "@moonwitness/assets/illustrations/crayon-pack/brand/crayon-lockup-light.webp";
 import emptySketchbookUrl from "@moonwitness/assets/illustrations/crayon-pack/states/state-empty-sketchbook.webp";
@@ -11,34 +11,20 @@ import doodleStarUrl from "@moonwitness/assets/materials/doodle-star.svg";
 import { CrayonMark } from "./CrayonIcons";
 import { CrayonTour } from "./CrayonTour";
 import { QuickPlanInitForm } from "./QuickPlanInitForm";
+import type { InlineActionTarget, InlineFlowAction } from "../app-actions";
 import type {
   AiProviderStatus,
-  DagNodeSnapshot,
   ObservatoryPlanSnapshot,
   ObservatorySnapshot,
+  OrmSyncBadgeState,
   SchedulerStatus,
   WorkspaceRegistryEntry,
 } from "../types";
-import { ActionFeedback, ErrorState, FetchStatus, NextActionBar, useFocusMode, useGlobalState } from "./ActionFeedback";
-import { CommandView } from "./views/CommandView";
-import { FlowBoard } from "./views/FlowBoard";
-import { LiveTicker } from "./views/LiveTicker";
+import { ErrorState, FetchStatus, NextActionBar } from "./ActionFeedback";
 import { SkeletonRows } from "./ChangePulse";
+import { LiveTicker } from "./views/LiveTicker";
 import { diffSnapshot, type SnapshotDiff } from "../lib/snapshotDiff";
 import "../styles/motion.css";
-import { TimelineView } from "./views/TimelineView";
-import { IntelligenceView } from "./views/IntelligenceView";
-import { ProofsAndConnectView } from "./views/ProofsAndConnectView";
-import { SwarmView } from "./views/SwarmView";
-import { RadarView } from "./views/RadarView";
-import { WorkGraphView } from "./views/WorkGraphView";
-import { OperationsView } from "./views/OperationsView";
-import { ReconciliationView } from "./views/ReconciliationView";
-import { ProofChainView } from "./views/ProofChainView";
-import { WorkspaceAtlasView } from "./views/WorkspaceAtlasView";
-import { MemoryExplorerView } from "./views/MemoryExplorerView";
-import { GovernanceView } from "./views/GovernanceView";
-import { FocusModeView } from "./views/FocusModeView";
 import {
   aggregatePlans,
   buildHeaderFacets,
@@ -46,11 +32,13 @@ import {
   selectedPlanOf,
 } from "./observatory-shell/aggregate";
 import {
+  type LegacyTabId,
   type TabId,
   type ThemeMode,
   type SkinDensity,
   type SseState,
   ALL_VALUE,
+  resolveTabAlias,
 } from "./observatory-shell/constants";
 import { CommandPalette } from "./CommandPalette";
 import { TaskDrawer } from "./command-view/TaskDrawer";
@@ -114,10 +102,12 @@ export function ObservatoryShell(props: {
   aiStatus: AiProviderStatus | null;
   schedulerStatus?: SchedulerStatus | null;
   schedulerBusy?: boolean;
+  ormSyncStatus?: OrmSyncBadgeState;
   selectedWorkspace: string;
   selectedPlan: string;
   selectedGithubAccount?: string;
   tab: TabId;
+  initialSubmode?: string;
   inspectedTaskCode?: string | null;
   busy: boolean;
   mode: ThemeMode;
@@ -128,13 +118,19 @@ export function ObservatoryShell(props: {
   onPlanChange: (value: string) => void;
   onGithubAccountChange?: (account: string) => void;
   onTriggerSchedulerSync?: () => void;
-  onTabChange: (value: TabId) => void;
+  onTabChange: (value: TabId | LegacyTabId) => void;
   onInspectTaskCode?: (taskCode: string | null) => void;
   onModeChange: (mode: ThemeMode) => void;
   onDensityChange: (density: SkinDensity) => void;
   onScanOs: () => void;
   onReindex: () => void;
   onReap: (taskUrn?: string) => void;
+  onInlineAction?: (action: InlineFlowAction, target: InlineActionTarget) => void;
+  onOrmSync?: (
+    mode: "check" | "apply" | "pull",
+    planId?: string,
+  ) => Promise<{ ok: boolean; data?: unknown; error?: string }>;
+  onNotify?: (event?: string, source?: string) => void;
   onRetrySnapshot: () => void;
   onRetryRegistry: () => void;
   onRetryAi: () => void;
@@ -164,10 +160,12 @@ export function ObservatoryShell(props: {
     aiStatus,
     schedulerStatus,
     schedulerBusy,
+    ormSyncStatus,
     selectedWorkspace,
     selectedPlan,
     selectedGithubAccount,
     tab,
+    initialSubmode,
     inspectedTaskCode: propInspectedTaskCode,
     busy,
     mode,
@@ -187,6 +185,8 @@ export function ObservatoryShell(props: {
     onScanOs,
     onReindex,
     onReap,
+    onInlineAction,
+    onOrmSync,
     onRetrySnapshot,
     onRetryRegistry,
     onRetryAi,
@@ -361,11 +361,11 @@ export function ObservatoryShell(props: {
           </Button>
           <Button
             size="sm"
-            variant={tab === "riot" ? "magenta" : "outline"}
-            onClick={() => onTabChange(tab === "riot" ? "flow" : "riot")}
-            title="Buka Activity View ala Persona-5"
+            variant="outline"
+            onClick={() => onTabChange("riot")}
+            title="Buka Riot Stage di Flow Studio"
           >
-            {tab === "riot" ? "Activity View: ON" : "Activity View"}
+            Riot Stage
           </Button>
         </div>
       </div>
@@ -379,7 +379,7 @@ export function ObservatoryShell(props: {
         />
       )}
 
-      {!focusMode && tab !== "riot" && (
+      {!focusMode && (
         <>
           <div className="obs-page-header-wrap">
             <div className="obs-brand-strip">
@@ -441,32 +441,32 @@ export function ObservatoryShell(props: {
         </>
       )}
 
-      {tab !== "riot" && (
-        <NextActionBar
-          nextAction={nextAction}
-          onInspect={onInspect}
-          onClaim={onClaim}
-          onVerify={onVerify}
-          onRecover={onRecover}
-        />
+      <NextActionBar
+        nextAction={nextAction}
+        onInspect={onInspect}
+        onClaim={onClaim}
+        onVerify={onVerify}
+        onRecover={onRecover}
+      />
+
+      <HealthAndMetrics
+        snapshot={snapshot}
+        workspaces={workspaces}
+        activePlan={activePlan}
+        selectedPlan={selectedPlan}
+        activeSwarmMembers={activeSwarmMembers}
+        onlineServices={onlineServices}
+        sseState={sseState}
+        lastSnapshotTime={lastSnapshotTime}
+        ormSyncStatus={ormSyncStatus}
+        onNavigateTab={onTabChange}
+      />
+
+      {!focusMode && (
+        <LiveTicker events={snapshot?.timeline ?? []} onSelectTaskCode={setInspectedTaskCode} />
       )}
 
-      {!focusMode && tab !== "riot" && (
-        <>
-          <HealthAndMetrics
-            snapshot={snapshot}
-            workspaces={workspaces}
-            activePlan={activePlan}
-            selectedPlan={selectedPlan}
-            activeSwarmMembers={activeSwarmMembers}
-            onlineServices={onlineServices}
-          />
-
-          <LiveTicker events={snapshot?.timeline ?? []} onSelectTaskCode={setInspectedTaskCode} />
-        </>
-      )}
-
-      {snapshot && plans.length === 0 && tab !== "riot" && (
+      {snapshot && plans.length === 0 && (
         <section
           aria-label="Empty Plan State"
           style={{
@@ -525,7 +525,7 @@ export function ObservatoryShell(props: {
         </section>
       )}
 
-      {activePlan && tab !== "riot" && (
+      {activePlan && (
         <div style={{ marginBottom: "1rem" }}>
           <Progress
             value={activePlan.done}
@@ -542,6 +542,10 @@ export function ObservatoryShell(props: {
         <div style={{ marginBottom: "1rem" }}>
           <TaskDrawer
             task={inspectedTask}
+            leases={snapshot?.leases ?? []}
+            swarmMembers={snapshot?.swarm.members ?? []}
+            busy={busy}
+            onAction={onInlineAction}
             onClose={() => setInspectedTaskCode(null)}
             onJumpToWorkGraph={() => onTabChange("workgraph")}
           />
@@ -549,8 +553,19 @@ export function ObservatoryShell(props: {
       )}
 
       <main id="obs-main-content">
-        <Tabs value={tab} onValueChange={(val) => onTabChange(val as TabId)} className="obs-tabs-container">
-          <TabNav activeSwarmMembers={activeSwarmMembers} />
+        {snapshot === null && (
+          <div style={{ marginBottom: "1rem" }}>
+            <SkeletonRows rows={4} label="Membuka buku gambar..." />
+          </div>
+        )}
+        <Tabs value={tab} onValueChange={(val) => onTabChange(resolveTabAlias(val))} className="obs-tabs-container">
+          <TabNav
+            activeSwarmMembers={activeSwarmMembers}
+            activeLeases={snapshot?.health.activeLeases ?? snapshot?.leases.length ?? 0}
+            escalationCount={
+              (snapshot?.escalations?.length ?? 0) + (snapshot?.swarm.stalledMembers.length ?? 0)
+            }
+          />
           <TabPanels
             views={{
               snapshot,
@@ -558,6 +573,7 @@ export function ObservatoryShell(props: {
               aiStatus,
               schedulerStatus,
               schedulerBusy,
+              ormSyncStatus,
               selectedWorkspace,
               selectedPlan,
               selectedGithubAccount,
@@ -566,9 +582,14 @@ export function ObservatoryShell(props: {
               cycles,
               criticalPathIds,
               changedTaskCodes: diff?.changedTaskCodes,
+              inspectedTaskCode,
+              initialSubmode,
+              busy,
               focusMode,
               sseState,
               onReap,
+              onInlineAction,
+              onOrmSync,
               onRefreshSnapshot,
               onRefreshRegistry,
               onToggleFocusMode,

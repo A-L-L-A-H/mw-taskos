@@ -12,8 +12,13 @@ import { discoverPlans } from "../core/loader.js";
 import { buildWorkGraphDag, selectDisjointFrontier } from "../core/dag.js";
 import { parseWorkUrn } from "../core/urn.js";
 import type { LoadedPlanBundle, PlanTaskIR } from "../core/types.js";
-import { listActiveLeases, type ActiveLease } from "../runner/lease-manager.js";
-import { listRecentHeartbeats, type HeartbeatRecord } from "../cli-ops.js";
+import {
+  listActiveLeases,
+  listStaleAndReapedLeases,
+  type ActiveLease,
+  type StaleLeaseRecord,
+} from "../runner/lease-manager.js";
+import { listLatestHeartbeatsPerSession, type HeartbeatRecord } from "../cli-ops.js";
 import {
   collectAgentTelemetry,
   detectAgentEcosystem,
@@ -187,7 +192,11 @@ async function collectSnapshotWithHost(
   store: BrainStorageDriver,
   repoRoot: string,
   host?: HostDiscoveryContext
-): Promise<{ snapshot: ObservatorySnapshot; bundles: readonly LoadedPlanBundle[] }> {
+): Promise<{
+  snapshot: ObservatorySnapshot;
+  bundles: readonly LoadedPlanBundle[];
+  staleLeaseRecords: readonly StaleLeaseRecord[];
+}> {
   const [bundles, leases, services, detectedAgents, repos] = await Promise.all([
     discoverPlans(repoRoot),
     listActiveLeases(store),
@@ -197,7 +206,7 @@ async function collectSnapshotWithHost(
   ]);
 
   const plans: ObservatoryPlanSnapshot[] = bundles.map(buildPlanSnapshot);
-  const heartbeats = listRecentHeartbeats(store, 25);
+  const heartbeats = listLatestHeartbeatsPerSession(store, 50);
   const proofs = store.all(
     "SELECT task_code, plan_id, envelope_sha256, recorded_at " +
       "FROM proof_ledger ORDER BY recorded_at DESC LIMIT 25;"
@@ -218,11 +227,12 @@ async function collectSnapshotWithHost(
   const agentSessions = telemetry.sessions;
   const swarm = getSwarmSnapshot(store);
 
-  const staleLeaseCount = leases.filter((lease) => Date.parse(lease.expiresAt) <= Date.now()).length;
+  const staleLeaseRecords = listStaleAndReapedLeases(store);
+  const staleLeaseCount = staleLeaseRecords.length;
   const health = buildHealth(plans, leases.length, staleLeaseCount, repos, services, proofs.length);
   const artifacts = await collectArtifacts(repoRoot);
   const timeline = buildTimeline(heartbeats, leases, proofs, artifacts);
-  const nextAction = deriveNextAction(plans, leases, services, repos, proofs.length);
+  const nextAction = deriveNextAction(plans, leases, services, repos, proofs.length, staleLeaseRecords);
   const dag: DagSnapshot[] = bundles.map(buildDagSnapshot);
 
   const serviceSamples: ServiceSample[] = services.map((svc) => ({
@@ -249,6 +259,7 @@ async function collectSnapshotWithHost(
 
   return {
     bundles,
+    staleLeaseRecords,
     snapshot: {
       generatedAt: new Date().toISOString(),
       repoRoot,
@@ -687,14 +698,18 @@ function buildDeduplicatedHealth(
   leases: readonly ActiveLease[],
   repos: readonly WorkspaceRepoState[],
   services: readonly DiscoveredService[],
-  proofCount: number
+  proofCount: number,
+  staleLeaseRecords?: readonly StaleLeaseRecord[]
 ): ObservatoryHealthSummary {
   const readyTasks = tasks.filter(
     (task) => task.ready && task.status !== "done" && task.status !== "skipped"
   ).length;
   const blockedTasks = tasks.filter((task) => task.status === "blocked").length;
   const inProgressTasks = tasks.filter((task) => task.status === "in_progress").length;
-  const staleLeases = leases.filter((lease) => Date.parse(lease.expiresAt) <= Date.now()).length;
+  const staleLeases =
+    staleLeaseRecords !== undefined
+      ? staleLeaseRecords.length
+      : leases.filter((lease) => Date.parse(lease.expiresAt) <= Date.now()).length;
 
   return {
     readyTasks,
@@ -761,6 +776,7 @@ export async function collectFederatedSnapshot(
   const mergedPlans: FederatedPlanSnapshot[] = [];
   const rawTaskOccurrences: RawTaskOccurrence[] = [];
   const mergedLeases: ActiveLease[] = [];
+  const mergedStaleLeases: StaleLeaseRecord[] = [];
   const mergedHeartbeats: HeartbeatRecord[] = [];
   const mergedProofs: ObservatoryProofRow[] = [];
   const mergedEpisodes: ObservatoryEpisodeRow[] = [];
@@ -770,6 +786,7 @@ export async function collectFederatedSnapshot(
   const mergedDag: DagSnapshot[] = [];
   const mergedSessions: NonNullable<ObservatorySnapshot["agentSessions"]>[number][] = [];
   const seenLeaseKeys = new Set<string>();
+  const seenStaleLeaseKeys = new Set<string>();
   const seenHeartbeatIds = new Set<string>();
   const seenProofKeys = new Set<string>();
   const seenRepoKeys = new Set<string>();
@@ -809,7 +826,7 @@ export async function collectFederatedSnapshot(
           openedStores.push(wsStore);
         }
 
-        const { snapshot, bundles } = await collectSnapshotWithHost(
+        const { snapshot, bundles, staleLeaseRecords } = await collectSnapshotWithHost(
           wsStore,
           descriptor.path,
           hostContext
@@ -870,6 +887,13 @@ export async function collectFederatedSnapshot(
           if (seenLeaseKeys.has(leaseKey)) continue;
           seenLeaseKeys.add(leaseKey);
           mergedLeases.push(lease);
+        }
+
+        for (const stale of staleLeaseRecords) {
+          const staleKey = `${stale.taskUrn}::${stale.sessionId}::${stale.released}::${stale.expiresAt}`;
+          if (seenStaleLeaseKeys.has(staleKey)) continue;
+          seenStaleLeaseKeys.add(staleKey);
+          mergedStaleLeases.push(stale);
         }
 
         for (const hb of snapshot.heartbeats) {
@@ -961,7 +985,8 @@ export async function collectFederatedSnapshot(
     mergedLeases,
     mergedRepos,
     services,
-    mergedProofs.length
+    mergedProofs.length,
+    mergedStaleLeases
   );
   const timeline = buildTimeline(
     mergedHeartbeats.slice(0, 50),
@@ -974,7 +999,8 @@ export async function collectFederatedSnapshot(
     mergedLeases,
     services,
     mergedRepos,
-    mergedProofs.length
+    mergedProofs.length,
+    mergedStaleLeases
   );
 
   const fallbackSwarm =

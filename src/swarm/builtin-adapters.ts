@@ -23,20 +23,29 @@ export const BUILTIN_AGENT_ADAPTERS: readonly AgentAdapterSpec[] = [
     universalStandard: true,
   },
   {
-    id: "gemini",
-    name: "Gemini / Antigravity",
+    id: "antigravity",
+    name: "Antigravity IDE",
     category: "ide",
-    processNeedles: ["antigravity", "gemini"],
-    detectRelPaths: [".gemini", ".antigravity", ".antigravity-ide"],
+    processNeedles: ["antigravity", "antigravity-ide"],
+    detectRelPaths: [".gemini/antigravity", ".antigravity", ".antigravity-ide"],
     skillRelPath: ".gemini/config/skills/plan-taskos",
     mcpConfigRelPath: ".gemini/config/mcp_config.json",
     universalStandard: true,
   },
   {
+    id: "gemini",
+    name: "Gemini CLI",
+    category: "cli",
+    processNeedles: ["gemini", "gemini-cli"],
+    detectRelPaths: [".gemini/settings.json"],
+    skillRelPath: ".gemini/config/skills/plan-taskos",
+    mcpConfigRelPath: ".gemini/config/mcp_config.json",
+  },
+  {
     id: "claude",
     name: "Claude Code",
     category: "cli",
-    processNeedles: ["claude"],
+    processNeedles: ["claude", "claude-code"],
     detectRelPaths: [".claude", ".claude.json"],
     skillRelPath: ".claude/skills/plan-taskos",
     mcpConfigRelPath: ".claude.json",
@@ -81,7 +90,7 @@ export const BUILTIN_AGENT_ADAPTERS: readonly AgentAdapterSpec[] = [
     id: "cursor",
     name: "Cursor",
     category: "ide",
-    processNeedles: ["cursor"],
+    processNeedles: ["cursor", "cursor-agent"],
     detectRelPaths: [".cursor", ".cursorrules"],
     steeringRelPath: ".cursor/rules/plan-taskos.mdc",
     mcpConfigRelPath: ".cursor/mcp.json",
@@ -202,6 +211,13 @@ export const BUILTIN_AGENT_ADAPTERS: readonly AgentAdapterSpec[] = [
     detectRelPaths: [".ollama"],
   },
   {
+    id: "vllm",
+    name: "vLLM Server",
+    category: "orchestrator",
+    processNeedles: ["vllm"],
+    detectRelPaths: [".cache/vllm"],
+  },
+  {
     id: "subject-agent",
     name: "The Subject Built-in Agent",
     category: "cli",
@@ -231,7 +247,7 @@ export function extraAppDataHints(id: string): string[] {
     ];
   }
   if (id === "xkcode") return appDataMatches("xKCode");
-  if (id === "gemini") return [...appDataMatches("antigravity"), ...appDataMatches("Antigravity IDE")];
+  if (id === "antigravity") return [...appDataMatches("antigravity"), ...appDataMatches("Antigravity IDE")];
   if (id === "claude") return [...appDataMatches("Claude"), ...appDataMatches("claude-cli-nodejs")];
   if (id === "codex") return [...appDataMatches("Codex"), ...appDataMatches("Codex Web GPT")];
   if (id === "opencode") return appDataMatches("ai.opencode.desktop");

@@ -25,6 +25,30 @@ export interface RawTaskosConfig {
   readonly github?: {
     readonly autoClosePolicy?: AutoClosePolicy;
   };
+  readonly whatsapp?: Partial<WhatsAppNotificationConfig>;
+}
+
+/** WhatsApp operator-alert configuration, persisted in `~/.plan-taskos/config.json`. */
+export interface WhatsAppNotificationConfig {
+  /** Enable WhatsApp delivery for operator alerts. */
+  readonly enabled: boolean;
+  /** International-format phone number used for pairing-code login, e.g. "628123456789". */
+  readonly phoneNumber: string;
+  /** Recipient JID, e.g. "628123456789@s.whatsapp.net". */
+  readonly targetJid: string;
+  /** Directory holding Baileys multi-file auth state. */
+  readonly authDir: string;
+}
+
+export interface ResolvedWhatsAppConfig {
+  readonly enabled: boolean;
+  readonly phoneNumber: string;
+  readonly targetJid: string;
+  readonly authDir: string;
+  /** True when both phone number and target JID are present — a send can be attempted. */
+  readonly configured: boolean;
+  /** True when an auth-state directory already exists on disk (device was paired before). */
+  readonly paired: boolean;
 }
 
 export interface ResolvedCloudConfig {

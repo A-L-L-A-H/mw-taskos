@@ -1,6 +1,67 @@
 /* ObservatoryShell specific styles */
 /* Imported by styles.css */
 
+/* 1-Row Sticky Telemetry Bar */
+.obs-telemetry-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.6rem;
+  overflow-x: auto;
+  padding: 0.45rem 0.75rem;
+  margin-bottom: 0.75rem;
+  border: 2px solid var(--mw-border, #334155);
+  background: var(--mw-surface, rgba(15, 23, 42, 0.94));
+  backdrop-filter: blur(8px);
+  box-shadow: 3px 3px 0 var(--mw-ink, #020617);
+  scrollbar-width: thin;
+}
+
+.obs-telemetry-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.obs-telemetry-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.obs-telemetry-btn:hover {
+  opacity: 0.9;
+}
+
+.obs-telemetry-meta {
+  font-size: 0.75rem;
+  opacity: 0.82;
+}
+
+.obs-telemetry-sse {
+  margin-left: auto;
+}
+
+.obs-submode-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+
+.obs-tabs-6 {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
 /* Shell-specific adjustments */
 .obs-shell {
   /* Shell inherits from styles.css .obs-shell */

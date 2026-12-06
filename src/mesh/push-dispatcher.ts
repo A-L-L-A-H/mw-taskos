@@ -10,7 +10,24 @@ import crypto from "node:crypto";
 import { defaultMeshDbPath, withMeshStore } from "./mesh-store.js";
 
 export type MeshPushTargetKind = "webhook" | "antigravity-conversation";
-export type MeshPushEventKind = "mention" | "job_done" | "job_error";
+export type MeshPushEventKind =
+  | "mention"
+  | "job_done"
+  | "job_error"
+  | "stall"
+  | "agent_crashed"
+  | "task_blocked"
+  | "escalation";
+
+export const VALID_MESH_PUSH_EVENT_KINDS: ReadonlySet<MeshPushEventKind> = new Set([
+  "mention",
+  "job_done",
+  "job_error",
+  "stall",
+  "agent_crashed",
+  "task_blocked",
+  "escalation",
+]);
 
 export interface MeshPushTarget {
   readonly targetId: string;
@@ -87,7 +104,7 @@ function safeParseEvents(raw: string): MeshPushEventKind[] {
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [...DEFAULT_EVENTS];
     const valid = parsed.filter(
-      (e): e is MeshPushEventKind => e === "mention" || e === "job_done" || e === "job_error",
+      (e): e is MeshPushEventKind => typeof e === "string" && VALID_MESH_PUSH_EVENT_KINDS.has(e as MeshPushEventKind),
     );
     return valid.length > 0 ? valid : [...DEFAULT_EVENTS];
   } catch {

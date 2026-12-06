@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { taskOsFetch } from "../app-actions";
 import type { WorkspaceRegistryEntry } from "../types";
 
 function readErrorMessage(text: string, status: number): string {
@@ -30,7 +31,7 @@ export function useRegistryActions(onRefresh: () => void) {
     setError(null);
     setResult(null);
     try {
-      const response = await fetch(url, {
+      const response = await taskOsFetch(url, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: payload ? JSON.stringify(payload) : "{}",

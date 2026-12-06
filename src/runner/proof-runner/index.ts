@@ -7,8 +7,14 @@
 
 import type { BrainStorageDriver } from "../../brain/storage.js";
 import type { LoadedPlanBundle, PlanTaskIR, ModelTier, TaskLifecycle } from "../../core/types.js";
+import { normalizeModelTier } from "../../core/types.js";
 import { discoverPlans } from "../../core/loader.js";
-import { buildWorkUrn } from "../../core/urn.js";
+import { buildWorkUrn, matchesTaskIdentifier, parseWorkUrn } from "../../core/urn.js";
+import {
+  EVENT_DEFAULT_SEVERITY,
+  type PlanLifecycleEvent,
+  type PlanTelemetrySink,
+} from "../../adapters/telemetry.adapter.js";
 import {
   inspectChangedFiles,
   checkOwnerFileScope,
@@ -16,12 +22,20 @@ import {
   captureBaselineDirtyFiles,
 } from "../scope-gate.js";
 import type {
-  CompleteMicroTaskOptions,
-  CompleteMicroTaskResult,
+  CompleteMicroTaskOptions as BaseCompleteMicroTaskOptions,
+  CompleteMicroTaskResult as BaseCompleteMicroTaskResult,
   FailureInfo,
   VerifyResult,
   ScopeCheckResult,
 } from "./types.js";
+
+export interface CompleteMicroTaskOptions extends BaseCompleteMicroTaskOptions {
+  readonly telemetrySink?: PlanTelemetrySink;
+}
+
+export interface CompleteMicroTaskResult extends BaseCompleteMicroTaskResult {
+  readonly lifecycleEvent?: PlanLifecycleEvent;
+}
 
 import { runVerification, checkVerificationResults } from "./verify.js";
 import {
@@ -36,6 +50,7 @@ import {
   collectSiblingScopePatterns,
   recordFailureEpisode,
   persistEscalation,
+  resolveEscalationDecision,
   getNextReadyFrontier,
   releaseTaskLease,
   blockTask,
@@ -161,74 +176,35 @@ export async function completeMicroTask(
         verifyResults,
         scopeCheck,
         attemptNumber,
+        ownerFiles:
+          scopeCheck.ownedChanged.length > 0
+            ? scopeCheck.ownedChanged
+            : targetTask.governance.owner_files,
+        taskUrn: targetTask.urn,
       });
 
-      // Circuit breaker logic
-      if (attemptNumber >= maxAttempts) {
-        // Block the task
-        await blockTask(store, repoRoot, planId, targetTask.code, {
-          reason: verifyFailed
-            ? "VERIFY_FAILED_MAX_ATTEMPTS"
-            : "SCOPE_VIOLATION_MAX_ATTEMPTS",
-          attempts: attemptNumber,
-          modelTier: options.modelTier ?? "flash",
-        });
+      const failureResult = await applyFailureEscalation(store, repoRoot, {
+        planId,
+        task: targetTask,
+        attemptNumber,
+        currentTier: options.modelTier ?? targetTask.lifecycle.model_tier,
+        executionPolicy,
+        failureKind: verifyFailed ? "verify" : "scope",
+        nowIso,
+        telemetrySink: options.telemetrySink,
+      });
 
-        // Release lease
-        await releaseTaskLease(store, targetTask.urn, options.sessionId, repoRoot);
+      await releaseTaskLease(store, targetTask.urn, options.sessionId, repoRoot);
 
-        // Get next ready frontier
+      if (failureResult.blocked) {
         const nextReady = await getNextReadyFrontier(store, repoRoot, planId);
-
         return {
-          ok: false,
-          taskCode: targetTask.code,
-          error: verifyFailed
-            ? "VERIFY_FAILED_MAX_ATTEMPTS"
-            : "SCOPE_VIOLATION_MAX_ATTEMPTS",
-          blocked: true,
+          ...failureResult,
           nextReadyFrontier: nextReady,
         };
       }
 
-      // Escalate model tier
-      const escalationChain = executionPolicy.escalation_chain ?? [
-        "fast",
-        "standard",
-        "deep",
-        "human",
-      ];
-      const currentTier =
-        options.modelTier ??
-        targetTask.lifecycle.model_tier ??
-        executionPolicy.default_model_tier;
-      const currentIndex = escalationChain.indexOf(currentTier);
-      const nextTier =
-        currentIndex >= 0 && currentIndex + 1 < escalationChain.length
-          ? escalationChain[currentIndex + 1]
-          : currentTier;
-
-      // Persist the escalation
-      await persistEscalation(
-        store,
-        repoRoot,
-        planId,
-        targetTask.code,
-        attemptNumber,
-        nextTier
-      );
-
-      // Release lease on non-terminal failure
-      await releaseTaskLease(store, targetTask.urn, options.sessionId, repoRoot);
-
-      return {
-        ok: false,
-        taskCode: targetTask.code,
-        error: verifyFailed ? "VERIFY_FAILED" : "SCOPE_VIOLATION",
-        nextReadyFrontier: [],
-        nextModelTier: nextTier,
-        attempts: attemptNumber,
-      };
+      return failureResult;
     }
 
     // 8. Success path - seal proof envelope
@@ -291,20 +267,185 @@ export async function completeMicroTask(
   }
 }
 
+async function applyFailureEscalation(
+  store: BrainStorageDriver,
+  repoRoot: string,
+  params: {
+    planId: string;
+    task: PlanTaskIR;
+    attemptNumber: number;
+    currentTier: ModelTier | undefined;
+    executionPolicy: LoadedPlanBundle["manifest"]["execution_policy"];
+    failureKind: "verify" | "scope" | "manual";
+    reason?: string;
+    nowIso: string;
+    telemetrySink?: PlanTelemetrySink;
+  }
+): Promise<CompleteMicroTaskResult> {
+  const {
+    planId,
+    task,
+    attemptNumber,
+    currentTier,
+    executionPolicy,
+    failureKind,
+    reason,
+    nowIso,
+    telemetrySink,
+  } = params;
+
+  const decision = resolveEscalationDecision(executionPolicy, currentTier, attemptNumber);
+  const waveId = parseWorkUrn(task.urn)?.waveId;
+
+  if (decision.shouldBlock) {
+    const blockReason =
+      failureKind === "verify"
+        ? attemptNumber >= executionPolicy.max_attempts_per_task
+          ? "VERIFY_FAILED_MAX_ATTEMPTS"
+          : "VERIFY_FAILED_HUMAN_ESCALATION"
+        : failureKind === "scope"
+          ? attemptNumber >= executionPolicy.max_attempts_per_task
+            ? "SCOPE_VIOLATION_MAX_ATTEMPTS"
+            : "SCOPE_VIOLATION_HUMAN_ESCALATION"
+          : reason?.trim() ||
+            (decision.reachedHuman ? "MANUAL_FAILURE_HUMAN_ESCALATION" : "MANUAL_FAILURE_MAX_ATTEMPTS");
+    const blockTier: ModelTier = decision.reachedHuman
+      ? "human"
+      : normalizeModelTier(decision.currentTier ?? "fast");
+
+    await blockTask(store, repoRoot, planId, task.code, {
+      reason: blockReason,
+      attempts: attemptNumber,
+      modelTier: blockTier,
+    });
+
+    const lifecycleEvent: PlanLifecycleEvent = {
+      name: "task.blocked",
+      severity: EVENT_DEFAULT_SEVERITY["task.blocked"],
+      planId,
+      taskCode: task.code,
+      ...(waveId ? { waveId } : {}),
+      attempts: attemptNumber,
+      modelTier: blockTier,
+      reason: blockReason,
+      timestamp: nowIso,
+    };
+    telemetrySink?.(lifecycleEvent);
+
+    return {
+      ok: false,
+      taskCode: task.code,
+      error: blockReason,
+      blocked: true,
+      nextModelTier: blockTier,
+      attempts: attemptNumber,
+      lifecycleEvent,
+    };
+  }
+
+  await persistEscalation(
+    store,
+    repoRoot,
+    planId,
+    task.code,
+    attemptNumber,
+    decision.nextTier
+  );
+
+  const escalateReason =
+    failureKind === "verify"
+      ? "VERIFY_FAILED"
+      : failureKind === "scope"
+        ? "SCOPE_VIOLATION"
+        : reason?.trim() || "MANUAL_FAILURE";
+
+  const lifecycleEvent: PlanLifecycleEvent = {
+    name: "task.retry_escalated",
+    severity: EVENT_DEFAULT_SEVERITY["task.retry_escalated"],
+    planId,
+    taskCode: task.code,
+    ...(waveId ? { waveId } : {}),
+    attempts: attemptNumber,
+    modelTier: decision.nextTier,
+    reason: escalateReason,
+    timestamp: nowIso,
+  };
+  telemetrySink?.(lifecycleEvent);
+
+  return {
+    ok: false,
+    taskCode: task.code,
+    error: escalateReason,
+    blocked: false,
+    nextReadyFrontier: [],
+    nextModelTier: decision.nextTier,
+    attempts: attemptNumber,
+    lifecycleEvent,
+  };
+}
+
 export async function recordMicroTaskFailure(
   store: BrainStorageDriver,
   repoRoot: string,
   planId: string,
   taskId: string,
   failureInfo: FailureInfo
-): Promise<void> {
+): Promise<CompleteMicroTaskResult> {
+  const nowIso = new Date().toISOString();
+  const bundles = await discoverPlans(repoRoot);
+  const bundle = bundles.find((b) => b.manifest.plan_id === planId);
+  let targetTask: PlanTaskIR | null = null;
+  if (bundle) {
+    for (const wave of bundle.waves) {
+      const found = wave.tasks.find((t) => matchesTaskIdentifier(t, taskId));
+      if (found) {
+        targetTask = found;
+        break;
+      }
+    }
+  }
+
+  const attemptNumber = targetTask
+    ? Math.max(failureInfo.attemptNumber, targetTask.lifecycle.attempts + 1)
+    : failureInfo.attemptNumber;
+  const resolvedOwnerFiles =
+    failureInfo.scopeCheck.ownedChanged.length > 0
+      ? [...failureInfo.scopeCheck.ownedChanged]
+      : targetTask
+        ? targetTask.governance.owner_files.length > 0
+          ? [...targetTask.governance.owner_files]
+          : [...(targetTask.governance.owner_globs ?? [])]
+        : [];
+
   await recordFailureEpisode(store, repoRoot, {
-    taskCode: taskId,
+    taskCode: targetTask?.code ?? taskId,
     planId,
     verifyResults: failureInfo.verifyResults,
     scopeCheck: failureInfo.scopeCheck,
-    attemptNumber: failureInfo.attemptNumber,
+    attemptNumber,
     reason: failureInfo.reason,
+    ownerFiles: resolvedOwnerFiles,
+    ...(targetTask ? { taskUrn: targetTask.urn } : {}),
+  });
+
+  if (!bundle || !targetTask) {
+    return {
+      ok: false,
+      taskCode: taskId,
+      error: failureInfo.reason?.trim() || "MANUAL_FAILURE",
+      attempts: attemptNumber,
+    };
+  }
+
+  return applyFailureEscalation(store, repoRoot, {
+    planId,
+    task: targetTask,
+    attemptNumber,
+    currentTier: targetTask.lifecycle.model_tier,
+    executionPolicy: bundle.manifest.execution_policy,
+    failureKind: "manual",
+    reason: failureInfo.reason,
+    nowIso,
   });
 }
 
@@ -312,8 +453,6 @@ export { persistEscalation, getNextReadyFrontier } from "./state.js";
 
 // Re-export types
 export type {
-  CompleteMicroTaskOptions,
-  CompleteMicroTaskResult,
   FailureInfo,
   VerifyResult,
   ScopeCheckResult,

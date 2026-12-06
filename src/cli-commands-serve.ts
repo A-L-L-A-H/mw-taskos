@@ -344,14 +344,103 @@ export async function cmdSync(repoRoot: string, args: ParsedArgs, json: boolean)
   }
 
   if (target === "orm") {
-    const { buildPlanSyncPayload } = await import("./adapters/orm-http.adapter.js");
-    const payload = buildPlanSyncPayload(bundle);
+    const {
+      applyHumanEditsToBrain,
+      buildPlanSyncPayload,
+      computePlanSyncDiff,
+      fetchOrmPlanSyncSnapshot,
+      postPlanSync,
+    } = await import("./adapters/orm-http.adapter.js");
+    const { loadTaskosConfig } = await import("./sync/config.js");
+
+    const cfg = loadTaskosConfig();
+    const rawApiUrl =
+      (args.flags["api-url"] as string | undefined)?.trim() ||
+      process.env.MW_API_URL?.trim() ||
+      cfg.cloud?.url?.trim() ||
+      "";
+    const apiUrl = rawApiUrl
+      ? rawApiUrl.replace(/\/+$/, "").endsWith("/api")
+        ? rawApiUrl.replace(/\/+$/, "")
+        : `${rawApiUrl.replace(/\/+$/, "")}/api`
+      : "";
+    const apiToken =
+      (args.flags.token as string | undefined)?.trim() ||
+      process.env.MW_API_TOKEN?.trim() ||
+      cfg.cloud?.syncToken?.trim() ||
+      "";
+    const apply = args.flags.apply === true;
+    const pull = args.flags.pull === true;
+    const syncOrigin = args.flags.origin as "git" | "brain" | "board" | undefined;
+    const baseRev = args.flags["base-rev"] as string | undefined;
+    const syncMode = args.flags.full === true ? "full" : undefined;
+    const pruneMissing = args.flags["prune-missing"] === true ? true : undefined;
+
+    const payload = buildPlanSyncPayload(bundle, {
+      ...(syncOrigin ? { sync_origin: syncOrigin } : {}),
+      ...(baseRev ? { base_rev: baseRev } : {}),
+      ...(syncMode ? { sync_mode: syncMode } : {}),
+      ...(pruneMissing !== undefined ? { prune_missing: pruneMissing } : {}),
+    });
+
+    const httpHeaders: Record<string, string> = apiToken ? { authorization: `Bearer ${apiToken}` } : {};
+
+    if (pull) {
+      if (!apiUrl) {
+        fail("ORM sync --pull requires MW_API_URL, --api-url <url>, or configured cloud endpointUrl");
+      }
+      const snapshot = await fetchOrmPlanSyncSnapshot(bundle.manifest.plan_id, {
+        baseUrl: apiUrl,
+        headers: httpHeaders,
+      });
+      if (!snapshot) {
+        fail(`ORM plan snapshot not found for project '${bundle.manifest.plan_id}'`);
+      }
+      const store = await openStoreFor(repoRoot);
+      try {
+        const pullResult = await applyHumanEditsToBrain(store, repoRoot, bundle.manifest.plan_id, snapshot);
+        out({ target, mode: "pull", result: pullResult }, json);
+      } finally {
+        store.close();
+      }
+      return;
+    }
+
+    if (apply) {
+      if (!apiUrl) {
+        fail("ORM sync --apply requires MW_API_URL, --api-url <url>, or configured cloud endpointUrl");
+      }
+      const res = await postPlanSync(payload, {
+        baseUrl: apiUrl,
+        headers: httpHeaders,
+      });
+      let parsedBody: unknown = res.body;
+      try {
+        parsedBody = JSON.parse(res.body) as unknown;
+      } catch {
+        // Keep raw body text when non-JSON
+      }
+      out({ target, mode: "apply", ok: res.ok, status: res.status, response: parsedBody }, json);
+      if (!res.ok) process.exitCode = 1;
+      return;
+    }
+
+    if (apiUrl) {
+      const observed = await fetchOrmPlanSyncSnapshot(bundle.manifest.plan_id, {
+        baseUrl: apiUrl,
+        headers: httpHeaders,
+      });
+      const diff = computePlanSyncDiff(payload, observed);
+      out({ target, check: true, diff }, json);
+      return;
+    }
+
     const hash = sha256Hex(JSON.stringify(payload));
     out({ target, check, diff: { added: [], changed: [], removed: [], content_hash: hash } }, json);
     return;
   }
 
-  fail(`unknown sync target: ${target} (expected md|taskos|docs|github|orm)`);
+  fail(`unknown sync target: ${target} (expected md|taskos|docs|github|orm|cloud)`);
 }
 
 export async function cmdReconcile(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
@@ -359,9 +448,51 @@ export async function cmdReconcile(repoRoot: string, args: ParsedArgs, json: boo
   if (!planId) fail("reconcile requires --plan <id> or <plan-id>");
   const targetFlag = args.flags.target as string | undefined;
   const targets = targetFlag ? targetFlag.split(",").map((value) => value.trim()).filter(Boolean) : undefined;
-  const report = await reconcilePlan(repoRoot, planId, { targets });
-  out(report, json);
-  if (!report.clean) process.exitCode = 2;
+
+  let ormSnapshot: Awaited<ReturnType<typeof import("./adapters/orm-http.adapter.js").fetchOrmPlanSyncSnapshot>> | undefined;
+  if (targets?.includes("orm")) {
+    const { loadTaskosConfig } = await import("./sync/config.js");
+    const cfg = loadTaskosConfig();
+    const rawApiUrl =
+      (args.flags["api-url"] as string | undefined)?.trim() ||
+      process.env.MW_API_URL?.trim() ||
+      cfg.cloud?.url?.trim() ||
+      "";
+    const apiUrl = rawApiUrl
+      ? rawApiUrl.replace(/\/+$/, "").endsWith("/api")
+        ? rawApiUrl.replace(/\/+$/, "")
+        : `${rawApiUrl.replace(/\/+$/, "")}/api`
+      : "";
+    const apiToken =
+      (args.flags.token as string | undefined)?.trim() ||
+      process.env.MW_API_TOKEN?.trim() ||
+      cfg.cloud?.syncToken?.trim() ||
+      "";
+    if (apiUrl) {
+      const { fetchOrmPlanSyncSnapshot } = await import("./adapters/orm-http.adapter.js");
+      ormSnapshot =
+        (await fetchOrmPlanSyncSnapshot(planId, {
+          baseUrl: apiUrl,
+          headers: apiToken ? { authorization: `Bearer ${apiToken}` } : {},
+        })) ?? undefined;
+    }
+  }
+
+  const needsSwarm = targets?.includes("swarm") === true;
+  const swarmStore = needsSwarm ? await openStoreFor(repoRoot) : undefined;
+  try {
+    const report = await reconcilePlan(repoRoot, planId, {
+      targets,
+      readers: {
+        ...(ormSnapshot ? { ormSnapshot } : {}),
+        ...(swarmStore ? { swarm: { store: swarmStore } } : {}),
+      },
+    });
+    out(report, json);
+    if (!report.clean) process.exitCode = 2;
+  } finally {
+    swarmStore?.close();
+  }
 }
 
 export async function cmdIntake(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {

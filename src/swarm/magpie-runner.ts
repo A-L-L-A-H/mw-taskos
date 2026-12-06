@@ -8,13 +8,16 @@ import fsSync from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import { announceMeshPresence } from "../mesh/index.js";
+import type { BrainStorageDriver } from "../brain/storage.js";
+import { recordAgentHeartbeat } from "../cli-ops.js";
+import { sha256Hex } from "../core/redaction.js";
 import {
   captureBaselineDirtyFiles,
   checkOwnerFileScope,
   inspectChangedFiles,
   type GitRunner,
 } from "../runner/scope-gate.js";
-import { callMagpieRouter, type MagpieRouterCaller } from "./magpie-jobs.js";
+import { callMagpieRouter, updateMagpieJobProgress, type MagpieRouterCaller } from "./magpie-jobs.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -79,7 +82,22 @@ export interface RunMagpieAgentOptions {
   readonly meshDbPath?: string;
   readonly gitRunner?: GitRunner;
   readonly callRouter?: MagpieRouterCaller;
+  /** Optional Brain store: enables per-turn heartbeats + `magpie_jobs` progress updates. */
+  readonly store?: BrainStorageDriver;
+  /** Heartbeat session id (defaults to `magpie:${name}`). */
+  readonly sessionId?: string;
+  /** Persisted `magpie_jobs.job_id` to update with `turns` / `last_progress_at`. */
+  readonly jobId?: string;
+  readonly taskUrn?: string;
+  /** Capability tier of `model`; fallbacks never cross tiers. */
+  readonly model_tier?: MagpieCapabilityTier;
+  /** Same-tier sibling models/providers used ONLY on HTTP 429 / rate-limit / quota exhaustion. */
+  readonly fallback_models?: readonly string[];
+  /** Consecutive failed/no-op identical turns before `[LOOP_DETECTED]` (default 3). */
+  readonly loop_threshold?: number;
 }
+
+export type MagpieCapabilityTier = "fast" | "standard" | "deep";
 
 export interface RunMagpieAgentResult {
   readonly name: string;
@@ -93,6 +111,12 @@ export interface RunMagpieAgentResult {
   readonly tokens_out: number;
   readonly model: string;
   readonly effort: string;
+  /** True when the N=3 failed/no-op loop detector tripped at least once. */
+  readonly loop_detected?: boolean;
+  /** True when the run was aborted by the loop detector (caller should escalate tier). */
+  readonly loop_aborted?: boolean;
+  /** Same-tier fallback models actually switched to (in order). */
+  readonly fallback_models_used?: readonly string[];
 }
 
 const SKIP_DIRS = new Set([".git", "node_modules", ".plan", "dist", "build", "coverage", ".next", ".turbo"]);
@@ -1499,6 +1523,146 @@ async function safeInspectChanged(cwd: string, gitRunner?: GitRunner): Promise<s
   }
 }
 
+const RATE_LIMIT_PATTERN =
+  /\bHTTP\s*429\b|\b429\b.*(too many|rate|quota)|rate[\s_-]?limit|too many requests|quota[\s_-]?(exceeded|exhausted)|insufficient[_\s]quota|resource[_\s]exhausted|\boverloaded\b/i;
+
+/** True for HTTP 429 / rate-limit / quota-exhaustion failures from the router. */
+export function isRateLimitError(err: unknown): boolean {
+  if (!err) return false;
+  const status = (err as { status?: unknown; statusCode?: unknown }).status ?? (err as { statusCode?: unknown }).statusCode;
+  if (status === 429) return true;
+  const message = err instanceof Error ? err.message : String(err);
+  return RATE_LIMIT_PATTERN.test(message);
+}
+
+const SMALL_LOCAL_MODEL_PATTERN = /(^|[^0-9a-z.])(\d{1,2}(\.\d+)?)b(?![a-z])/i;
+const FAST_TIER_MODEL_PATTERN = /(^|:|\/|\b)(tier:fast|fast|flash|mini|nano|haiku|tiny|lite)(\b|$|[-_:.])/i;
+const DEEP_TIER_MODEL_PATTERN = /(^|:|\/|\b)(tier:deep|deep|opus|o3|gpt-5|r1|xhigh)(\b|$|[-_:.])/i;
+
+function isSmallLocalModel(model: string): boolean {
+  if (/^local\//i.test(model) || /\b(ollama|llama\.cpp|lmstudio)\b/i.test(model)) return true;
+  const match = SMALL_LOCAL_MODEL_PATTERN.exec(model);
+  return match ? Number(match[2]) <= 14 : false;
+}
+
+function inferTierFromModelName(model: string): MagpieCapabilityTier | undefined {
+  if (DEEP_TIER_MODEL_PATTERN.test(model)) return "deep";
+  if (/(^|:|\/|\b)(tier:standard|sonnet)(\b|$|[-_:.])/i.test(model)) return "standard";
+  if (FAST_TIER_MODEL_PATTERN.test(model) || isSmallLocalModel(model)) return "fast";
+  return undefined;
+}
+
+/**
+ * Keep only fallbacks that stay in the same capability tier. `deep`/`standard` tasks never fall back
+ * to small local (<=14B) or fast-tier models on 429; tier escalation stays reserved for quality/verify failures.
+ */
+export function filterSameTierFallbacks(
+  tier: MagpieCapabilityTier | undefined,
+  primary: string,
+  candidates: readonly string[] | undefined,
+): string[] {
+  const effectiveTier = tier ?? inferTierFromModelName(primary);
+  const out: string[] = [];
+  for (const raw of candidates ?? []) {
+    const model = raw.trim();
+    if (!model || model === primary || out.includes(model)) continue;
+    const candidateTier = inferTierFromModelName(model);
+    if (effectiveTier === "deep") {
+      if (isSmallLocalModel(model) || candidateTier === "fast" || candidateTier === "standard") continue;
+    } else if (effectiveTier === "standard") {
+      if (isSmallLocalModel(model) || candidateTier === "fast" || candidateTier === "deep") continue;
+    } else if (effectiveTier === "fast") {
+      if (candidateTier === "deep") continue;
+    }
+    out.push(model);
+  }
+  return out;
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    const rec = value as Record<string, unknown>;
+    return `{${Object.keys(rec)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonicalJson(rec[k])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+/** SHA-256 of `(toolName, canonicalArgs, toolResultOrError)`. */
+export function toolCallFingerprint(toolName: string, args: unknown, result: string): string {
+  return sha256Hex(canonicalJson([toolName, canonicalJson(args), result]));
+}
+
+export function isFailedToolOutput(content: string): boolean {
+  if (/^(TOOL_ERROR \(|JSON_PARSE_ERROR:|UNKNOWN_TOOL:|EXIT [1-9]\d*\b)/.test(content)) return true;
+  const trimmed = content.trim();
+  if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+    try {
+      const parsed = JSON.parse(trimmed) as { ok?: unknown };
+      if (parsed && typeof parsed === "object" && parsed.ok === false) return true;
+    } catch {
+      // Not JSON.
+    }
+  }
+  return false;
+}
+
+export interface LoopTurnEntry {
+  readonly toolName: string;
+  readonly args: unknown;
+  readonly result: string;
+}
+
+export interface LoopDetector {
+  readonly observeTurn: (entries: readonly LoopTurnEntry[], progressMarker: number) => { count: number; tripped: boolean };
+  readonly reset: () => void;
+}
+
+/**
+ * Consecutive failed/no-op loop detector. Increments ONLY when a turn failed, or when an identical
+ * successful turn repeats with zero progress (no new file writes). Changing reads / polling with
+ * changing output reset the counter.
+ */
+export function createLoopDetector(threshold = 3): LoopDetector {
+  let lastHash = "";
+  let count = 0;
+  let lastProgress = -1;
+  return {
+    observeTurn(entries, progressMarker) {
+      const hash = sha256Hex(entries.map((e) => toolCallFingerprint(e.toolName, e.args, e.result)).join("|"));
+      const failed = entries.some((e) => isFailedToolOutput(e.result));
+      const repeated = hash === lastHash;
+      const zeroProgress = repeated && progressMarker === lastProgress;
+      if (failed) {
+        count = repeated ? count + 1 : 1;
+      } else if (zeroProgress) {
+        count = Math.max(count, 1) + 1;
+      } else {
+        count = 0;
+      }
+      lastHash = hash;
+      lastProgress = progressMarker;
+      return { count, tripped: count >= threshold };
+    },
+    reset() {
+      lastHash = "";
+      count = 0;
+      lastProgress = -1;
+    },
+  };
+}
+
+function safeParseArgs(raw: string | undefined): Record<string, unknown> {
+  try {
+    return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+  } catch {
+    return { __raw: raw ?? "" };
+  }
+}
+
 export async function runMagpieAgent(options: RunMagpieAgentOptions): Promise<RunMagpieAgentResult> {
   const workdir = path.resolve(options.cwd);
   const role: MagpieAgentRole = options.role ?? "general";
@@ -1507,6 +1671,18 @@ export async function runMagpieAgent(options: RunMagpieAgentOptions): Promise<Ru
   const isReadOnly = typeof options.read_only === "boolean" ? options.read_only : preset.readOnly;
   const effort = options.reasoning_effort || preset.effort;
   const usedModel = options.model?.trim() || "group/never-stuck";
+  const modelChain = [usedModel, ...filterSameTierFallbacks(options.model_tier, usedModel, options.fallback_models)];
+  let modelIdx = 0;
+  const fallbackModelsUsed: string[] = [];
+  const activeModel = (): string => modelChain[modelIdx] ?? usedModel;
+  const loopThreshold = Math.max(Number(options.loop_threshold) || 3, 2);
+  const loopDetector = createLoopDetector(loopThreshold);
+  let loopDetected = false;
+  let loopAborted = false;
+  let loopGuidanceIssued = false;
+  let loopCount = 0;
+  let lastProgressIso = new Date().toISOString();
+  const heartbeatSessionId = options.sessionId ?? `magpie:${options.name?.trim() || "magpie-agent"}`;
   const turnCap = Math.min(Math.max(Number(options.max_turns) || 14, 2), 30);
   const depth = options.depth ?? 0;
   const maxDepth = options.max_depth ?? 2;
@@ -1563,6 +1739,63 @@ export async function runMagpieAgent(options: RunMagpieAgentOptions): Promise<Ru
   const modifiedFiles = new Set<string>();
   const runtimeScopeViolations: string[] = [];
 
+  function emitTurnProgress(label: string, status: "working" | "blocked" | "done"): void {
+    const store = options.store;
+    if (!store) return;
+    try {
+      recordAgentHeartbeat(store, {
+        agentRuntime: "magpie-llm",
+        sessionId: heartbeatSessionId,
+        taskUrn: options.taskUrn ?? "",
+        status,
+        note: `${label} turn ${turnsUsed} model=${activeModel()} loop=${loopCount}`,
+        modelTier: options.model_tier ?? "fast",
+      });
+    } catch {
+      // Heartbeats are best-effort telemetry.
+    }
+    if (!options.jobId) return;
+    try {
+      if (loopCount === 0) lastProgressIso = new Date().toISOString();
+      updateMagpieJobProgress(store, options.jobId, {
+        turns: turnsUsed,
+        tokens_in: totalIn,
+        tokens_out: totalOut,
+        model: activeModel(),
+        last_progress_at: lastProgressIso,
+      });
+    } catch {
+      // `magpie_jobs` progress persistence is best-effort.
+    }
+  }
+
+  /** Router call with same-tier sibling fallback on HTTP 429 / rate limit / quota exhaustion. */
+  async function callRouterWithFallback(): Promise<ChatCompletionPayload> {
+    for (;;) {
+      const model = activeModel();
+      try {
+        return await callRouter<ChatCompletionPayload>("/chat/completions", {
+          method: "POST",
+          baseUrl: options.baseUrl,
+          signal: options.signal,
+          body: JSON.stringify({ model, messages, tools, tool_choice: "auto", reasoning_effort: effort }),
+        });
+      } catch (err) {
+        if (options.signal?.aborted || !isRateLimitError(err)) throw err;
+        if (modelIdx + 1 < modelChain.length) {
+          modelIdx++;
+          fallbackModelsUsed.push(activeModel());
+          log(`rate-limited on ${model}; same-tier fallback -> ${activeModel()}`);
+          continue;
+        }
+        throw new Error(
+          `RATE_LIMIT_EXHAUSTED: ${modelChain.length} same-tier model(s) rate-limited (${modelChain.join(", ")}); ` +
+            `no cross-tier downgrade attempted. Cause: ${(err as Error).message}`
+        );
+      }
+    }
+  }
+
   async function runSegment(segmentBudget: number, label: string): Promise<string> {
     let segmentText = "";
     for (let step = 1; step <= segmentBudget; step++) {
@@ -1575,12 +1808,7 @@ export async function runMagpieAgent(options: RunMagpieAgentOptions): Promise<Ru
       turnsUsed++;
       pruneToolHistory(messages);
 
-      const data = await callRouter<ChatCompletionPayload>("/chat/completions", {
-        method: "POST",
-        baseUrl: options.baseUrl,
-        signal: options.signal,
-        body: JSON.stringify({ model: usedModel, messages, tools, tool_choice: "auto", reasoning_effort: effort }),
-      });
+      const data = await callRouterWithFallback();
 
       totalIn += Number(data.usage?.prompt_tokens ?? 0);
       totalOut += Number(data.usage?.completion_tokens ?? 0);
@@ -1593,6 +1821,7 @@ export async function runMagpieAgent(options: RunMagpieAgentOptions): Promise<Ru
             ? msg.content.trim()
             : msg?.reasoning_content || "(empty response)";
         messages.push({ role: "assistant", content: segmentText });
+        emitTurnProgress(label, "working");
         break;
       }
 
@@ -1602,6 +1831,7 @@ export async function runMagpieAgent(options: RunMagpieAgentOptions): Promise<Ru
       // Run tool calls sequentially: run_command can create symlinks that would
       // race a concurrent write_file/edit_file path check.
       const outputs: ChatMessage[] = [];
+      const turnEntries: LoopTurnEntry[] = [];
       for (const tc of toolCalls) {
         const output = await (async (): Promise<ChatMessage> => {
           const fnName = tc.function.name;
@@ -1662,7 +1892,12 @@ export async function runMagpieAgent(options: RunMagpieAgentOptions): Promise<Ru
                 name: String(args.name ?? `sub-${subagentsSpawned}`),
                 owner_files: intersectOwnerFiles(options.owner_files, args.owner_files as string[] | undefined),
                 read_only: isReadOnly ? true : (args.read_only as boolean | undefined),
-                model: usedModel,
+                model: activeModel(),
+                model_tier: options.model_tier,
+                fallback_models: modelChain.slice(modelIdx + 1),
+                loop_threshold: options.loop_threshold,
+                store: options.store,
+                taskUrn: options.taskUrn,
                 reasoning_effort: (args.reasoning_effort as string | undefined) ?? effort,
                 max_turns: Number(args.max_turns) || 10,
                 allow_push: false,
@@ -1691,9 +1926,36 @@ export async function runMagpieAgent(options: RunMagpieAgentOptions): Promise<Ru
           }
         })();
         outputs.push(output);
+        turnEntries.push({ toolName: tc.function.name, args: safeParseArgs(tc.function.arguments), result: output.content });
+      }
+
+      const verdict = loopDetector.observeTurn(turnEntries, modifiedFiles.size);
+      loopCount = verdict.count;
+      if (verdict.count === 0) loopGuidanceIssued = false;
+      let abortText = "";
+      if (verdict.tripped) {
+        loopDetected = true;
+        if (!loopGuidanceIssued) {
+          loopGuidanceIssued = true;
+          const last = outputs[outputs.length - 1];
+          if (last) {
+            last.content =
+              `${last.content}\n[LOOP_DETECTED] The last ${verdict.count} turns repeated the same failing/no-op tool call with identical output. ` +
+              "Do NOT retry it. Change approach (different command/args, re-read the error, narrow scope) or report STATUS: [BLOCKED].";
+          }
+          log(`${label} turn ${step}: [LOOP_DETECTED] count=${verdict.count}`);
+        } else if (verdict.count >= loopThreshold + 1) {
+          loopAborted = true;
+          abortText =
+            `STATUS: [BLOCKED]\nFILES: ${[...modifiedFiles].join(", ") || "none"}\n` +
+            `PROOF: [LOOP_DETECTED] ${verdict.count} consecutive identical failed/no-op turns after guidance; aborted\n` +
+            "DELTA: Escalate model tier (fast->standard->deep->human).";
+        }
       }
 
       messages.push(...outputs);
+      emitTurnProgress(label, loopAborted ? "blocked" : "working");
+      if (loopAborted) return abortText;
     }
     return segmentText || `STATUS: [BLOCKED]\nFILES: ${[...modifiedFiles].join(", ") || "none"}\nPROOF: turn budget (${segmentBudget}) reached\nDELTA: Agent reached turn budget.`;
   }
@@ -1712,7 +1974,12 @@ export async function runMagpieAgent(options: RunMagpieAgentOptions): Promise<Ru
           role: "reviewer",
           name: `${name}-reviewer-r${round}`,
           read_only: true,
-          model: usedModel,
+          model: activeModel(),
+          model_tier: options.model_tier,
+          fallback_models: modelChain.slice(modelIdx + 1),
+          loop_threshold: options.loop_threshold,
+          store: options.store,
+          taskUrn: options.taskUrn,
           reasoning_effort: reviewCfg.reviewer_effort,
           max_turns: 8,
           depth: maxDepth,
@@ -1759,6 +2026,8 @@ export async function runMagpieAgent(options: RunMagpieAgentOptions): Promise<Ru
     }
   }
 
+  emitTurnProgress("final", loopAborted ? "blocked" : "done");
+
   try {
     await announceMeshPresence(
       {
@@ -1790,7 +2059,10 @@ export async function runMagpieAgent(options: RunMagpieAgentOptions): Promise<Ru
     scope_violations: scopeViolations,
     tokens_in: totalIn,
     tokens_out: totalOut,
-    model: usedModel,
+    model: activeModel(),
     effort,
+    ...(loopDetected ? { loop_detected: true } : {}),
+    ...(loopAborted ? { loop_aborted: true } : {}),
+    ...(fallbackModelsUsed.length > 0 ? { fallback_models_used: [...fallbackModelsUsed] } : {}),
   };
 }

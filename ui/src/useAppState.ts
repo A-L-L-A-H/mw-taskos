@@ -1,8 +1,13 @@
 import { useCallback, useState } from "react";
 import type { ObservedAppState } from "./app-state-types";
-import type { SchedulerStatus } from "./types";
+import type { OrmSyncBadgeState, SchedulerStatus } from "./types";
 import { useGlobalState, useFocusMode } from "./components/ActionFeedback";
-import { useDecisionActions, useTaskActions, useWorkspaceActions } from "./app-actions";
+import {
+  taskOsFetch,
+  useDecisionActions,
+  useTaskActions,
+  useWorkspaceActions,
+} from "./app-actions";
 import {
   ALL_VALUE,
   tabForTarget,
@@ -10,7 +15,12 @@ import {
   retryAi,
   useRegistryLoader,
   useSnapshotLoader,
+  type LegacyTabId,
 } from "./app-helpers";
+import {
+  resolveTabAlias,
+  resolveTabSubmode,
+} from "./components/observatory-shell/constants";
 import {
   readInitialDensity,
   readInitialDoodlebook,
@@ -23,7 +33,7 @@ import {
 
 interface AppCore {
   setBusy: (busy: boolean) => void;
-  setTab: (tab: ObservedAppState["tab"]) => void;
+  setTab: (tab: LegacyTabId) => void;
   showToast: (message: string, variant: "success" | "destructive" | "info" | "warning") => void;
   loadSnapshot: () => Promise<void>;
   workspaces: ObservedAppState["workspaces"];
@@ -80,7 +90,18 @@ export function useAppState(): ObservedAppState {
   const [selectedPlan, setSelectedPlan] = useState<string>(initialUrl.plan);
   const [selectedGithubAccount, setSelectedGithubAccount] = useState<string>(ALL_VALUE);
   const [schedulerBusy, setSchedulerBusy] = useState(false);
+  const [ormSyncStatus, setOrmSyncStatus] = useState<OrmSyncBadgeState>({
+    state: "unchecked",
+    changesCount: 0,
+  });
   const [tab, setTab] = useState<ObservedAppState["tab"]>(initialUrl.tab);
+  const [initialSubmode, setInitialSubmode] = useState<string | undefined>(initialUrl.submode);
+  const handleTabChange = useCallback((nextTab: LegacyTabId) => {
+    const resolved = resolveTabAlias(nextTab);
+    const sub = resolveTabSubmode(nextTab);
+    if (sub) setInitialSubmode(sub);
+    setTab(resolved);
+  }, []);
   const [inspectedTaskCode, setInspectedTaskCode] = useState<string | null>(initialUrl.task);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<ObservedAppState["mode"]>(readInitialMode);
@@ -110,9 +131,17 @@ export function useAppState(): ObservedAppState {
     { tab, workspace: selectedWorkspace, plan: selectedPlan, task: inspectedTaskCode },
     { setTab, setSelectedWorkspace, setSelectedPlan, setInspectedTaskCode },
   );
-  useSseStream(loadSnapshot, loadRegistryAndAi, setSnapshot, setLastSnapshotTime, setSseState);
+  useSseStream(
+    loadSnapshot,
+    loadRegistryAndAi,
+    setSnapshot,
+    setLastSnapshotTime,
+    setSseState,
+    selectedWorkspace,
+    selectedGithubAccount,
+  );
   const actions = useAppActions({
-    setBusy, setTab, showToast, loadSnapshot, workspaces,
+    setBusy, setTab: handleTabChange, showToast, loadSnapshot, workspaces,
     repoRoot: snapshot?.repoRoot,
     setSelectedWorkspace, setSelectedPlan, setWorkspaces,
     selectedPlan, planId: snapshot?.plans[0]?.planId,
@@ -132,7 +161,7 @@ export function useAppState(): ObservedAppState {
   const handleTriggerSchedulerSync = useCallback(async () => {
     setSchedulerBusy(true);
     try {
-      const response = await fetch("/api/scheduler/run", { method: "POST" });
+      const response = await taskOsFetch("/api/scheduler/run", { method: "POST" });
       if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       const data = (await response.json()) as {
         ok: boolean;
@@ -166,10 +195,12 @@ export function useAppState(): ObservedAppState {
     aiStatus,
     schedulerStatus,
     schedulerBusy,
+    ormSyncStatus,
     selectedWorkspace,
     selectedPlan,
     selectedGithubAccount,
     tab,
+    initialSubmode,
     inspectedTaskCode,
     busy,
     mode,
@@ -181,7 +212,7 @@ export function useAppState(): ObservedAppState {
     onPlanChange: setSelectedPlan,
     onGithubAccountChange: handleGithubAccountChange,
     onTriggerSchedulerSync: handleTriggerSchedulerSync,
-    onTabChange: setTab,
+    onTabChange: handleTabChange,
     onInspectTaskCode: setInspectedTaskCode,
     onModeChange: setMode,
     onDensityChange: setDensity,
@@ -189,6 +220,9 @@ export function useAppState(): ObservedAppState {
     onScanOs: actions.handleScanOs,
     onReindex: actions.handleReindex,
     onReap: actions.handleReap,
+    onInlineAction: actions.handleInlineAction,
+    onOrmSync: (ormMode, planId) => actions.handleOrmSync(ormMode, planId, setOrmSyncStatus),
+    onNotify: actions.handleNotify,
     onRetrySnapshot: actions.retrySnapshot,
     onRetryRegistry: actions.retryRegistry,
     onRetryAi: actions.retryAi,

@@ -1,15 +1,37 @@
+import { useState } from "react";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { Button } from "@moonwitness/ui/components/button";
-import type { ObservatoryTaskRow } from "../../types";
+import { Input } from "@moonwitness/ui/components/input";
+import type { InlineActionTarget, InlineFlowAction } from "../../app-actions";
+import type { ActiveLeaseRow, ObservatoryTaskRow, SwarmMemberRow } from "../../types";
 
 interface Props {
   readonly task: ObservatoryTaskRow;
+  readonly leases?: readonly ActiveLeaseRow[];
+  readonly swarmMembers?: readonly SwarmMemberRow[];
+  readonly busy?: boolean;
+  readonly onAction?: (action: InlineFlowAction, target: InlineActionTarget) => void;
   readonly onClose: () => void;
   readonly onJumpToWorkGraph?: () => void;
 }
 
-export function TaskDrawer({ task, onClose, onJumpToWorkGraph }: Props) {
+export function TaskDrawer({
+  task,
+  leases = [],
+  swarmMembers = [],
+  busy = false,
+  onAction,
+  onClose,
+  onJumpToWorkGraph,
+}: Props) {
   const isGithub = task.source === "github";
+  const [handoffTarget, setHandoffTarget] = useState("");
+  const activeLease = leases.find((l) => l.taskUrn === task.urn);
+  const activeMember = swarmMembers.find(
+    (m) => m.state !== "killed" && (m.task_urn === task.urn || m.task_code === task.code),
+  );
+  const memberName = activeMember?.name;
+
   return (
     <div
       id={`drawer-${task.urn}`}
@@ -92,6 +114,110 @@ export function TaskDrawer({ task, onClose, onJumpToWorkGraph }: Props) {
           </Badge>
         )}
       </div>
+
+      {onAction && !isGithub && (
+        <div
+          className="obs-drawer-actions"
+          role="group"
+          aria-label="Task inline controls"
+          style={{
+            display: "flex",
+            gap: "0.4rem",
+            flexWrap: "wrap",
+            alignItems: "center",
+            marginBottom: "0.65rem",
+            padding: "0.45rem 0.55rem",
+            border: "1px dashed var(--mw-border-subtle, #475569)",
+            borderRadius: "6px",
+          }}
+        >
+          {memberName && (
+            <Button
+              size="xs"
+              variant="destructive"
+              disabled={busy}
+              onClick={() =>
+                onAction("kill", {
+                  memberName,
+                  taskCode: task.code,
+                  taskUrn: task.urn,
+                })
+              }
+            >
+              Kill @{memberName}
+            </Button>
+          )}
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              onAction("restart", {
+                memberName: memberName ?? `worker-${task.code}`,
+                taskCode: task.code,
+                taskUrn: task.urn,
+                runtime: activeMember?.runtime ?? activeLease?.agentRuntime,
+              })
+            }
+          >
+            Restart / Spawn
+          </Button>
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              onAction("escalate", {
+                memberName,
+                taskCode: task.code,
+                taskUrn: task.urn,
+              })
+            }
+          >
+            Escalate
+          </Button>
+          {activeLease && (
+            <>
+              <Input
+                value={handoffTarget}
+                onChange={(e) => setHandoffTarget(e.target.value)}
+                placeholder="Target session ID..."
+                aria-label="Handoff target session ID"
+                style={{ width: "11rem", height: "1.7rem", fontSize: "0.75rem" }}
+              />
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  onAction("handoff", {
+                    taskUrn: task.urn,
+                    taskCode: task.code,
+                    fromSessionId: activeLease.sessionId,
+                    toSessionId: handoffTarget.trim() || `handoff-${task.code}-${Date.now()}`,
+                  });
+                  setHandoffTarget("");
+                }}
+              >
+                Handoff
+              </Button>
+              <Button
+                size="xs"
+                variant="destructive"
+                disabled={busy}
+                onClick={() =>
+                  onAction("reap", {
+                    taskUrn: task.urn,
+                    taskCode: task.code,
+                  })
+                }
+              >
+                Reap Lease
+              </Button>
+            </>
+          )}
+        </div>
+      )}
 
       {task.acceptanceCriteria.length > 0 && (
         <div style={{ marginBottom: "0.55rem" }}>

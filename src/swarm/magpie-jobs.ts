@@ -8,7 +8,190 @@ import os from "node:os";
 import path from "node:path";
 import { dispatchMeshPush } from "../mesh/push-dispatcher.js";
 
-export type MagpieJobStatus = "running" | "done" | "error" | "cancelled";
+export type MagpieJobStatus = "running" | "done" | "error" | "cancelled" | "interrupted";
+
+/** Minimal sync SQLite surface (satisfied by `NodeSqliteBrainStore`). */
+export interface MagpieJobStore {
+  exec(sql: string): void;
+  run(sql: string, ...params: unknown[]): unknown;
+  get<T = unknown>(sql: string, ...params: unknown[]): T | undefined;
+  all<T = unknown>(sql: string, ...params: unknown[]): T[];
+}
+
+export interface MagpieJobDbRow {
+  readonly job_id: string;
+  readonly parent_job_id: string;
+  readonly parent_session: string;
+  readonly agent_name: string;
+  readonly depth: number;
+  readonly status: MagpieJobStatus;
+  readonly model: string;
+  readonly turns: number;
+  readonly tokens_in: number;
+  readonly tokens_out: number;
+  readonly last_progress_at: string;
+  readonly log_file: string;
+  readonly error_text: string;
+  readonly created_at: string;
+  readonly updated_at: string;
+}
+
+export interface MagpieJobProgressPatch {
+  readonly status?: MagpieJobStatus;
+  readonly model?: string;
+  readonly turns?: number;
+  readonly tokens_in?: number;
+  readonly tokens_out?: number;
+  readonly last_progress_at?: string;
+  readonly log_file?: string;
+  readonly error_text?: string;
+}
+
+const MAGPIE_JOBS_TABLE_DDL = `CREATE TABLE IF NOT EXISTS magpie_jobs (
+  job_id TEXT PRIMARY KEY,
+  parent_job_id TEXT DEFAULT '',
+  parent_session TEXT DEFAULT '',
+  agent_name TEXT DEFAULT '',
+  depth INTEGER DEFAULT 0,
+  status TEXT NOT NULL,
+  model TEXT DEFAULT '',
+  turns INTEGER DEFAULT 0,
+  tokens_in INTEGER DEFAULT 0,
+  tokens_out INTEGER DEFAULT 0,
+  last_progress_at TEXT DEFAULT '',
+  log_file TEXT DEFAULT '',
+  error_text TEXT DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);`;
+
+function ensureMagpieJobsTable(store: MagpieJobStore): void {
+  store.exec(MAGPIE_JOBS_TABLE_DDL);
+}
+
+/** Upsert a job row (creates the table on demand). */
+export function recordMagpieJobToDb(
+  store: MagpieJobStore,
+  row: Partial<MagpieJobDbRow> & { readonly job_id: string },
+): void {
+  ensureMagpieJobsTable(store);
+  const now = new Date().toISOString();
+  store.run(
+    `INSERT INTO magpie_jobs (
+       job_id, parent_job_id, parent_session, agent_name, depth, status, model, turns,
+       tokens_in, tokens_out, last_progress_at, log_file, error_text, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(job_id) DO UPDATE SET
+       parent_job_id = excluded.parent_job_id,
+       parent_session = excluded.parent_session,
+       agent_name = excluded.agent_name,
+       depth = excluded.depth,
+       status = excluded.status,
+       model = excluded.model,
+       turns = excluded.turns,
+       tokens_in = excluded.tokens_in,
+       tokens_out = excluded.tokens_out,
+       last_progress_at = excluded.last_progress_at,
+       log_file = excluded.log_file,
+       error_text = excluded.error_text,
+       updated_at = excluded.updated_at;`,
+    row.job_id,
+    row.parent_job_id ?? "",
+    row.parent_session ?? "",
+    row.agent_name ?? "",
+    row.depth ?? 0,
+    row.status ?? "running",
+    row.model ?? "",
+    row.turns ?? 0,
+    row.tokens_in ?? 0,
+    row.tokens_out ?? 0,
+    row.last_progress_at ?? "",
+    row.log_file ?? "",
+    row.error_text ?? "",
+    row.created_at ?? now,
+    row.updated_at ?? now,
+  );
+}
+
+/** Load job rows (newest first), optionally filtered by status. */
+export function loadMagpieJobsFromDb(
+  store: MagpieJobStore,
+  options: { readonly status?: MagpieJobStatus; readonly limit?: number } = {},
+): MagpieJobDbRow[] {
+  ensureMagpieJobsTable(store);
+  const limit = Math.min(Math.max(1, options.limit ?? 200), 1000);
+  return options.status
+    ? store.all<MagpieJobDbRow>(
+        `SELECT * FROM magpie_jobs WHERE status = ? ORDER BY created_at DESC LIMIT ?;`,
+        options.status,
+        limit,
+      )
+    : store.all<MagpieJobDbRow>(`SELECT * FROM magpie_jobs ORDER BY created_at DESC LIMIT ?;`, limit);
+}
+
+/** Incrementally update progress counters/status of a persisted job. Returns true when a row changed. */
+export function updateMagpieJobProgress(
+  store: MagpieJobStore,
+  jobId: string,
+  patch: MagpieJobProgressPatch,
+): boolean {
+  ensureMagpieJobsTable(store);
+  const now = new Date().toISOString();
+  const sets: string[] = ["updated_at = ?"];
+  const params: unknown[] = [now];
+  const add = (col: string, val: unknown): void => {
+    if (val !== undefined) {
+      sets.push(`${col} = ?`);
+      params.push(val);
+    }
+  };
+  add("status", patch.status);
+  add("model", patch.model);
+  add("turns", patch.turns);
+  add("tokens_in", patch.tokens_in);
+  add("tokens_out", patch.tokens_out);
+  add("log_file", patch.log_file);
+  add("error_text", patch.error_text);
+  add("last_progress_at", patch.last_progress_at ?? now);
+  const res = store.run(`UPDATE magpie_jobs SET ${sets.join(", ")} WHERE job_id = ?;`, ...params, jobId) as
+    | { changes?: number | bigint }
+    | undefined;
+  return Number(res?.changes ?? 0) > 0;
+}
+
+/**
+ * Boot recovery: any row still `running` belongs to a process that no longer exists
+ * (in-memory controllers are lost on restart) -> mark `interrupted`. Returns count.
+ */
+export function recoverInterruptedMagpieJobsOnBoot(store: MagpieJobStore): number {
+  ensureMagpieJobsTable(store);
+  const now = new Date().toISOString();
+  const activeIds = [...jobs.values()].filter((j) => j.status === "running").map((j) => j.id);
+  const res =
+    activeIds.length > 0
+      ? (store.run(
+          `UPDATE magpie_jobs SET status = 'interrupted', updated_at = ?,
+             error_text = CASE WHEN error_text = '' THEN 'process restarted while job was running' ELSE error_text END
+           WHERE status = 'running' AND job_id NOT IN (${activeIds.map(() => "?").join(", ")});`,
+          now,
+          ...activeIds,
+        ) as { changes?: number | bigint } | undefined)
+      : (store.run(
+          `UPDATE magpie_jobs SET status = 'interrupted', updated_at = ?,
+             error_text = CASE WHEN error_text = '' THEN 'process restarted while job was running' ELSE error_text END
+           WHERE status = 'running';`,
+          now,
+        ) as { changes?: number | bigint } | undefined);
+  return Number(res?.changes ?? 0);
+}
+
+function safeDb(fn: () => void): void {
+  try {
+    fn();
+  } catch {
+    // Persistence is best-effort; never break job execution.
+  }
+}
 
 export interface MagpieJobRecord {
   readonly id: string;
@@ -67,6 +250,12 @@ function pruneOldJobs(): void {
 
 export function startMagpieJob(options: {
   readonly label?: string;
+  readonly store?: MagpieJobStore;
+  readonly parent_job_id?: string;
+  readonly parent_session?: string;
+  readonly agent_name?: string;
+  readonly depth?: number;
+  readonly model?: string;
   readonly fn: (ctx: {
     readonly signal: AbortSignal;
     readonly log: (line: string) => void;
@@ -99,6 +288,29 @@ export function startMagpieJob(options: {
   };
   jobs.set(id, record);
 
+  const store = options.store;
+  const persist = (extra: MagpieJobProgressPatch = {}): void => {
+    if (!store) return;
+    safeDb(() => {
+      const now = new Date().toISOString();
+      if (!updateMagpieJobProgress(store, id, { status: record.status, error_text: record.error ?? undefined, ...extra, last_progress_at: now })) {
+        recordMagpieJobToDb(store, {
+          job_id: id,
+          parent_job_id: options.parent_job_id,
+          parent_session: options.parent_session,
+          agent_name: options.agent_name ?? record.label,
+          depth: options.depth,
+          status: record.status,
+          model: options.model,
+          log_file: logFile,
+          error_text: record.error ?? "",
+          created_at: record.started_at,
+          last_progress_at: now,
+        });
+      }
+    });
+  };
+  persist();
   const log = (line: string): void => {
     const entry = `[${new Date().toISOString()}] ${line}`;
     record.progress.push(entry);
@@ -119,12 +331,14 @@ export function startMagpieJob(options: {
         record.status = "cancelled";
         record.finished_at = new Date().toISOString();
         log("CANCELLED");
+        persist();
         return;
       }
       record.status = "done";
       record.result = output;
       record.finished_at = new Date().toISOString();
       log("FINISHED OK");
+      persist();
       void dispatchMeshPush({
         kind: "job_done",
         payload: {
@@ -144,6 +358,7 @@ export function startMagpieJob(options: {
         record.status = "error";
         record.error = err instanceof Error ? err.message : String(err);
         log(`ERROR: ${record.error}`);
+        persist();
         void dispatchMeshPush({
           kind: "job_error",
           payload: {
@@ -155,6 +370,7 @@ export function startMagpieJob(options: {
           },
         }).catch(() => {});
       }
+      if (record.status === "cancelled") persist();
     });
 
   return {
@@ -166,21 +382,67 @@ export function startMagpieJob(options: {
   };
 }
 
-export function getMagpieJobStatus(jobId?: string, tailLines = 20): MagpieJobStatusResponse {
+export function getMagpieJobStatus(
+  jobId?: string,
+  tailLines = 20,
+  store?: MagpieJobStore,
+): MagpieJobStatusResponse {
   if (!jobId) {
-    const list = [...jobs.values()].map((j) => ({
-      job_id: j.id,
-      label: j.label,
-      status: j.status,
-      started_at: j.started_at,
-      finished_at: j.finished_at,
-      last_progress: j.progress[j.progress.length - 1] ?? null,
-    }));
+    const byId = new Map<
+      string,
+      {
+        readonly job_id: string;
+        readonly label: string;
+        readonly status: MagpieJobStatus;
+        readonly started_at: string;
+        readonly finished_at: string | null;
+        readonly last_progress: string | null;
+      }
+    >();
+    if (store) {
+      for (const row of loadMagpieJobsFromDb(store)) {
+        byId.set(row.job_id, {
+          job_id: row.job_id,
+          label: row.agent_name || row.job_id,
+          status: row.status,
+          started_at: row.created_at,
+          finished_at: row.status === "running" ? null : row.updated_at,
+          last_progress: row.last_progress_at || null,
+        });
+      }
+    }
+    for (const j of jobs.values()) {
+      byId.set(j.id, {
+        job_id: j.id,
+        label: j.label,
+        status: j.status,
+        started_at: j.started_at,
+        finished_at: j.finished_at,
+        last_progress: j.progress[j.progress.length - 1] ?? null,
+      });
+    }
+    const list = [...byId.values()];
     return { total: list.length, jobs: list };
   }
 
   const job = jobs.get(jobId);
   if (!job) {
+    if (store) {
+      ensureMagpieJobsTable(store);
+      const row = store.get<MagpieJobDbRow>(`SELECT * FROM magpie_jobs WHERE job_id = ?;`, jobId);
+      if (row) {
+        return {
+          job_id: row.job_id,
+          label: row.agent_name || row.job_id,
+          status: row.status,
+          started_at: row.created_at,
+          finished_at: row.status === "running" ? null : row.updated_at,
+          log_file: row.log_file,
+          recent_progress: row.last_progress_at ? [row.last_progress_at] : [],
+          ...(row.error_text ? { error: row.error_text } : {}),
+        };
+      }
+    }
     return { error: `Unknown job_id: ${jobId}`, error_code: "JOB_NOT_FOUND" };
   }
 

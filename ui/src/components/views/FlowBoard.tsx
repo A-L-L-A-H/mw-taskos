@@ -9,6 +9,7 @@ import type { ObservatoryPlanSnapshot, ObservatoryTaskRow, SchedulerStatus } fro
 import "../../styles/flow-board.css";
 import { buildLanes, laneOf, type FlowLane, type FlowLaneId } from "../../lib/flowLanes";
 import { ALL_VALUE } from "../observatory-shell/constants";
+import { VirtualizedWindow } from "../VirtualizedWindow";
 
 export { buildLanes, laneOf };
 export type { FlowLane, FlowLaneId };
@@ -140,20 +141,28 @@ function LaneBody({ lane, changedTaskCodes, onSelectTask }: {
     );
   }
   return (
-    lane.tasks.map((task) => {
-      const blocked = task.status === "blocked";
-      const changed = changedTaskCodes?.has(task.code) ?? false;
-      return (
-        <FlowCard
-          key={task.urn}
-          laneId={lane.id}
-          task={task}
-          changed={changed}
-          blocked={blocked}
-          onSelect={onSelectTask}
-        />
-      );
-    })
+    <VirtualizedWindow
+      items={lane.tasks}
+      itemHeight={128}
+      maxHeight={560}
+      threshold={32}
+      overscan={4}
+      ariaLabel={`${lane.title} tasks`}
+      getKey={(task) => task.urn}
+      renderItem={(task) => {
+        const blocked = task.status === "blocked";
+        const changed = changedTaskCodes?.has(task.code) ?? false;
+        return (
+          <FlowCard
+            laneId={lane.id}
+            task={task}
+            changed={changed}
+            blocked={blocked}
+            onSelect={onSelectTask}
+          />
+        );
+      }}
+    />
   );
 }
 

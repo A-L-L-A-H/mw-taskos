@@ -86,9 +86,10 @@ export function findStaleLease(
 interface LeaseTableProps {
   readonly rows: readonly LeaseWithStatus[];
   readonly onRelease: (lease: ActiveLeaseRow) => void;
+  readonly onHandoff?: (lease: ActiveLeaseRow) => void;
 }
 
-export function OperationsLeaseTable({ rows, onRelease }: LeaseTableProps) {
+export function OperationsLeaseTable({ rows, onRelease, onHandoff }: LeaseTableProps) {
   return (
     <div style={{ marginTop: "1rem" }}>
       <Table scrollLabel="Filtered lease table" density="compact">
@@ -115,7 +116,12 @@ export function OperationsLeaseTable({ rows, onRelease }: LeaseTableProps) {
                 <StatusCell status={status} />
               </TableCell>
               <TableCell>
-                <Button size="xs" variant="outline" onClick={() => onRelease(lease)}>Release</Button>
+                <div style={{ display: "flex", gap: "0.3rem", flexWrap: "wrap" }}>
+                  {onHandoff && (
+                    <Button size="xs" variant="outline" onClick={() => onHandoff(lease)}>Handoff</Button>
+                  )}
+                  <Button size="xs" variant="outline" onClick={() => onRelease(lease)}>Release</Button>
+                </div>
               </TableCell>
             </TableRow>
           ))}

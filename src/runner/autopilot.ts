@@ -7,9 +7,11 @@
  */
 
 import type { BrainStorageDriver } from "../brain/storage.js";
-import { buildWorkGraphDag, selectDisjointFrontier } from "../core/dag.js";
+import { buildWorkGraphDag, normalizeLeaseIdentifier, selectDisjointFrontier } from "../core/dag.js";
 import { discoverPlans, loadPlanBundle } from "../core/loader.js";
-import { listActiveLeases } from "./lease-manager.js";
+import type { PlanTaskIR } from "../core/types.js";
+import { parseWorkUrn } from "../core/urn.js";
+import { listActiveLeases, type ActiveLease } from "./lease-manager.js";
 import { addSwarmWorker, initOrTitleSwarm, monitorSwarmStalls } from "../swarm/swarm-engine.js";
 import { loadWorkspacePolicy } from "../core/policy.js";
 import type { ParsedArgs } from "../cli.js";
@@ -47,6 +49,49 @@ function workerNameForTask(taskCode: string): string {
   return `auto-${sanitized || "task"}`;
 }
 
+function extractTaskCodeFromLeaseUrn(taskUrn: string): string | undefined {
+  const parsed = parseWorkUrn(taskUrn);
+  if (parsed?.taskId) return parsed.taskId;
+  const base = taskUrn.split("#")[0] ?? taskUrn;
+  const tail = base.split(/[/:]/).pop()?.trim();
+  return tail || undefined;
+}
+
+function collectActiveLeaseIdentifiers(
+  leases: readonly ActiveLease[],
+  planId: string,
+  tasks: readonly PlanTaskIR[],
+): Set<string> {
+  const ids = new Set<string>();
+  const tasksByNormUrn = new Map<string, PlanTaskIR>();
+  for (const t of tasks) {
+    tasksByNormUrn.set(normalizeLeaseIdentifier(t.urn), t);
+  }
+
+  for (const lease of leases) {
+    const raw = lease.taskUrn.trim();
+    if (!raw) continue;
+    ids.add(raw);
+    const norm = normalizeLeaseIdentifier(raw);
+    if (norm) ids.add(norm);
+
+    const matchedTask = tasksByNormUrn.get(norm);
+    if (matchedTask) {
+      ids.add(matchedTask.urn);
+      ids.add(matchedTask.code);
+      continue;
+    }
+
+    const parsed = parseWorkUrn(raw);
+    const samePlan = parsed ? parsed.planId === planId : raw.includes(`:${planId}:`) || !raw.startsWith("urn:");
+    if (samePlan) {
+      const code = extractTaskCodeFromLeaseUrn(raw);
+      if (code) ids.add(code);
+    }
+  }
+  return ids;
+}
+
 /**
  * Runs one autonomous scheduling & dispatch pass over the plan DAG.
  */
@@ -70,9 +115,9 @@ export async function runAutopilotCycle(
   const spawnWorkers = Boolean(opts.spawn);
 
   const tasks = bundle.waves.flatMap((wave) => wave.tasks);
-  const dag = buildWorkGraphDag(tasks);
   const activeLeaseList = await listActiveLeases(store);
-  const activeLeases = new Set(activeLeaseList.map((lease) => lease.taskUrn));
+  const activeLeases = collectActiveLeaseIdentifiers(activeLeaseList, bundle.manifest.plan_id, tasks);
+  const dag = buildWorkGraphDag(tasks, { activeLeases });
   const frontier = selectDisjointFrontier(dag, maxParallel, { activeLeases });
   const stalls = monitorSwarmStalls(store, repoRoot, { swarmId });
 

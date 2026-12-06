@@ -1,14 +1,25 @@
+import { useState } from "react";
+import { Badge } from "@moonwitness/ui/components/badge";
+import { Button } from "@moonwitness/ui/components/button";
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import { Panel } from "@moonwitness/ui/components/panel";
 import "../../styles/reconciliation.css";
+import { taskOsFetch } from "../../app-actions";
 import { useReconciliation } from "../reconciliation-helpers";
 import { ReconciliationFilters } from "../panels/ReconciliationFilters";
 import { ReconciliationSummary } from "../panels/ReconciliationSummary";
 import { ReconciliationTable } from "../panels/ReconciliationTable";
 import { ReconciliationDiff } from "../panels/ReconciliationDiff";
-import type { ReconciliationStatus } from "../../types";
+import type { OrmSyncBadgeState, ReconciliationStatus } from "../../types";
 
-interface Props { readonly planId?: string; }
+interface Props {
+  readonly planId?: string;
+  readonly ormSyncStatus?: OrmSyncBadgeState;
+  readonly onOrmSync?: (
+    mode: "check" | "apply" | "pull",
+    planId?: string,
+  ) => Promise<{ ok: boolean; data?: unknown; error?: string }>;
+}
 
 import {
   ReconciliationLoading,
@@ -27,50 +38,165 @@ const statuses: readonly ReconciliationStatus[] = [
   "unauthorized",
 ];
 
-export function ReconciliationView({ planId }: Props) {
-  const rec = useReconciliation(planId);
+function OrmSyncToolbar({
+  planId,
+  ormSyncStatus,
+  onOrmSync,
+}: Props) {
+  const [busyMode, setBusyMode] = useState<"check" | "apply" | "pull" | null>(null);
+  const [localResult, setLocalResult] = useState<string | null>(null);
 
-  if (rec.state === "loading") return <ReconciliationLoading planId={planId} />;
-  if (rec.state === "error") return <ReconciliationError error={rec.error} />;
-  if (rec.state === "empty") return <ReconciliationEmpty />;
-  if (!rec.report) return null;
+  const runMode = async (mode: "check" | "apply" | "pull") => {
+    setBusyMode(mode);
+    setLocalResult(null);
+    try {
+      if (onOrmSync) {
+        const res = await onOrmSync(mode, planId);
+        setLocalResult(res.ok ? `ORM ${mode} completed.` : `ORM ${mode} failed: ${res.error ?? "error"}`);
+      } else {
+        const response = await taskOsFetch("/api/orm/sync", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ mode, planId }),
+        });
+        const data = (await response.json()) as { ok?: boolean; error?: string };
+        setLocalResult(
+          response.ok && data.ok !== false
+            ? `ORM ${mode} completed.`
+            : `ORM ${mode} failed: ${data.error ?? response.status}`,
+        );
+      }
+    } catch (err) {
+      setLocalResult(`ORM ${mode} failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusyMode(null);
+    }
+  };
+
+  const boardHref = planId
+    ? `/board/projects?plan=${encodeURIComponent(planId)}`
+    : "/board/projects";
+
+  return (
+    <Panel
+      title="ORM Sync & Board Bridge"
+      description="Check ORM diff, push canonical plan payload, or pull human board edits into Brain SQLite."
+      surface="default"
+      frame="line"
+      actions={
+        <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap", alignItems: "center" }}>
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={busyMode !== null || !planId}
+            onClick={() => void runMode("check")}
+          >
+            {busyMode === "check" ? "Checking..." : "Check ORM Diff"}
+          </Button>
+          <Button
+            size="xs"
+            variant="default"
+            disabled={busyMode !== null || !planId}
+            onClick={() => void runMode("apply")}
+          >
+            {busyMode === "apply" ? "Applying..." : "Apply ORM"}
+          </Button>
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={busyMode !== null || !planId}
+            onClick={() => void runMode("pull")}
+          >
+            {busyMode === "pull" ? "Pulling..." : "Pull Human Edits"}
+          </Button>
+          <a
+            href={boardHref}
+            target="_blank"
+            rel="noreferrer"
+            className="obs-code-tag"
+            style={{ padding: "0.25rem 0.5rem" }}
+          >
+            Open Board ↗
+          </a>
+        </div>
+      }
+    >
+      <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
+        <Badge
+          variant={
+            ormSyncStatus?.state === "in_sync"
+              ? "success"
+              : ormSyncStatus?.state === "drift"
+                ? "warning"
+                : ormSyncStatus?.state === "error"
+                  ? "destructive"
+                  : "default"
+          }
+          size="sm"
+        >
+          ORM State: {ormSyncStatus?.state ?? "unchecked"}
+        </Badge>
+        {ormSyncStatus?.checkedAt && (
+          <span className="obs-card-meta">Checked {ormSyncStatus.checkedAt.slice(11, 19)}Z</span>
+        )}
+        {localResult && (
+          <span className="obs-card-meta" role="status">
+            {localResult}
+          </span>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+export function ReconciliationView({ planId, ormSyncStatus, onOrmSync }: Props) {
+  const rec = useReconciliation(planId);
 
   return (
     <div className="obs-reconciliation" style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
-      <ReconciliationSummary report={rec.report} statuses={statuses} />
+      <OrmSyncToolbar planId={planId} ormSyncStatus={ormSyncStatus} onOrmSync={onOrmSync} />
 
-      <Panel
-        title={`Temuan Cek Ulang (${rec.visible.length}/${rec.findings.length})`}
-        description={`Target buku: ${rec.report.targets.join(", ")}`}
-        surface="default"
-      >
-        <ReconciliationFilters
-          statuses={statuses}
-          planes={rec.planes}
-          statusFilter={rec.statusFilter}
-          planeFilter={rec.planeFilter}
-          taskQuery={rec.taskQuery}
-          onStatusChange={rec.setStatusFilter}
-          onPlaneChange={rec.setPlaneFilter}
-          onTaskChange={rec.setTaskQuery}
-        />
+      {rec.state === "loading" && <ReconciliationLoading planId={planId} />}
+      {rec.state === "error" && <ReconciliationError error={rec.error} />}
+      {rec.state === "empty" && <ReconciliationEmpty />}
+      {rec.state === "ready" && rec.report && (
+        <>
+          <ReconciliationSummary report={rec.report} statuses={statuses} />
 
-        {rec.visible.length === 0 ? (
-          <EmptyState
-            title="Gak ada temuan yang cocok sama filter"
-            description="Coba ubah filter status, plane, atau kode tugas."
-            headingLevel={3}
-          />
-        ) : (
-          <ReconciliationTable
-            findings={rec.visible}
-            selectedKey={rec.selectedKey}
-            onRowClick={rec.setSelectedKey}
-          />
-        )}
-      </Panel>
+          <Panel
+            title={`Temuan Cek Ulang (${rec.visible.length}/${rec.findings.length})`}
+            description={`Target buku: ${rec.report.targets.join(", ")}`}
+            surface="default"
+          >
+            <ReconciliationFilters
+              statuses={statuses}
+              planes={rec.planes}
+              statusFilter={rec.statusFilter}
+              planeFilter={rec.planeFilter}
+              taskQuery={rec.taskQuery}
+              onStatusChange={rec.setStatusFilter}
+              onPlaneChange={rec.setPlaneFilter}
+              onTaskChange={rec.setTaskQuery}
+            />
 
-      {rec.selected && <ReconciliationDiff finding={rec.selected} />}
+            {rec.visible.length === 0 ? (
+              <EmptyState
+                title="Gak ada temuan yang cocok sama filter"
+                description="Coba ubah filter status, plane, atau kode tugas."
+                headingLevel={3}
+              />
+            ) : (
+              <ReconciliationTable
+                findings={rec.visible}
+                selectedKey={rec.selectedKey}
+                onRowClick={rec.setSelectedKey}
+              />
+            )}
+          </Panel>
+
+          {rec.selected && <ReconciliationDiff finding={rec.selected} />}
+        </>
+      )}
     </div>
   );
 }

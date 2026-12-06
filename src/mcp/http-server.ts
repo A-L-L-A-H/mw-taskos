@@ -27,12 +27,34 @@ export interface McpHttpServerOptions {
   readonly repoRoot?: string;
   readonly allowWrite?: boolean;
   readonly store?: BrainStorageDriver;
+  readonly includeRocksoul?: boolean;
 }
 
 const PROTOCOL_VERSION = "2025-03-26";
 
 const ROCKSOUL_REGISTRY = createRocksoulRegistry();
 const ROCKSOUL_TOOLS = ROCKSOUL_REGISTRY.registry.listTools();
+
+export function listHttpMcpTools(includeRocksoul = true): Array<{
+  name: string;
+  description: string;
+  inputSchema: unknown;
+}> {
+  const base = MCP_TOOLS.map((t) => ({
+    name: t.name,
+    description: t.description,
+    inputSchema: t.inputSchema,
+  }));
+  if (!includeRocksoul) return base;
+  return [
+    ...base,
+    ...ROCKSOUL_TOOLS.map((t) => ({
+      name: t.name,
+      description: t.description,
+      inputSchema: t.inputSchema,
+    })),
+  ];
+}
 
 interface JsonRpcRequest {
   jsonrpc: "2.0";
@@ -124,19 +146,8 @@ export async function handleMcpRequest(
   }
 
   if (method === "tools/list") {
-    const allTools = [
-      ...MCP_TOOLS.map((t) => ({
-        name: t.name,
-        description: t.description,
-        inputSchema: t.inputSchema,
-      })),
-      ...ROCKSOUL_TOOLS.map((t) => ({
-        name: t.name,
-        description: t.description,
-        inputSchema: t.inputSchema,
-      })),
-    ];
-    sendResult(res, id, { tools: allTools });
+    const includeRocksoul = options.includeRocksoul ?? true;
+    sendResult(res, id, { tools: listHttpMcpTools(includeRocksoul) });
     return;
   }
 

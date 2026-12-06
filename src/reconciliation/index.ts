@@ -4,7 +4,12 @@ import { loadPlanBundle } from "../core/loader.js";
 import { projectBundleToTaskosV2, type TaskosV2Projection, type TaskosV2Task } from "../adapters/taskos-v2.adapter.js";
 import { planMarkdownAdapter } from "../adapters/plan-md.adapter.js";
 import { planGitHubOperations, type GitHubIssue, type GitHubTransport } from "../adapters/github.adapter.js";
-import { buildPlanSyncPayload, type OrmPlanSyncPayload } from "../adapters/orm-http.adapter.js";
+import {
+  buildPlanSyncPayload,
+  computePlanSyncDiff,
+  type OrmPlanSyncPayload,
+  type PlanSyncDiffChange,
+} from "../adapters/orm-http.adapter.js";
 import { exportSwarmWaveManifest, type SwarmWaveManifest } from "../adapters/swarm.adapter.js";
 import type { BrainStorageDriver } from "../brain/storage.js";
 import type { LoadedPlanBundle, PlanTaskIR } from "../core/types.js";
@@ -33,6 +38,7 @@ export interface ReconciliationFinding {
   readonly source?: string;
   readonly expected_hash?: string;
   readonly observed_hash?: string;
+  readonly changes?: readonly PlanSyncDiffChange[];
   readonly message: string;
 }
 
@@ -196,20 +202,56 @@ function reconcileOrmPresent(
   bundle: LoadedPlanBundle,
   planId: string,
   observed: OrmPlanSyncPayload,
-): ReconciliationFinding {
+): ReconciliationFinding[] {
   const expected = buildPlanSyncPayload(bundle);
-  const same = hash(expected) === hash(observed);
-  return {
-    status: same ? "in_sync" : "changed",
-    plane: "orm",
-    plan_id: planId,
-    authority: "git_spec",
-    needs_triage: false,
-    safe_action: same ? "none" : "refresh",
-    expected_hash: hash(expected),
-    observed_hash: hash(observed),
-    message: same ? "ORM snapshot matches canonical plan" : "ORM snapshot differs from canonical plan",
-  };
+  const diff = computePlanSyncDiff(expected, observed);
+  if (diff.clean) {
+    return [
+      {
+        status: "in_sync",
+        plane: "orm",
+        plan_id: planId,
+        authority: "git_spec",
+        needs_triage: false,
+        safe_action: "none",
+        expected_hash: hash(expected),
+        observed_hash: hash(observed),
+        changes: [],
+        message: "ORM snapshot matches canonical plan",
+      },
+    ];
+  }
+
+  return diff.changes.map((change): ReconciliationFinding => {
+    const status: ReconciliationStatus =
+      change.change_type === "added"
+        ? "missing"
+        : change.change_type === "tombstoned"
+          ? "conflict"
+          : change.change_type === "status_drift"
+            ? "stale"
+            : "changed";
+    const needsTriage = change.change_type === "tombstoned";
+    return {
+      status,
+      plane: "orm",
+      plan_id: planId,
+      task_urn: change.external_ref,
+      task_code: change.code,
+      expected: change.expected,
+      observed: change.observed,
+      authority:
+        change.change_type === "status_drift"
+          ? "brain for work_status/attempts/model_tier"
+          : "git_spec for title/depends_on/scope_json/delivery_stage",
+      needs_triage: needsTriage,
+      safe_action: needsTriage ? "triage" : "refresh",
+      expected_hash: diff.content_hash,
+      observed_hash: hash(observed),
+      changes: [change],
+      message: `ORM ${change.kind} ${change.code} ${change.change_type}: ${change.fields.join(", ")}`,
+    };
+  });
 }
 
 function reconcileSwarmPresent(
@@ -289,7 +331,7 @@ export async function reconcilePlan(
     if (!observed) {
       findings.push(missingReaderFinding("orm", planId, "ORM snapshot reader requires an injected snapshot"));
     } else {
-      findings.push(reconcileOrmPresent(bundle, planId, observed));
+      findings.push(...reconcileOrmPresent(bundle, planId, observed));
     }
   }
 

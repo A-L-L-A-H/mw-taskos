@@ -3,7 +3,14 @@
  */
 
 export * from "./types.js";
-export { defaultTaskosConfigPath, loadTaskosConfig, saveTaskosConfig } from "./config.js";
+export {
+  defaultTaskosConfigPath,
+  loadTaskosConfig,
+  saveTaskosConfig,
+  defaultWhatsAppAuthDir,
+  loadWhatsAppConfig,
+  saveWhatsAppConfig,
+} from "./config.js";
 export {
   advancePullCursor,
   createEmptySyncState,

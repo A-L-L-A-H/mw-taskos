@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import { Panel } from "@moonwitness/ui/components/panel";
+import { taskOsFetch } from "../../app-actions";
 
 interface MagpieJobSummary {
   readonly job_id: string;
@@ -78,7 +79,7 @@ export function SwarmJobsPanel() {
     setBusyId(jobId);
     setError(null);
     try {
-      const res = await fetch("/api/swarm/jobs/cancel", {
+      const res = await taskOsFetch("/api/swarm/jobs/cancel", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ jobId }),

@@ -80,6 +80,13 @@ export interface SwarmMemberRow {
   readonly last_post_seq: number;
   readonly last_active_at: string;
   readonly meta_json: string;
+  readonly parent_member?: string;
+  readonly depth?: number;
+  readonly job_id?: string;
+  readonly process_start_time?: string;
+  readonly host_id?: string;
+  readonly last_heartbeat_at?: string;
+  readonly crash_reason?: string;
 }
 
 export interface SwarmMessageRow {
@@ -251,6 +258,25 @@ export interface EpisodeRow {
   readonly recorded_at: string;
 }
 
+export interface EscalationItem {
+  readonly id: string;
+  readonly kind: "member_blocked" | "member_stalled" | "model_escalation" | "episode_escalation";
+  readonly target: string;
+  readonly taskCode?: string;
+  readonly taskUrn?: string;
+  readonly severity: "warn" | "critical";
+  readonly summary: string;
+  readonly at: string;
+}
+
+export interface OrmSyncBadgeState {
+  readonly state: "in_sync" | "drift" | "unchecked" | "error";
+  readonly changesCount: number;
+  readonly checkedAt?: string;
+  readonly planId?: string;
+  readonly message?: string;
+}
+
 export interface ObservatorySnapshot {
   readonly generatedAt: string;
   readonly repoRoot: string;
@@ -268,6 +294,7 @@ export interface ObservatorySnapshot {
   readonly agentEcosystem: readonly AgentEcosystemEntry[];
   readonly agentSessions?: readonly AgentSessionTelemetry[];
   readonly swarm: SwarmSnapshot;
+  readonly escalations?: readonly EscalationItem[];
   readonly repos: readonly WorkspaceRepoState[];
   readonly dag: readonly DagSnapshot[];
   readonly serviceSamples: readonly ServiceSample[];
@@ -321,6 +348,15 @@ export interface WorkspaceRegistry {
   readonly schemaVersion: "1.0.0";
   readonly updatedAt: string;
   readonly entries: readonly WorkspaceRegistryEntry[];
+}
+
+export interface ResolvedWhatsAppConfig {
+  readonly enabled: boolean;
+  readonly phoneNumber: string;
+  readonly targetJid: string;
+  readonly authDir: string;
+  readonly configured: boolean;
+  readonly paired: boolean;
 }
 
 export interface AiProviderStatus {

@@ -120,7 +120,7 @@ describe("observatory server, heartbeat & lease CLI", () => {
 
       const hbRes = await fetch(`${srv.url}/api/heartbeat`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-taskos-token": srv.observatoryToken },
         body: JSON.stringify({
           agentRuntime: "opencode",
           sessionId: "s-op",
@@ -149,7 +149,7 @@ describe("observatory server, heartbeat & lease CLI", () => {
 
       const reapRes = await fetch(`${srv.url}/api/leases/reap`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-taskos-token": srv.observatoryToken },
         body: JSON.stringify({ force: true, taskUrn: "urn:mw:work:org/repo:obs-plan:W0/T01" }),
       });
       const reapJson = (await reapRes.json()) as { reaped: number };

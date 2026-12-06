@@ -1,0 +1,64 @@
+/* TaskOS — Pengaturan WhatsApp (Buku Gambar 24 Crayon) */
+
+.obs-settings {
+  min-width: 0;
+}
+
+.obs-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--crayon-space-4);
+  align-items: start;
+}
+
+.obs-settings-grid .mw-ui-field {
+  min-width: 0;
+}
+
+.obs-settings-grid .mw-ui-input {
+  width: 100%;
+}
+
+.obs-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--crayon-space-2);
+  margin-top: var(--crayon-space-5);
+  padding-top: var(--crayon-space-4);
+  border-top: 2px dashed var(--riot-border);
+}
+
+.obs-settings-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crayon-space-5);
+  align-items: center;
+}
+
+.obs-settings-status-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--crayon-space-1);
+  min-width: 0;
+}
+
+.obs-settings-hint {
+  margin: var(--crayon-space-4) 0 0;
+  padding: var(--crayon-space-3);
+  border: 2px dashed var(--riot-border);
+  background: var(--riot-surface);
+  color: var(--riot-fg-soft);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .obs-settings-status {
+    gap: var(--crayon-space-3);
+  }
+
+  .obs-settings-actions .mw-ui-button {
+    width: 100%;
+  }
+}

@@ -82,22 +82,28 @@ describe("observatory HTTP hardening, SSE /api/stream & artifacts", () => {
 
       const badType = await fetch(`${srv.url}/api/heartbeat`, {
         method: "POST",
-        headers: { "content-type": "text/plain" },
+        headers: { "content-type": "text/plain", "x-taskos-token": srv.observatoryToken },
         body: "{}",
       });
       expect(badType.status).toBe(415);
 
       const badJson = await fetch(`${srv.url}/api/heartbeat`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-taskos-token": srv.observatoryToken },
         body: "{bad",
       });
       expect(badJson.status).toBe(400);
 
-      const badPlanId = await fetch(`${srv.url}/api/plans/..%2Fevil/reindex`, { method: "POST" });
+      const badPlanId = await fetch(`${srv.url}/api/plans/..%2Fevil/reindex`, {
+        method: "POST",
+        headers: { "x-taskos-token": srv.observatoryToken },
+      });
       expect(badPlanId.status).toBe(400);
 
-      const putNotAllowed = await fetch(`${srv.url}/api/snapshot`, { method: "PUT" });
+      const putNotAllowed = await fetch(`${srv.url}/api/snapshot`, {
+        method: "PUT",
+        headers: { "x-taskos-token": srv.observatoryToken },
+      });
       expect(putNotAllowed.status).toBe(405);
 
       const traversal = await fetch(`${srv.url}/..%2fpackage.json`);
@@ -116,7 +122,7 @@ describe("observatory HTTP hardening, SSE /api/stream & artifacts", () => {
 
       const syncRes = await fetch(`${srv.url}/api/agents/sync`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-taskos-token": srv.observatoryToken },
         body: "{}",
       });
       expect(syncRes.status).toBe(200);

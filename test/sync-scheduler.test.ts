@@ -278,7 +278,10 @@ describe("TaskosSyncScheduler & Observatory scheduler routes", () => {
       expect(statusJson.scheduler.enabled).toBe(true);
       expect(statusJson.scheduler.nextRunAt).not.toBeNull();
 
-      const runRes = await fetch(`${srv.url}/api/scheduler/run`, { method: "POST" });
+      const runRes = await fetch(`${srv.url}/api/scheduler/run`, {
+        method: "POST",
+        headers: { "x-taskos-token": srv.observatoryToken },
+      });
       expect(runRes.status).toBe(200);
       const runJson = (await runRes.json()) as {
         ok: boolean;
