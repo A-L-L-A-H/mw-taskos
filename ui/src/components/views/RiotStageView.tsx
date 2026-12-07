@@ -30,6 +30,9 @@ export interface RiotStageViewProps {
   readonly activePlan: ObservatoryPlanSnapshot | undefined;
   readonly aiStatus: AiProviderStatus | null;
   readonly sseState: SseState;
+  readonly changedTaskCodes?: ReadonlySet<string>;
+  readonly lastSnapshotTime: string | null;
+  readonly error?: string | null;
   readonly onNavigateTab: (tab: TabId) => void;
   readonly onInspectTaskCode?: (taskCode: string) => void;
 }
@@ -71,6 +74,9 @@ export function RiotStageView({
   activePlan,
   aiStatus,
   sseState,
+  changedTaskCodes,
+  lastSnapshotTime,
+  error,
   onNavigateTab,
   onInspectTaskCode,
 }: RiotStageViewProps) {
@@ -83,6 +89,11 @@ export function RiotStageView({
   const [vhsOn, setVhsOn] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [combo, setCombo] = useState(() => activePlan?.done ?? 0);
+const freshNodeIds = useMemo(
+  () => new Set<string>(changedTaskCodes ? Array.from(changedTaskCodes) : []),
+  [changedTaskCodes]
+);
+const snapshotAgeMs = lastSnapshotTime ? Date.now() - Date.parse(lastSnapshotTime) : null;
   const [clashLogs, setClashLogs] = useState<RiotClashEntry[]>([]);
   const [nodeFilter, setNodeFilter] = useState<string | null>(null);
   const [hoveredNode, setHoveredNode] = useState<RiotNode | null>(null);
