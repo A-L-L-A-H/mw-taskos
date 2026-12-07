@@ -248,6 +248,62 @@ function isLoopbackHost(host: string): boolean {
   );
 }
 
+export type ServeBindingFailureCode =
+  | "NON_LOOPBACK_BIND_FORBIDDEN"
+  | "NON_LOOPBACK_REQUIRES_TRANSPORT_SECURITY";
+
+export interface ServeBindingGuardResult {
+  readonly ok: boolean;
+  readonly code?: ServeBindingFailureCode;
+  readonly message?: string;
+  readonly warning?: string;
+}
+
+/**
+ * Decide whether `serve` may bind the given host.
+ *
+ * Loopback is always allowed. Non-loopback binding needs an explicit opt-in and,
+ * unless the operator accepts plaintext with `--insecure-host`, an explicit
+ * transport-security acknowledgement (`--behind-tls`) so a reverse proxy that
+ * terminates TLS is a conscious decision rather than an assumption.
+ */
+export function serveBindingGuard(
+  host: string,
+  flags: Readonly<Record<string, string | boolean>>,
+): ServeBindingGuardResult {
+  if (isLoopbackHost(host)) return { ok: true };
+  const allowExternal =
+    flags["allow-external"] === true || flags["allow-remote"] === true;
+  const insecureHost = flags["insecure-host"] === true;
+  const behindTls = flags["behind-tls"] === true;
+  if (!allowExternal && !insecureHost) {
+    return {
+      ok: false,
+      code: "NON_LOOPBACK_BIND_FORBIDDEN",
+      message:
+        `Refusing to bind Observatory server to non-loopback host '${host}' without explicit opt-in. ` +
+        `Binding to external interfaces exposes plan and task controls to the network. ` +
+        `Pass --allow-external --behind-tls behind a TLS-terminating proxy, ` +
+        `or --insecure-host to accept plaintext deliberately.`,
+    };
+  }
+  if (allowExternal && !behindTls && !insecureHost) {
+    return {
+      ok: false,
+      code: "NON_LOOPBACK_REQUIRES_TRANSPORT_SECURITY",
+      message:
+        `Refusing to bind Observatory server to non-loopback host '${host}' without transport security. ` +
+        `Add --behind-tls when a reverse proxy terminates TLS, or --insecure-host to accept plaintext.`,
+    };
+  }
+  const warning = insecureHost
+    ? `[SECURITY WARNING] Observatory server binding to non-loopback host '${host}' over plaintext HTTP. ` +
+      `Mutating routes still require the per-boot X-TaskOS-Token.\n`
+    : `[SECURITY INFO] Observatory server binding to non-loopback host '${host}'. ` +
+      `Mutating routes require X-TaskOS-Token; transport encryption must be provided by the TLS-terminating proxy.\n`;
+  return { ok: true, warning };
+}
+
 export async function cmdServe(
   explicitRepo: string | undefined,
   args: ParsedArgs,
@@ -258,29 +314,17 @@ export async function cmdServe(
   const allowWrite = args.flags["allow-write"] === true;
 
   if (!isLoopbackHost(host)) {
-    const allowExternal =
-      args.flags["allow-external"] === true ||
-      args.flags["allow-remote"] === true ||
-      args.flags["insecure-host"] === true;
-    if (!allowExternal) {
-      const errMsg =
-        `Refusing to bind Observatory server to non-loopback host '${host}' without explicit opt-in. ` +
-        `Binding to external interfaces exposes plan and task controls to the network without authentication. ` +
-        `Pass --allow-external or --allow-remote to confirm.`;
+    const guard = serveBindingGuard(host, args.flags);
+    if (!guard.ok) {
       if (json) {
-        out(
-          { ok: false, error: "NON_LOOPBACK_BIND_FORBIDDEN", message: errMsg },
-          true,
-        );
+        out({ ok: false, error: guard.code, message: guard.message }, true);
       } else {
-        fail(errMsg);
+        fail(guard.message ?? "binding refused");
       }
       process.exitCode = 1;
       return;
     }
-    process.stderr.write(
-      `[SECURITY WARNING] Observatory server binding to non-loopback host '${host}'. Network access is unauthenticated.\n`,
-    );
+    if (guard.warning) process.stderr.write(guard.warning);
   }
 
   const url = `http://${host}:${port}`;
