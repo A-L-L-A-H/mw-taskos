@@ -1,0 +1,316 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "allah-income-conflict-v1",
+  "wave_id": "W1",
+  "title": "Core Engines",
+  "tasks": [
+    {
+      "urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W1/W1-01",
+      "code": "W1-01",
+      "kind": "task",
+      "title": "ResolutionEngine: finding→repair + ResolutionProof emission",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "deep",
+        "risk_tier": "R2",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": ["src/reconciliation/resolver.ts"],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": ["Auto-apply without --apply flag", "Auto-resolve tombstones"]
+      },
+      "graph": {
+        "depends_on": ["W0-02"]
+      },
+      "knowledge": {
+        "spec_files": [".plan/allah-income-conflict-v1/specs/W1.md"],
+        "adr_files": [".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run typecheck",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "resolveFindings(findings, policy, repoRoot) returns ResolutionProof[] with before/after hashes, strategy fired, proof_envelope linkage",
+          "Covers 6 conflict classes: gitSpecToProjection (markdown/taskos_v2/swarm), ormChanged (CAS POST /plan-sync), ormStatusDrift (brain-only refresh), githubConflict (duplicate marker consolidate), githubNeedsTriage (closed issue drift → reopen/escalate), unauthorizedPlane (escalate only)",
+          "Dry-run returns proofs with status=skipped; --apply writes via adapters and emits proof_envelope"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W1-01"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W1/W1-02",
+      "code": "W1-02",
+      "kind": "task",
+      "title": "ORM Repair: applyOrmRepairs(bundle, findings, options)",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "standard",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": ["src/adapters/orm-http.adapter.ts"],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": ["Auto-delete tombstones", "Write dirty Git tree (I4)"]
+      },
+      "graph": {
+        "depends_on": ["W1-01", "W0-02"]
+      },
+      "knowledge": {
+        "spec_files": [".plan/allah-income-conflict-v1/specs/W1.md"],
+        "adr_files": [".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run typecheck",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "applyOrmRepairs exported beside applyHumanEditsToBrain",
+          "Handles 'changed'/'status_drift' via CAS POST /plan-sync using base_rev from finding",
+          "Records tombstones as triage items (never auto-delete), ormAdded → triage only",
+          "Returns { applied, skipped, escalated, casResults: { ok|409_conflict }[] }"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W1-02"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W1/W1-03",
+      "code": "W1-03",
+      "kind": "task",
+      "title": "GitHub Repair: applyGitHubConflict + applyGitHubNeedsTriage",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "standard",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": ["src/adapters/github/resolve.ts"],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": ["Lose human notes during conflict consolidation", "Exceed MAX_APPLY_BATCH=5"]
+      },
+      "graph": {
+        "depends_on": ["W1-01", "W0-02"]
+      },
+      "knowledge": {
+        "spec_files": [".plan/allah-income-conflict-v1/specs/W1.md"],
+        "adr_files": [".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run typecheck",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "New file src/adapters/github/resolve.ts exports applyGitHubConflict (consolidate duplicate markers, preserves Catatan maintainer block) and applyGitHubNeedsTriage (reopen or escalate per policy)",
+          "Bounded by MAX_APPLY_BATCH=5 from types.ts",
+          "Returns ApplyReport with applied/skipped/conflicts/errors"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W1-03"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W1/W1-04",
+      "code": "W1-04",
+      "kind": "task",
+      "title": "Markdown/TaskOS Refresh: implement applySync for 'refresh' safe_action",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "standard",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": ["src/adapters/plan-md.adapter.ts", "src/adapters/taskos-v2.adapter.ts"],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": ["Modify git_spec authority files"]
+      },
+      "graph": {
+        "depends_on": ["W1-01", "W0-02"]
+      },
+      "knowledge": {
+        "spec_files": [".plan/allah-income-conflict-v1/specs/W1.md"],
+        "adr_files": [".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run typecheck",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "planMarkdownAdapter.applySync re-renders projection from git_spec authority (already has planSync diff)",
+          "taskos-v2 adapter applySync re-projects from git_spec (currently no-op)",
+          "Both return ProjectionApplyResult with success=true and applied_changes count"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W1-04"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W1/W1-05",
+      "code": "W1-05",
+      "kind": "task",
+      "title": "Income CI Gate: green check-runs for exact SHA",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "standard",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": ["src/income/ci.ts"],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": ["Treat unavailable as green", "Mutate any repo"]
+      },
+      "graph": {
+        "depends_on": ["W0-01"]
+      },
+      "knowledge": {
+        "spec_files": [".plan/allah-income-conflict-v1/specs/W1.md"],
+        "adr_files": [".plan/allah-income-conflict-v1/ADR-006-income-engine.md"],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run typecheck",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "resolveCiState(repoRoot, sha, slug?) calls gh api repos/<slug>/commits/<sha>/check-runs",
+          "Returns 'green' | 'red' | 'pending' | 'unavailable'; fail-closed: unavailable ≠ green",
+          "Injectable runner for tests (no network in unit tests)",
+          "Derives owner/repo from git remote get-url origin unless --slug passed"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W1-05"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W1/W1-06",
+      "code": "W1-06",
+      "kind": "task",
+      "title": "Income Atom Deploy + Merkle Craft Ledger",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "deep",
+        "risk_tier": "R2",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": ["src/income/atoms.ts", "src/income/ledger.ts"],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": ["Claim revenue or cost figures", "Reimplement RFC 6962 hashing"]
+      },
+      "graph": {
+        "depends_on": ["W1-05", "W0-01"]
+      },
+      "knowledge": {
+        "spec_files": [".plan/allah-income-conflict-v1/specs/W1.md"],
+        "adr_files": [".plan/allah-income-conflict-v1/ADR-006-income-engine.md"],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run typecheck",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "sealReleaseAtom: gathers matching proof_ledger envelopes (verify_exit_code 0, owner_files_verified, matching commit_sha), computes atom_sha256 via hashProofLeaf, inserts income_atoms row; refuses if CI not green or no matching proofs",
+          "appendReleaseAtom: inserts income_release_ledger row with prev_atom_sha256 and running merkle_root=computeMerkleRoot(all leaves up to seq); verifyReleaseChain recomputes every leaf/root/link"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W1-06"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W1/W1-07",
+      "code": "W1-07",
+      "kind": "task",
+      "title": "Decision Arbitrage + Witness Report",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "deep",
+        "risk_tier": "R2",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": ["src/income/decisions.ts", "src/income/witness.ts"],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": ["Claim revenue or cost figures", "Write payment/customer data"]
+      },
+      "graph": {
+        "depends_on": ["W1-06", "W0-01"]
+      },
+      "knowledge": {
+        "spec_files": [".plan/allah-income-conflict-v1/specs/W1.md"],
+        "adr_files": [".plan/allah-income-conflict-v1/ADR-006-income-engine.md"],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run typecheck",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "recordDecision/listDecisions/recheckDecisionPremises: stores chosen/alternatives/rationale/premises; recheck flips premise_status='changed' and status='needs_review' on file hash/task mismatch",
+          "buildWitnessReport: atoms shipped in window, union artifacts, ledger root+validity, proof count+duration_ms, explicit revenue.measured=false/cost.measured=false, deterministic report_id=sha256Hex(canonicalJson(payload))"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W1-07"
+      }
+    }
+  ]
+}

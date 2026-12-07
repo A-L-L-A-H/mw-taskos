@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0.0",
+  "strategies": {
+    "gitSpecToProjection": {
+      "enabled": true,
+      "planes": ["markdown", "taskos_v2", "swarm"]
+    },
+    "ormChanged": {
+      "enabled": false,
+      "requireCleanTree": true
+    },
+    "ormStatusDrift": {
+      "enabled": false
+    },
+    "ormTombstone": {
+      "enabled": false,
+      "action": "triage"
+    },
+    "ormAdded": {
+      "enabled": false,
+      "action": "triage"
+    },
+    "githubConflict": {
+      "enabled": false
+    },
+    "githubNeedsTriage": {
+      "enabled": false,
+      "action": "escalate"
+    },
+    "unauthorizedPlane": {
+      "enabled": false
+    }
+  },
+  "defaults": {
+    "dryRun": true,
+    "maxBatch": 5
+  }
+}

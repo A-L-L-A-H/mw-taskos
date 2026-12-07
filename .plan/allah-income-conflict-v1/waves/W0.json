@@ -1,0 +1,140 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "allah-income-conflict-v1",
+  "wave_id": "W0",
+  "title": "Foundation & Data Model",
+  "tasks": [
+    {
+      "urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W0/W0-01",
+      "code": "W0-01",
+      "kind": "task",
+      "title": "Income types + Brain DDL (4 new tables)",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R0",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": ["src/income/types.ts", "src/brain/schema.ts"],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": ["Reimplement RFC 6962 hashing", "Import vendor packages"]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [".plan/allah-income-conflict-v1/specs/W0.md"],
+        "adr_files": [".plan/allah-income-conflict-v1/ADR-001-allah-income-conflict-v1.md"],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run typecheck && bun run test -- tests/brain-sqlite.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "src/income/types.ts exports all 4 table row shapes plus decision/premise/witness payloads",
+          "src/brain/schema.ts BRAIN_SCHEMA_DDL includes income_atoms, income_release_ledger, income_decisions, income_witness_reports",
+          "initializeBrainSchema creates all 4 tables idempotently on empty DB"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W0-01"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W0/W0-02",
+      "code": "W0-02",
+      "kind": "task",
+      "title": "ResolutionPolicy schema + loader + default policy",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "standard",
+        "risk_tier": "R0",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": ["src/reconciliation/resolver.ts"],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": ["Apply repairs in this task", "Auto-resolve tombstones"]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [".plan/allah-income-conflict-v1/specs/W0.md"],
+        "adr_files": [".plan/allah-income-conflict-v1/ADR-001-allah-income-conflict-v1.md"],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run typecheck",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "ResolutionPolicy interface matches spec with all 8 strategy groups, defaults.dryRun=true, defaults.maxBatch=5",
+          "loadResolutionPolicy(repoRoot, planId?) searches repo root then .plan/<planId>/ then ~/.plan-taskos/",
+          "Returns default policy when no file found and validates schema_version=1.0.0"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W0-02"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W0/W0-03",
+      "code": "W0-03",
+      "kind": "task",
+      "title": "ADR-006 Income Engine (read-only, no-revenue)",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R0",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": ["docs/architecture/ARCHITECTURE_DECISION_RECORDS/ADR-006-income-engine.md"],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": ["Claim revenue or payment integration"]
+      },
+      "graph": {
+        "depends_on": []
+      },
+      "knowledge": {
+        "spec_files": [".plan/allah-income-conflict-v1/specs/W0.md"],
+        "adr_files": [".plan/allah-income-conflict-v1/ADR-001-allah-income-conflict-v1.md"],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "grep -q 'revenue.measured=false' docs/architecture/ARCHITECTURE_DECISION_RECORDS/ADR-006-income-engine.md",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "ADR records read-only observation boundary and shipped-value-not-revenue constraint",
+          "States deployment/payment/currency integration out of scope",
+          "Documents tamper-evidence limit and durability gap (income tables not reindexed from Git shards)"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W0-03"
+      }
+    }
+  ]
+}

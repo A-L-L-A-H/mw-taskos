@@ -1,0 +1,142 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "allah-income-conflict-v1",
+  "wave_id": "W2",
+  "title": "CLI / MCP / Observability",
+  "tasks": [
+    {
+      "urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W2/W2-01",
+      "code": "W2-01",
+      "kind": "task",
+      "title": "CLI resolve command + cmdIncome dispatch",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "standard",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": ["src/cli-commands-serve.ts", "src/cli.ts", "src/income/cli.ts"],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": ["Apply repairs without --apply flag"]
+      },
+      "graph": {
+        "depends_on": ["W1-01", "W1-06", "W1-07"]
+      },
+      "knowledge": {
+        "spec_files": [".plan/allah-income-conflict-v1/specs/W2.md"],
+        "adr_files": [".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run typecheck && bun run build",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "plan-taskos resolve <plan-id> [--apply] [--policy <file>] [--target <planes>] [--json]: runs reconcilePlan then ResolutionEngine then prints ResolutionReport; exit 0 clean, 2 unresolved, 1 usage error",
+          "plan-taskos income <atom|ledger|decision|report> subcommands wired in COMMANDS dispatch via withStore",
+          "income --verify flag added to BOOLEAN_FLAGS so it does not swallow next token",
+          "cmdIncome calls initializeIncomeSchema via normal store path"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W2-01"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W2/W2-02",
+      "code": "W2-02",
+      "kind": "task",
+      "title": "MCP plan_resolve tool + CLI help entries",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "standard",
+        "risk_tier": "R1",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": ["src/mcp/tools.ts", "src/cli-help.ts"],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": ["Expose write tool without allowWrite guard", "Skip mcp-manifest.json parity"]
+      },
+      "graph": {
+        "depends_on": ["W2-01"]
+      },
+      "knowledge": {
+        "spec_files": [".plan/allah-income-conflict-v1/specs/W2.md"],
+        "adr_files": [".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run typecheck && bun run test -- tests/mcp-manifest-parity.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "MCP tool plan_resolve(plan_id, targets?, policy?, apply?) mirrors CLI surface for IDE agents",
+          "Requires allowWrite=false by default; --apply needs --allow-write",
+          "CLI help: root 'income' section plus per-command entries for atom/ledger/decision/report with not-revenue stance",
+          "mcp-manifest.json updated via sync-skills existing gate"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W2-02"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W2/W2-03",
+      "code": "W2-03",
+      "kind": "task",
+      "title": "Income barrel + SDK export + Observability route for resolve",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "fast",
+        "risk_tier": "R0",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": ["src/income/index.ts", "src/index.ts", "src/server/observatory-routes-core.ts"],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": ["Expose Observatory route beyond loopback boundary (ADR-005)"]
+      },
+      "graph": {
+        "depends_on": ["W2-01"]
+      },
+      "knowledge": {
+        "spec_files": [".plan/allah-income-conflict-v1/specs/W2.md"],
+        "adr_files": [".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run typecheck && bun run build",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "src/income/index.ts re-exports types, sealReleaseAtom, ledger append/verify, decision record/recheck/list, buildWitnessReport, cmdIncome",
+          "src/index.ts adds export * from './income/index.js'",
+          "GET /api/reconciliation endpoint extended with ?resolve=apply&policy=... to trigger ResolutionEngine"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W2-03"
+      }
+    }
+  ]
+}

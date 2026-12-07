@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "allah-income-conflict-v1",
+  "title": "ALLAH OS: Income Engine + Conflict Resolution",
+  "repo": {
+    "org": "local",
+    "name": "repo",
+    "target_branch": "main"
+  },
+  "adr_file": ".plan/allah-income-conflict-v1/ADR-001-allah-income-conflict-v1.md",
+  "execution_policy": {
+    "max_attempts_per_task": 3,
+    "default_model_tier": "fast",
+    "escalation_chain": [
+      "fast",
+      "standard",
+      "deep",
+      "human"
+    ],
+    "require_clean_scope": true,
+    "auto_commit": false
+  },
+  "projections": {
+    "github_fold_mode": "wave",
+    "taskos_project": "allah-income-conflict-v1",
+    "orm_project_code": "allah-income-conflict-v1"
+  },
+  "waves": [
+    {
+      "id": "W0",
+      "title": "Foundation: ADRs + Brain schema DDL + core types",
+      "wave_file": ".plan/allah-income-conflict-v1/waves/W0.json",
+      "depends_on": []
+    },
+    {
+      "id": "W1",
+      "title": "Income Engine core: ci gate, atoms, ledger, decisions, witness",
+      "wave_file": ".plan/allah-income-conflict-v1/waves/W1.json",
+      "depends_on": ["W0"]
+    },
+    {
+      "id": "W2",
+      "title": "Income CLI + dispatch + help + tests",
+      "wave_file": ".plan/allah-income-conflict-v1/waves/W2.json",
+      "depends_on": ["W1"]
+    },
+    {
+      "id": "W3",
+      "title": "Conflict resolver + resolve CLI + tests",
+      "wave_file": ".plan/allah-income-conflict-v1/waves/W3.json",
+      "depends_on": ["W2"]
+    }
+  ],
+  "documents": []
+}
