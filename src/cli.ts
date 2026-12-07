@@ -276,7 +276,9 @@ const COMMANDS: Record<string, (ctx: CommandCtx) => Promise<void>> = {
   reconcile: ({ repoRoot, args, json }) => cmdReconcile(repoRoot, args, json),
   resolve: ({ repoRoot, args, json }) => cmdResolve(repoRoot, args, json),
   income: ({ repoRoot, args, json }) =>
-    withStore(repoRoot, (s) => cmdIncome(repoRoot, { positional: args.positional, flags: args.flags }, s, json)),
+    withStore(repoRoot, async (s) => {
+      cmdIncome(repoRoot, { positional: args.positional, flags: args.flags }, s, json);
+    }),
   intake: ({ repoRoot, args, json }) => cmdIntake(repoRoot, args, json),
   "export-swarm": ({ repoRoot, args, json }) => cmdExportSwarm(repoRoot, args, json),
   swarm: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdSwarm(repoRoot, args, s, json)),

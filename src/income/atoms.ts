@@ -55,7 +55,7 @@ function parseEvidence(raw: string): ProofEvidence | null {
   try {
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    return parsed as ProofEvidence;
+    return parsed;
   } catch {
     return null;
   }
@@ -107,10 +107,10 @@ function collectMatchingProofs(
  * owner files. A second seal for the same commit is also refused (the
  * `commit_sha` column is unique).
  */
-export async function sealReleaseAtom(
+export function sealReleaseAtom(
   store: BrainStorageDriver,
   opts: SealReleaseAtomOptions
-): Promise<SealReleaseAtomResult> {
+): SealReleaseAtomResult {
   if (opts.ciState !== "green") {
     return { ok: false, reason: `ci state is not green: ${opts.ciState}` };
   }

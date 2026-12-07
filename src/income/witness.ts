@@ -18,7 +18,6 @@ import { INCOME_SCHEMA_VERSION } from "./types.js";
 import type {
   AttentionItem,
   CiState,
-  DecisionRecord,
   IncomeAtomRow,
   WitnessReport,
 } from "./types.js";
@@ -77,9 +76,15 @@ interface EvidenceCommand {
 
 function sumDurations(evidenceJson: string): number {
   try {
-    const evidence = JSON.parse(evidenceJson) as { commands?: readonly EvidenceCommand[] };
-    if (!Array.isArray(evidence.commands)) return 0;
-    return evidence.commands.reduce((acc, c) => acc + (typeof c.duration_ms === "number" ? c.duration_ms : 0), 0);
+    const parsed: unknown = JSON.parse(evidenceJson);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return 0;
+    const commands = (parsed as { commands?: unknown }).commands;
+    if (!Array.isArray(commands)) return 0;
+    return commands.reduce<number>((acc, item) => {
+      if (!item || typeof item !== "object") return acc;
+      const duration = (item as EvidenceCommand).duration_ms;
+      return acc + (typeof duration === "number" ? duration : 0);
+    }, 0);
   } catch {
     return 0;
   }
@@ -104,9 +109,9 @@ export function buildWitnessReport(
   const until = options.until ?? "9999-12-31T23:59:59.999Z";
   const planId = options.planId ?? "";
 
-  const atomRows = store.all(
+  const atomRows = store.all<AtomDbRow>(
     "SELECT * FROM income_atoms ORDER BY recorded_at ASC, atom_sha256 ASC"
-  ) as AtomDbRow[];
+  );
   const atoms = atomRows
     .filter((r) => inWindow(r.recorded_at, since, until) && (planId === "" || r.plan_id === planId))
     .map(toAtom);
@@ -120,7 +125,7 @@ export function buildWitnessReport(
   );
   const merkleRoot = ledgerRow?.merkle_root ?? "";
 
-  const proofs = store.all("SELECT evidence_json, recorded_at, envelope_sha256 FROM proof_ledger") as ProofDbRow[];
+  const proofs = store.all<ProofDbRow>("SELECT evidence_json, recorded_at, envelope_sha256 FROM proof_ledger");
   const proofsInWindow = proofs.filter((p) => inWindow(p.recorded_at, since, until));
   const durationMs = proofsInWindow.reduce((acc, p) => acc + sumDurations(p.evidence_json), 0);
 

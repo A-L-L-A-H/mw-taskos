@@ -20,7 +20,6 @@ import type {
   DecisionPremise,
   DecisionRecord,
   DecisionStatus,
-  IncomeDecisionRow,
   PremiseKind,
   PremiseStatus,
 } from "./types.js";
@@ -32,11 +31,11 @@ export interface RecordDecisionInput {
   readonly chosen: string;
   readonly alternatives: readonly string[];
   readonly rationale: string;
-  readonly premises: ReadonlyArray<{
+  readonly premises: readonly {
     readonly kind: PremiseKind;
     readonly ref: string;
     readonly value: string;
-  }>;
+  }[];
   readonly taskUrn?: string;
   /** Decision id this record supersedes. The superseded row is left intact. */
   readonly supersedes?: string;
@@ -72,7 +71,7 @@ export function recordDecision(store: BrainStorageDriver, input: RecordDecisionI
     kind: p.kind,
     ref: p.ref,
     value: p.value,
-    premise_status: "unchanged" as PremiseStatus,
+    premise_status: "unchanged",
   }));
 
   const record: DecisionRecord = {
@@ -114,13 +113,11 @@ export function recordDecision(store: BrainStorageDriver, input: RecordDecisionI
 export function listDecisions(store: BrainStorageDriver, status?: DecisionStatus | "all"): DecisionRecord[] {
   const rows =
     status && status !== "all"
-      ? (store.all(
+      ? store.all<DecisionDbRow>(
           "SELECT * FROM income_decisions WHERE status = ? ORDER BY recorded_at DESC, decision_id DESC",
           status
-        ) as DecisionDbRow[])
-      : (store.all(
-          "SELECT * FROM income_decisions ORDER BY recorded_at DESC, decision_id DESC"
-        ) as DecisionDbRow[]);
+        )
+      : store.all<DecisionDbRow>("SELECT * FROM income_decisions ORDER BY recorded_at DESC, decision_id DESC");
   return rows.map(toRecord);
 }
 

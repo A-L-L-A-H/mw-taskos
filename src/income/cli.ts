@@ -19,15 +19,15 @@ const PREMISE_KINDS: readonly PremiseKind[] = ["file-sha256", "file-exists", "ta
 
 /** Read ledger rows in sequence order for the `income ledger` listing. */
 function listLedger(store: BrainStorageDriver): LedgerEntry[] {
-  const rows = store.all(
-    "SELECT seq, atom_sha256, prev_atom_sha256, merkle_root, recorded_at FROM income_release_ledger ORDER BY seq ASC"
-  ) as Array<{
+  const rows = store.all<{
     seq: number;
     atom_sha256: string;
     prev_atom_sha256: string;
     merkle_root: string;
     recorded_at: string;
-  }>;
+  }>(
+    "SELECT seq, atom_sha256, prev_atom_sha256, merkle_root, recorded_at FROM income_release_ledger ORDER BY seq ASC"
+  );
   return rows.map((r) => ({
     schema_version: "1.0.0" as const,
     seq: r.seq,
@@ -66,7 +66,7 @@ function flagStrings(flags: IncomeCliArgs["flags"], key: string): string[] {
     .filter(Boolean);
 }
 
-function parsePremises(raw: readonly string[]): Array<{ kind: PremiseKind; ref: string; value: string }> {
+function parsePremises(raw: readonly string[]): { kind: PremiseKind; ref: string; value: string }[] {
   return raw.map((entry) => {
     const [kind, ref, ...rest] = entry.split(":");
     if (!kind || !ref || !PREMISE_KINDS.includes(kind as PremiseKind)) {
@@ -95,12 +95,12 @@ function renderReport(report: WitnessReport): string {
   return lines.join("\n");
 }
 
-async function cmdIncomeAtom(
+function cmdIncomeAtom(
   repoRoot: string,
   store: BrainStorageDriver,
   args: IncomeCliArgs,
   json: boolean
-): Promise<void> {
+): void {
   const sha = args.positional[1];
   if (!sha) fail("income atom requires <commit-sha>");
   const slug = flagString(args.flags, "slug");
@@ -114,7 +114,7 @@ async function cmdIncomeAtom(
     return;
   }
 
-  const sealed = await sealReleaseAtom(store, {
+  const sealed = sealReleaseAtom(store, {
     commitSha: sha,
     planId,
     ciState: ci.state,
@@ -219,22 +219,26 @@ function cmdIncomeReport(store: BrainStorageDriver, repoRoot: string, args: Inco
  * `args.positional[0]` is the subcommand (`atom`, `ledger`, `decision`,
  * `report`); the command name itself is `positional[0]` from the CLI parser.
  */
-export async function cmdIncome(
+export function cmdIncome(
   repoRoot: string,
   args: IncomeCliArgs,
   store: BrainStorageDriver,
   json: boolean
-): Promise<void> {
+): void {
   const sub = args.positional[0];
   switch (sub) {
     case "atom":
-      return cmdIncomeAtom(repoRoot, store, args, json);
+      cmdIncomeAtom(repoRoot, store, args, json);
+      return;
     case "ledger":
-      return cmdIncomeLedger(store, args, json);
+      cmdIncomeLedger(store, args, json);
+      return;
     case "decision":
-      return cmdIncomeDecision(repoRoot, store, args, json);
+      cmdIncomeDecision(repoRoot, store, args, json);
+      return;
     case "report":
-      return cmdIncomeReport(store, repoRoot, args, json);
+      cmdIncomeReport(store, repoRoot, args, json);
+      return;
     case undefined:
       fail("income requires a subcommand: atom | ledger | decision | report");
       return;

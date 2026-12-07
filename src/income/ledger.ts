@@ -109,7 +109,7 @@ export function verifyReleaseChain(store: BrainStorageDriver): ChainVerification
   const leaves: string[] = [];
 
   for (let index = 0; index < rows.length; index += 1) {
-    const row = rows[index]!;
+    const row = rows[index];
 
     const payload = parsePayload(row.payload_json);
     let leaf: string;
@@ -149,7 +149,7 @@ export function verifyReleaseChain(store: BrainStorageDriver): ChainVerification
       });
     }
 
-    const expectedPrev = index === 0 ? "" : rows[index - 1]!.atom_sha256;
+    const expectedPrev = index === 0 ? "" : rows[index - 1].atom_sha256;
     if (row.prev_atom_sha256 !== expectedPrev) {
       breaks.push({
         seq: row.seq,

@@ -162,7 +162,10 @@ export function resolveCiState(
     };
   }
 
-  const checkRuns = Array.isArray(parsedResponse.check_runs) ? parsedResponse.check_runs : [];
+  const rawCheckRuns: unknown = parsedResponse.check_runs;
+  const checkRuns: readonly RawCheckRun[] = Array.isArray(rawCheckRuns)
+    ? (rawCheckRuns as readonly RawCheckRun[])
+    : [];
   const { state, reason } = classifyCheckRuns(checkRuns);
   const first = checkRuns[0];
   return {
