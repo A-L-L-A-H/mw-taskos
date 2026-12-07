@@ -153,6 +153,32 @@ export async function handleReconciliation(
   const targets = targetParam
     ? targetParam.split(",").map((value) => value.trim()).filter(Boolean)
     : undefined;
+
+  // ?resolve=dry-run|apply runs the ResolutionEngine over the reconcile report.
+  // `apply` writes repairs; the server layer treats this route as mutating in
+  // that case and requires the X-TaskOS-Token header (ADR-005).
+  const resolveMode = url.searchParams.get("resolve");
+  if (resolveMode === "dry-run" || resolveMode === "apply") {
+    const { loadResolutionPolicy, parseResolutionPolicy, resolveFindings } = await import(
+      "../reconciliation/resolver.js"
+    );
+    let policy = await loadResolutionPolicy(state.repoRoot, planId);
+    const policyFile = url.searchParams.get("policy");
+    if (policyFile) {
+      const { readFile } = await import("node:fs/promises");
+      const { resolve } = await import("node:path");
+      policy = parseResolutionPolicy(
+        JSON.parse(await readFile(resolve(state.repoRoot, policyFile), "utf8"))
+      );
+    }
+    const report = await reconcilePlan(state.repoRoot, planId, { targets });
+    const resolution = await resolveFindings(planId, report.findings, policy, {
+      dryRun: resolveMode !== "apply",
+    });
+    sendJson(res, 200, resolution);
+    return;
+  }
+
   sendJson(res, 200, await reconcilePlan(state.repoRoot, planId, { targets }));
 }
 

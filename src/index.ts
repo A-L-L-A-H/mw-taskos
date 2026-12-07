@@ -17,6 +17,8 @@ export * from "./core/disjoint-prover.js";
 export * from "./core/dag.js";
 export * from "./core/authority.js";
 export * from "./reconciliation/index.js";
+export * from "./reconciliation/resolver.js";
+export * from "./income/index.js";
 
 // Brain — storage, schema, reindex, knowledge-graph, hybrid-recall, episodic-memory, merkle-dag
 export * from "./brain/storage.js";
