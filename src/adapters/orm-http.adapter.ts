@@ -1075,3 +1075,166 @@ export function listEscalationResolutionsFromBrain(
     planId,
   );
 }
+
+// ---------------------------------------------------------------------------
+// W1-02 — ORM plan-sync repair (policy-bounded)
+// ---------------------------------------------------------------------------
+
+/** One triage item: a finding that must be resolved by a human. */
+export interface OrmRepairTriageItem {
+  readonly task_urn: string;
+  readonly code: string;
+  readonly reason: string;
+}
+
+/** Result of {@link applyOrmRepairs}. */
+export interface ApplyOrmRepairsResult {
+  readonly applied: number;
+  readonly skipped: number;
+  readonly escalated: number;
+  readonly casResults: ReadonlyArray<"ok" | "409_conflict">;
+  readonly triage: readonly OrmRepairTriageItem[];
+}
+
+/** Input accepted by {@link applyOrmRepairs}. */
+export interface ApplyOrmRepairsInput {
+  readonly findings: readonly {
+    readonly status: string;
+    readonly plane: string;
+    readonly task_urn?: string;
+    readonly task_code?: string;
+    readonly message: string;
+  }[];
+  /** Mirrors the ResolutionPolicy shape; kept structural to avoid a cycle. */
+  readonly policy: {
+    readonly strategies: {
+      readonly ormChanged: { readonly enabled: boolean; readonly requireCleanTree: boolean };
+      readonly ormStatusDrift: { readonly enabled: boolean };
+    };
+    readonly defaults: { readonly maxBatch: number };
+  };
+  readonly repoRoot: string;
+  /** Build the CAS payload for one changed finding (returns null to skip). */
+  readonly buildPayload: (
+    finding: {
+      readonly status: string;
+      readonly plane: string;
+      readonly task_urn?: string;
+      readonly task_code?: string;
+      readonly message: string;
+    }
+  ) => OrmPlanSyncPayload | null;
+  /** POST transport; defaults to {@link postPlanSync}. */
+  readonly post?: (
+    payload: OrmPlanSyncPayload,
+    options: OrmHttpClientOptions
+  ) => Promise<{ ok: boolean; status: number; body: string }>;
+  readonly client: OrmHttpClientOptions;
+}
+
+/**
+ * Repair ORM-plane findings under the resolution policy.
+ *
+ * - `changed` (git_spec-owned fields): compare-and-swap POST `/plan-sync` when
+ *   `ormChanged` is enabled and, when `requireCleanTree` is set, the Git tree
+ *   is clean (I4). A 409 response is reported as `409_conflict`, never applied.
+ * - `stale` (brain-owned fields): skipped — refreshed locally, never pushed.
+ * - `conflict` (tombstone) and `added` (unknown projection): escalated to
+ *   triage, never deleted or written.
+ * - `in_sync`: skipped.
+ */
+export async function applyOrmRepairs(
+  input: ApplyOrmRepairsInput
+): Promise<ApplyOrmRepairsResult> {
+  const { isGitWorkingTreeClean } = await import("../reconciliation/resolver.js");
+  const post = input.post ?? postPlanSync;
+  const maxBatch = input.policy.defaults.maxBatch;
+  const casResults: Array<"ok" | "409_conflict"> = [];
+  const triage: OrmRepairTriageItem[] = [];
+  let applied = 0;
+  let skipped = 0;
+  let escalated = 0;
+
+  for (const finding of input.findings) {
+    if (finding.plane !== "orm") {
+      skipped += 1;
+      continue;
+    }
+    const urn = finding.task_urn ?? "";
+    const code = finding.task_code ?? urn;
+
+    if (finding.status === "conflict" || finding.status === "added") {
+      escalated += 1;
+      triage.push({
+        task_urn: urn,
+        code,
+        reason:
+          finding.status === "conflict"
+            ? "tombstone: never auto-delete; human triage required"
+            : "unknown projection: human triage required",
+      });
+      continue;
+    }
+
+    if (finding.status === "stale") {
+      skipped += 1;
+      continue;
+    }
+
+    if (finding.status === "in_sync") {
+      skipped += 1;
+      continue;
+    }
+
+    if (finding.status !== "changed") {
+      skipped += 1;
+      continue;
+    }
+
+    if (!input.policy.strategies.ormChanged.enabled) {
+      skipped += 1;
+      continue;
+    }
+    if (input.policy.strategies.ormChanged.requireCleanTree && !isGitWorkingTreeClean(input.repoRoot)) {
+      skipped += 1;
+      continue;
+    }
+    if (applied >= maxBatch) {
+      skipped += 1;
+      continue;
+    }
+
+    const payload = input.buildPayload(finding);
+    if (!payload) {
+      skipped += 1;
+      continue;
+    }
+
+    const response = await post(payload, input.client);
+    if (response.status === 409) {
+      casResults.push("409_conflict");
+      escalated += 1;
+      triage.push({ task_urn: urn, code, reason: "ORM compare-and-swap conflict (409); re-pull and re-apply" });
+      continue;
+    }
+    if (!response.ok) {
+      escalated += 1;
+      triage.push({
+        task_urn: urn,
+        code,
+        reason: `ORM plan-sync rejected with status ${response.status}`,
+      });
+      continue;
+    }
+    casResults.push("ok");
+    applied += 1;
+  }
+
+  return {
+    applied,
+    skipped,
+    escalated,
+    casResults: Object.freeze(casResults),
+    triage: Object.freeze(triage),
+  };
+}
