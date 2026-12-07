@@ -15,6 +15,7 @@
  *   8. node scripts/ci/check-pinned-actions.mjs
  *   9. node scripts/ci/check-release-state.mjs
  *  10. node scripts/ci/check-doc-contracts.mjs
+ *  11. node scripts/ci/check-inv-004.mjs
  *
  * Exits 0 when every step passes; non-zero on first failure.
  * Safe to run locally and in CI on ubuntu-24.04 / windows-latest.
@@ -47,6 +48,11 @@ const STEPS = [
     name: "check-doc-contracts",
     cmd: "node",
     args: ["scripts/ci/check-doc-contracts.mjs"],
+  },
+  {
+    name: "check-inv-004",
+    cmd: "node",
+    args: ["scripts/ci/check-inv-004.mjs"],
   },
 ];
 
