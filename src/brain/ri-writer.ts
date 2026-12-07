@@ -36,8 +36,60 @@ const INSERT_PROOF_SQL =
 const INSERT_EPISODE_SQL =
   `INSERT OR REPLACE INTO episodic_memory
    (episode_id, kind, summary_redacted, failure_pattern, owner_files,
-    task_urn, plan_id, importance_bps, provenance_sha256, status)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`;
+    task_urn, plan_id, importance_bps, access_count, last_accessed_at,
+    status, reversible, provenance_sha256, recorded_at)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`;
+
+interface ExistingEpisodeStats {
+  readonly episode_id: string;
+  readonly kind: string;
+  readonly summary_redacted: string;
+  readonly failure_pattern: string;
+  readonly owner_files: string;
+  readonly task_urn: string;
+  readonly plan_id: string;
+  readonly importance_bps: number;
+  readonly access_count: number;
+  readonly last_accessed_at: string | null;
+  readonly status: string;
+  readonly reversible: number;
+  readonly provenance_sha256: string;
+  readonly recorded_at: string;
+}
+
+function snapshotExistingEpisodes(
+  tx: TransactionHandle,
+  planIdFilter?: string
+): Map<string, ExistingEpisodeStats> {
+  const byId = new Map<string, ExistingEpisodeStats>();
+  try {
+    const rows = (
+      planIdFilter
+        ? tx.all(
+            `SELECT episode_id, kind, summary_redacted, failure_pattern, owner_files,
+                    task_urn, plan_id, importance_bps, access_count, last_accessed_at,
+                    status, reversible, provenance_sha256, recorded_at
+             FROM episodic_memory
+             WHERE plan_id = ?;`,
+            planIdFilter
+          )
+        : tx.all(
+            `SELECT episode_id, kind, summary_redacted, failure_pattern, owner_files,
+                    task_urn, plan_id, importance_bps, access_count, last_accessed_at,
+                    status, reversible, provenance_sha256, recorded_at
+             FROM episodic_memory;`
+          )
+    ) as ExistingEpisodeStats[];
+    for (const row of rows) {
+      if (row && typeof row.episode_id === "string") {
+        byId.set(row.episode_id, row);
+      }
+    }
+  } catch {
+    // Table may not exist on partial stores.
+  }
+  return byId;
+}
 
 function preserveLiveLeases(tx: TransactionHandle): void {
   tx.exec(
@@ -136,8 +188,22 @@ function insertProofs(tx: TransactionHandle, proofRows: ProofRow[]): void {
   }
 }
 
-function insertEpisodes(tx: TransactionHandle, episodeRows: EpisodeRow[]): void {
+function insertEpisodes(
+  tx: TransactionHandle,
+  episodeRows: EpisodeRow[],
+  existingById: ReadonlyMap<string, ExistingEpisodeStats>
+): void {
+  const seenIds = new Set<string>();
+  const nowIso = new Date().toISOString();
   for (const ep of episodeRows) {
+    seenIds.add(ep.episode_id);
+    const prev = existingById.get(ep.episode_id);
+    const accessCount = prev?.access_count ?? 0;
+    const lastAccessedAt = prev?.last_accessed_at ?? null;
+    const status = prev?.status === "decayed" ? "decayed" : ep.status;
+    const reversible = prev?.reversible ?? 1;
+    const recordedAt = prev?.recorded_at || nowIso;
+
     tx.run(
       INSERT_EPISODE_SQL,
       ep.episode_id,
@@ -148,8 +214,33 @@ function insertEpisodes(tx: TransactionHandle, episodeRows: EpisodeRow[]): void 
       ep.task_urn,
       ep.plan_id,
       ep.importance_bps,
+      accessCount,
+      lastAccessedAt,
+      status,
+      reversible,
       ep.provenance_sha256,
-      ep.status
+      recordedAt
+    );
+  }
+
+  for (const [episodeId, prev] of existingById) {
+    if (seenIds.has(episodeId) || prev.status !== "decayed") continue;
+    tx.run(
+      INSERT_EPISODE_SQL,
+      prev.episode_id,
+      prev.kind,
+      prev.summary_redacted,
+      prev.failure_pattern,
+      prev.owner_files,
+      prev.task_urn,
+      prev.plan_id,
+      prev.importance_bps,
+      prev.access_count ?? 0,
+      prev.last_accessed_at ?? null,
+      prev.status,
+      prev.reversible ?? 1,
+      prev.provenance_sha256,
+      prev.recorded_at || nowIso
     );
   }
 }
@@ -183,12 +274,13 @@ export function writeGraphTransaction(
 ): void {
   store.transactionImmediate((tx) => {
     preserveLiveLeases(tx);
+    const existingEpisodes = snapshotExistingEpisodes(tx, input.planIdFilter);
     clearTables(tx, input.planIdFilter);
     insertNodes(tx, input.nodes, input.invariantIds);
     insertEdges(tx, input.edges);
     insertFts(tx, input.ftsRows);
     insertProofs(tx, input.proofRows);
-    insertEpisodes(tx, input.episodeRows);
+    insertEpisodes(tx, input.episodeRows, existingEpisodes);
     restoreLiveLeases(tx);
     insertMeta(tx, input.bundleCount, input.nodeCount, input.edgeCount);
   });

@@ -5,12 +5,16 @@ import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import { Input } from "@moonwitness/ui/components/input";
 import { Panel } from "@moonwitness/ui/components/panel";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
-import type { AgentEcosystemEntry, AgentSessionTelemetry } from "../../types";
+import { taskOsFetch, type InlineActionTarget, type InlineFlowAction } from "../../app-actions";
+import type { AgentEcosystemEntry, AgentSessionTelemetry, SwarmMemberRow } from "../../types";
 
 interface Props {
   readonly ecosystem: readonly AgentEcosystemEntry[];
   readonly sessions: readonly AgentSessionTelemetry[];
+  readonly swarmMembers?: readonly SwarmMemberRow[];
+  readonly busy?: boolean;
   readonly onRefresh?: () => void;
+  readonly onAction?: (action: InlineFlowAction, target: InlineActionTarget) => void;
 }
 
 type TelemetryFilter = "all" | "live" | "installed" | "ide" | "cli" | "orchestrator";
@@ -114,12 +118,21 @@ function HeroStrip({
 
 function SessionCard({
   session,
+  swarmMember,
+  busy,
   onSelectProject,
+  onAction,
 }: {
   readonly session: AgentSessionTelemetry;
+  readonly swarmMember?: SwarmMemberRow;
+  readonly busy?: boolean;
   readonly onSelectProject?: (projectName: string) => void;
+  readonly onAction?: (action: InlineFlowAction, target: InlineActionTarget) => void;
 }) {
   const isLive = session.status === "working" || session.status === "active";
+  const resolvedMemberName = swarmMember?.name ?? (session.sessionId.startsWith("swarm-") ? session.sessionId.slice(6) : undefined);
+  const resolvedTaskCode = session.taskCode ?? (swarmMember?.task_code || undefined);
+  const resolvedTaskUrn = swarmMember?.task_urn || undefined;
   return (
     <article className="obs-session-card" data-status={session.status}>
       <div className="obs-session-head">
@@ -197,6 +210,54 @@ function SessionCard({
       <div className="obs-session-foot">
         <span>{session.pid ? `PID ${session.pid}` : "taskos telemetry"}</span>
         {session.processCount && session.processCount > 1 && <span>{session.processCount} procs</span>}
+        {onAction && (resolvedMemberName || resolvedTaskCode) && (
+          <div style={{ display: "flex", gap: "0.3rem", marginLeft: "auto", flexWrap: "wrap" }}>
+            {resolvedMemberName && (
+              <Button
+                size="xs"
+                variant="destructive"
+                disabled={busy}
+                onClick={() =>
+                  onAction("kill", {
+                    memberName: resolvedMemberName,
+                    taskCode: resolvedTaskCode,
+                    taskUrn: resolvedTaskUrn,
+                  })
+                }
+              >
+                Kill
+              </Button>
+            )}
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                onAction("restart", {
+                  memberName: resolvedMemberName ?? session.agentId,
+                  taskCode: resolvedTaskCode,
+                  runtime: session.agentId,
+                })
+              }
+            >
+              Restart
+            </Button>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                onAction("escalate", {
+                  memberName: resolvedMemberName,
+                  taskCode: resolvedTaskCode,
+                  taskUrn: resolvedTaskUrn,
+                })
+              }
+            >
+              Escalate
+            </Button>
+          </div>
+        )}
       </div>
     </article>
   );
@@ -255,7 +316,14 @@ function AgentEcosystemCard({ agent }: { readonly agent: AgentEcosystemEntry }) 
   );
 }
 
-export function AgentTelemetryBoard({ ecosystem, sessions, onRefresh }: Props) {
+export function AgentTelemetryBoard({
+  ecosystem,
+  sessions,
+  swarmMembers = [],
+  busy = false,
+  onRefresh,
+  onAction,
+}: Props) {
   const [filter, setFilter] = useState<TelemetryFilter>("all");
   const [query, setQuery] = useState("");
   const [syncing, setSyncing] = useState(false);
@@ -266,7 +334,7 @@ export function AgentTelemetryBoard({ ecosystem, sessions, onRefresh }: Props) {
     setSyncing(true);
     setSyncNote(null);
     try {
-      const res = await fetch("/api/agents/sync", {
+      const res = await taskOsFetch("/api/agents/sync", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: "{}",
@@ -366,13 +434,23 @@ export function AgentTelemetryBoard({ ecosystem, sessions, onRefresh }: Props) {
           />
         ) : (
           <div className="obs-session-grid">
-            {filteredSessions.map((session) => (
-              <SessionCard
-                key={session.id}
-                session={session}
-                onSelectProject={(proj) => setQuery(proj)}
-              />
-            ))}
+            {filteredSessions.map((session) => {
+              const matchedMember = swarmMembers.find(
+                (m) =>
+                  `swarm-${m.name}` === session.sessionId ||
+                  (session.taskCode && m.task_code === session.taskCode),
+              );
+              return (
+                <SessionCard
+                  key={session.id}
+                  session={session}
+                  swarmMember={matchedMember}
+                  busy={busy}
+                  onSelectProject={(proj) => setQuery(proj)}
+                  onAction={onAction}
+                />
+              );
+            })}
           </div>
         )}
       </Panel>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@moonwitness/ui/components/badge";
 import type { ObservatoryPlanSnapshot, WorkspaceRegistryEntry } from "../types";
-import { ALL_VALUE, TAB_LABELS, type TabId } from "./observatory-shell/constants";
+import { ALL_VALUE, TAB_LABELS, type LegacyTabId, type TabId } from "./observatory-shell/constants";
 
 export interface CommandPaletteProps {
   readonly open: boolean;
@@ -10,7 +10,7 @@ export interface CommandPaletteProps {
   readonly workspaces: readonly WorkspaceRegistryEntry[];
   readonly activeTab: TabId;
   readonly focusMode: boolean;
-  readonly onSelectTab: (tab: TabId) => void;
+  readonly onSelectTab: (tab: TabId | LegacyTabId) => void;
   readonly onSelectWorkspace: (path: string) => void;
   readonly onInspectTask: (taskCode: string) => void;
   readonly onScanOs: () => void;

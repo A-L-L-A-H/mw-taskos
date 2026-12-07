@@ -50,5 +50,6 @@ export * from "./adapters/github.adapter.js";
 export * from "./adapters/orm-http.adapter.js";
 export * from "./adapters/swarm.adapter.js";
 export * from "./adapters/telemetry.adapter.js";
+export * from "./adapters/whatsapp.adapter.js";
 export * from "./swarm/swarm-engine.js";
 export * from "./swarm/agent-ecosystem.js";

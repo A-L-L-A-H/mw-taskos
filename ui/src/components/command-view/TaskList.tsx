@@ -1,4 +1,5 @@
 import { ChangePulse } from "../ChangePulse";
+import { VirtualizedWindow } from "../VirtualizedWindow";
 import { FacetBadges } from "./helpers";
 import type { ObservatoryTaskRow } from "../../types";
 
@@ -44,16 +45,23 @@ function TaskRow({
 
 export function TaskList({ tasks, selected, changedTaskCodes, onSelect }: Props) {
   return (
-    <div className="obs-list">
-      {tasks.map((task) => (
+    <VirtualizedWindow
+      items={tasks}
+      itemHeight={76}
+      maxHeight={560}
+      threshold={36}
+      overscan={5}
+      className="obs-list"
+      ariaLabel="Task list"
+      getKey={(task) => task.urn}
+      renderItem={(task) => (
         <TaskRow
-          key={task.urn}
           task={task}
           selected={selected?.code === task.code && selected.urn === task.urn}
           changed={changedTaskCodes?.has(task.code) ?? false}
           onSelect={onSelect}
         />
-      ))}
-    </div>
+      )}
+    />
   );
 }

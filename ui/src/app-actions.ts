@@ -1,18 +1,54 @@
 import { useCallback } from "react";
-import type { AiProviderStatus, WorkspaceRegistryEntry } from "./types";
-import { ALL_VALUE, type TabId } from "./app-helpers";
+import type { OrmSyncBadgeState, WorkspaceRegistryEntry } from "./types";
+import { ALL_VALUE, type LegacyTabId, type TabId } from "./app-helpers";
 
 type Toast = (message: string, variant: "success" | "destructive" | "info" | "warning") => void;
 
 interface Common {
   setBusy: (busy: boolean) => void;
-  setTab: (tab: TabId) => void;
+  setTab: (tab: TabId | LegacyTabId) => void;
   showToast: Toast;
   loadSnapshot: (workspaceOverride?: string, accountOverride?: string) => Promise<void>;
 }
 
+export type InlineFlowAction = "kill" | "restart" | "escalate" | "handoff" | "reap";
+
+export interface InlineActionTarget {
+  readonly taskCode?: string;
+  readonly memberName?: string;
+  readonly taskUrn?: string;
+  readonly fromSessionId?: string;
+  readonly toSessionId?: string;
+  readonly toAgentRuntime?: string;
+  readonly targetTier?: string;
+  readonly reason?: string;
+  readonly runtime?: string;
+}
+
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+export function getTaskOsToken(): string | null {
+  if (typeof document === "undefined") return null;
+  const meta = document.querySelector('meta[name="taskos-token"]');
+  const value = meta?.getAttribute("content")?.trim();
+  return value || null;
+}
+
+export function taskOsFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const method = (init?.method ?? "GET").toUpperCase();
+  if (!MUTATING_METHODS.has(method)) {
+    return fetch(input, init);
+  }
+  const headers = new Headers(init?.headers);
+  const token = getTaskOsToken();
+  if (token && !headers.has("X-TaskOS-Token")) {
+    headers.set("X-TaskOS-Token", token);
+  }
+  return fetch(input, { ...init, headers });
 }
 
 function targetPathFor(
@@ -39,7 +75,7 @@ export function useWorkspaceActions(
     if (!targetPath) return;
     common.setBusy(true);
     try {
-      const response = await fetch("/api/registry/select", {
+      const response = await taskOsFetch("/api/registry/select", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ path: targetPath }),
@@ -58,7 +94,7 @@ export function useWorkspaceActions(
   const handleScanOs = async () => {
     common.setBusy(true);
     try {
-      const response = await fetch("/api/registry/scan", { method: "POST" });
+      const response = await taskOsFetch("/api/registry/scan", { method: "POST" });
       if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       const regData = (await response.json()) as { registry: { entries: WorkspaceRegistryEntry[] } };
       setWorkspaces(regData.registry.entries);
@@ -82,7 +118,7 @@ export function useTaskActions(
     if (!plan) return;
     common.setBusy(true);
     try {
-      const response = await fetch(`/api/plans/${encodeURIComponent(plan)}/reindex`, { method: "POST" });
+      const response = await taskOsFetch(`/api/plans/${encodeURIComponent(plan)}/reindex`, { method: "POST" });
       if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       await common.loadSnapshot();
       common.showToast("Reindex completed", "success");
@@ -96,7 +132,7 @@ export function useTaskActions(
   const handleReap = async (taskUrn?: string) => {
     common.setBusy(true);
     try {
-      const response = await fetch("/api/leases/reap", {
+      const response = await taskOsFetch("/api/leases/reap", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(taskUrn ? { force: true, taskUrn } : {}),
@@ -111,7 +147,259 @@ export function useTaskActions(
       common.setBusy(false);
     }
   };
-  return { handleReindex, handleReap };
+
+  const handleKillMember = async (memberName: string) => {
+    const clean = memberName.trim();
+    if (!clean) return;
+    common.setBusy(true);
+    try {
+      const response = await taskOsFetch("/api/swarm/kill", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ memberName: clean }),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      await common.loadSnapshot();
+      common.showToast(`Killed @${clean}`, "success");
+    } catch (err) {
+      common.showToast(`Kill failed: ${errorText(err)}`, "destructive");
+    } finally {
+      common.setBusy(false);
+    }
+  };
+
+  const handleRestartMember = async (opts: {
+    memberName: string;
+    taskCode?: string;
+    planId?: string;
+    runtime?: string;
+  }) => {
+    const clean = opts.memberName.trim();
+    if (!clean) return;
+    common.setBusy(true);
+    try {
+      const plan = opts.planId ?? (selectedPlan !== ALL_VALUE ? selectedPlan : fallbackPlanId);
+      const response = await taskOsFetch("/api/swarm/add", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: clean,
+          planId: plan,
+          taskCode: opts.taskCode,
+          runtime: opts.runtime ?? "auto",
+          spawn: true,
+        }),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      await common.loadSnapshot();
+      common.showToast(`Restarted/spawned @${clean}`, "success");
+    } catch (err) {
+      common.showToast(`Restart failed: ${errorText(err)}`, "destructive");
+    } finally {
+      common.setBusy(false);
+    }
+  };
+
+  const handleEscalate = async (opts: {
+    memberName?: string;
+    taskUrn?: string;
+    taskCode?: string;
+    targetTier?: string;
+    reason?: string;
+  }) => {
+    common.setBusy(true);
+    try {
+      const response = await taskOsFetch("/api/swarm/escalate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          ...(opts.memberName ? { memberName: opts.memberName } : {}),
+          ...(opts.taskUrn ? { taskUrn: opts.taskUrn } : {}),
+          ...(opts.taskCode ? { taskCode: opts.taskCode } : {}),
+          ...(opts.targetTier ? { targetTier: opts.targetTier } : {}),
+          ...(opts.reason ? { reason: opts.reason } : {}),
+        }),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      const data = (await response.json()) as { previousTier?: string; nextTier?: string };
+      await common.loadSnapshot();
+      common.showToast(
+        `Escalated ${opts.memberName ?? opts.taskCode ?? opts.taskUrn ?? "target"} (${data.previousTier ?? ""}->${data.nextTier ?? "next"})`,
+        "warning",
+      );
+    } catch (err) {
+      common.showToast(`Escalate failed: ${errorText(err)}`, "destructive");
+    } finally {
+      common.setBusy(false);
+    }
+  };
+
+  const handleHandoff = async (opts: {
+    taskUrn: string;
+    fromSessionId?: string;
+    toSessionId: string;
+    toAgentRuntime?: string;
+    nextModelTier?: string;
+    reason?: string;
+    force?: boolean;
+  }) => {
+    common.setBusy(true);
+    try {
+      const response = await taskOsFetch("/api/leases/handoff", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(opts),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      await common.loadSnapshot();
+      common.showToast(`Handed off ${opts.taskUrn} -> ${opts.toSessionId}`, "success");
+    } catch (err) {
+      common.showToast(`Handoff failed: ${errorText(err)}`, "destructive");
+    } finally {
+      common.setBusy(false);
+    }
+  };
+
+  const handleOrmSync = async (
+    mode: "check" | "apply" | "pull",
+    planId?: string,
+    onBadge?: (badge: OrmSyncBadgeState) => void,
+  ): Promise<{ ok: boolean; data?: unknown; error?: string }> => {
+    const targetPlan = planId ?? (selectedPlan !== ALL_VALUE ? selectedPlan : fallbackPlanId);
+    common.setBusy(true);
+    try {
+      const response = await taskOsFetch("/api/orm/sync", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ mode, planId: targetPlan }),
+      });
+      const data = (await response.json()) as {
+        ok?: boolean;
+        error?: string;
+        diff?: { clean?: boolean; changes?: unknown[] };
+      };
+      if (!response.ok || data.ok === false) {
+        const msg = data.error ?? `HTTP ${response.status}`;
+        onBadge?.({
+          state: "error",
+          changesCount: 0,
+          checkedAt: new Date().toISOString(),
+          planId: targetPlan,
+          message: msg,
+        });
+        common.showToast(`ORM ${mode} failed: ${msg}`, "destructive");
+        return { ok: false, error: msg, data };
+      }
+      const changesCount = data.diff?.changes?.length ?? 0;
+      const clean = data.diff?.clean ?? true;
+      if (mode === "check") {
+        onBadge?.({
+          state: clean ? "in_sync" : "drift",
+          changesCount,
+          checkedAt: new Date().toISOString(),
+          planId: targetPlan,
+        });
+      } else {
+        onBadge?.({
+          state: "in_sync",
+          changesCount: 0,
+          checkedAt: new Date().toISOString(),
+          planId: targetPlan,
+        });
+        await common.loadSnapshot();
+      }
+      common.showToast(
+        mode === "check"
+          ? clean
+            ? "ORM in sync"
+            : `ORM drift detected (${changesCount} changes)`
+          : `ORM ${mode} completed`,
+        clean || mode !== "check" ? "success" : "warning",
+      );
+      return { ok: true, data };
+    } catch (err) {
+      const msg = errorText(err);
+      onBadge?.({
+        state: "error",
+        changesCount: 0,
+        checkedAt: new Date().toISOString(),
+        planId: targetPlan,
+        message: msg,
+      });
+      common.showToast(`ORM ${mode} failed: ${msg}`, "destructive");
+      return { ok: false, error: msg };
+    } finally {
+      common.setBusy(false);
+    }
+  };
+
+  const handleNotify = async (event = "snapshot:requested", source = "observatory-ui") => {
+    try {
+      const response = await taskOsFetch("/api/events/notify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ event, source }),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      common.showToast(`Notified ${event}`, "info");
+    } catch (err) {
+      common.showToast(`Notify failed: ${errorText(err)}`, "destructive");
+    }
+  };
+
+  const handleInlineAction = async (action: InlineFlowAction, target: InlineActionTarget) => {
+    if (action === "kill" && target.memberName) {
+      await handleKillMember(target.memberName);
+      return;
+    }
+    if (action === "restart") {
+      const memberName = target.memberName ?? (target.taskCode ? `worker-${target.taskCode}` : "");
+      if (memberName) {
+        await handleRestartMember({
+          memberName,
+          taskCode: target.taskCode,
+          runtime: target.runtime,
+        });
+      }
+      return;
+    }
+    if (action === "escalate") {
+      await handleEscalate({
+        memberName: target.memberName,
+        taskUrn: target.taskUrn,
+        taskCode: target.taskCode,
+        targetTier: target.targetTier,
+        reason: target.reason,
+      });
+      return;
+    }
+    if (action === "handoff" && target.taskUrn) {
+      await handleHandoff({
+        taskUrn: target.taskUrn,
+        fromSessionId: target.fromSessionId,
+        toSessionId: target.toSessionId ?? `handoff-${Date.now()}`,
+        toAgentRuntime: target.runtime,
+        reason: target.reason ?? "observatory-inline-handoff",
+        force: !target.fromSessionId,
+      });
+      return;
+    }
+    if (action === "reap") {
+      await handleReap(target.taskUrn);
+    }
+  };
+
+  return {
+    handleReindex,
+    handleReap,
+    handleKillMember,
+    handleRestartMember,
+    handleEscalate,
+    handleHandoff,
+    handleOrmSync,
+    handleNotify,
+    handleInlineAction,
+  };
 }
 
 interface NextAction {

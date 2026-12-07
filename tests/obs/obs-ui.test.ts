@@ -256,36 +256,38 @@ const ORIGINAL_TABS = [
 ];
 
 describe("navigation grouping", () => {
-  it("defines four labelled groups", () => {
+  it("defines consolidated 6-workspace navigation", () => {
+    expect(ui).toContain("WORKSPACE_TABS");
     expect(ui).toContain("TAB_GROUPS");
-    for (const label of ['label: "Observe"', 'label: "Act"', 'label: "Verify"', 'label: "Explore"']) {
-      expect(ui).toContain(label);
+    for (const id of ['"flow"', '"command"', '"swarm"', '"operations"', '"reconciliation"', '"memory"']) {
+      expect(ui).toContain(id);
     }
   });
 
-  it("keeps every original tab reachable", () => {
+  it("keeps every original tab reachable via aliases", () => {
     for (const tab of ORIGINAL_TABS) {
       expect(ui).toContain(`"${tab}"`);
     }
   });
 
-  it("renders the flow board inside its own panel", () => {
-    expect(ui).toContain('import { FlowBoard } from "./views/FlowBoard"');
+  it("renders Flow Studio and Workboard inside their consolidated panels", () => {
+    expect(ui).toContain('import { FlowBoard } from "../views/FlowBoard"');
     expect(ui).toContain('<TabsContent value="flow">');
+    expect(ui).toContain('<TabsContent value="command">');
+    expect(ui).toContain("<LiveFlowView");
     expect(ui).toContain("<FlowBoard");
   });
 
-  it("opens the observatory on the flow board", () => {
-    // Default tab lives in readInitialUrlState() so ?tab=... URL params work cleanly.
-    expect(ui).toMatch(/tab:\s*isValidTabId\([^)]*\)\s*\?\s*[^:]+:\s*"flow"/);
+  it("opens the observatory on Flow Studio by default", () => {
+    expect(ui).toContain('resolveTabAlias(rawTab)');
+    expect(ui).toContain('if (!rawTab) return "flow"');
     expect(ui).toMatch(/useState<[^>]*>\(\s*initialUrl\.tab\s*\)/);
     expect(ui).not.toMatch(/useState<[^>]*>\(\s*"command"\s*\)/);
   });
 
-  it("keeps both tab unions aligned", () => {
-    // One union lives beside the shell, the other in the app entry/helpers pair.
+  it("uses a single aligned TabId union across shell and app helpers", () => {
     const declarations = ui.match(/type TabId =[\s\S]*?;/g) ?? [];
-    expect(declarations.length).toBeGreaterThanOrEqual(2);
+    expect(declarations.length).toBeGreaterThanOrEqual(1);
     for (const declaration of declarations) {
       expect(declaration).toContain('"flow"');
     }
@@ -324,13 +326,23 @@ function task(code: string, overrides: Partial<ObservatoryTaskRow> = {}): Observ
 }
 
 describe("FlowBoard lanes", () => {
-  it("returns the four lanes in flow order", () => {
+  it("returns the six lanes in flow order", () => {
     const lanes = buildLanes([]);
-    expect(lanes.map((lane) => lane.id)).toEqual(["ready", "claimed", "verifying", "sealed"]);
+    expect(lanes.map((lane) => lane.id)).toEqual([
+      "backlog",
+      "ready",
+      "claimed",
+      "verifying",
+      "blocked",
+      "sealed",
+    ]);
   });
 
-  it("routes a blocked task to claimed", () => {
-    expect(laneOf(task("B1", { status: "blocked", ready: false }))).toBe("claimed");
+  it("routes a blocked task to blocked and pending/backlog tasks to backlog", () => {
+    expect(laneOf(task("B1", { status: "blocked", ready: false }))).toBe("blocked");
+    expect(laneOf(task("P1", { status: "backlog", ready: false }))).toBe("backlog");
+    expect(laneOf(task("P2", { status: "pending", ready: false }))).toBe("backlog");
+    expect(laneOf(task("C1", { status: "in_progress", ready: false }))).toBe("claimed");
   });
 
   it("routes a done task to sealed", () => {

@@ -9,15 +9,24 @@
 import { readFile } from "node:fs/promises";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { openBrainStore } from "./brain/storage.js";
 import { initializeBrainSchema } from "./brain/schema.js";
 import { collectObservatorySnapshot } from "./server/discovery.js";
 import { startObservatoryServer } from "./server/observatory-server.js";
-import { defaultPidFilePath, isCompiledBinary } from "./server/service-manager.js";
-import { loadOrScanRegistry, pickDefaultWorkspace } from "./server/workspace-registry.js";
-import { analyzeWorkspaceWithAi, type AnalysisMode } from "./server/ai-advisor.js";
+import {
+  defaultPidFilePath,
+  isCompiledBinary,
+} from "./server/service-manager.js";
+import {
+  loadOrScanRegistry,
+  pickDefaultWorkspace,
+} from "./server/workspace-registry.js";
+import {
+  analyzeWorkspaceWithAi,
+  type AnalysisMode,
+} from "./server/ai-advisor.js";
 import { runStdioServer } from "./mcp/stdio-server.js";
 import { exportSwarmWaveManifest } from "./adapters/swarm.adapter.js";
 import { parseGitHubIssueToIntakeDraft } from "./adapters/github.adapter.js";
@@ -58,11 +67,15 @@ async function openStoreFor(repoRoot: string) {
   return store;
 }
 
-async function firstBundle(repoRoot: string, planId?: string): Promise<LoadedPlanBundle> {
+async function firstBundle(
+  repoRoot: string,
+  planId?: string,
+): Promise<LoadedPlanBundle> {
   const bundle = planId
     ? await loadPlanBundle(repoRoot, planId)
-    : (await discoverPlans(repoRoot))[0] ?? null;
-  if (!bundle) fail(`plan not found: ${planId ?? "(no plans discovered under .plan/)"}`);
+    : ((await discoverPlans(repoRoot))[0] ?? null);
+  if (!bundle)
+    fail(`plan not found: ${planId ?? "(no plans discovered under .plan/)"}`);
   return bundle;
 }
 
@@ -85,7 +98,10 @@ async function probeHealthUrl(url: string): Promise<boolean> {
 
 export function openBrowserUrl(url: string): void {
   if (process.platform === "win32") {
-    spawnSync("cmd.exe", ["/c", "start", "", url], { stdio: "ignore", windowsHide: true });
+    spawnSync("cmd.exe", ["/c", "start", "", url], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
   } else if (process.platform === "darwin") {
     spawnSync("open", [url], { stdio: "ignore" });
   } else {
@@ -98,23 +114,36 @@ function openBrowserIfRequested(url: string, shouldOpen: boolean): void {
   openBrowserUrl(url);
 }
 
-async function checkAlreadyRunning(url: string, args: ParsedArgs, json: boolean): Promise<boolean> {
+async function checkAlreadyRunning(
+  url: string,
+  args: ParsedArgs,
+  json: boolean,
+): Promise<boolean> {
   if (await probeHealthUrl(url)) {
     openBrowserIfRequested(url, args.flags.open === true);
-    out(json ? { ok: true, alreadyRunning: true, url } : `plan-taskos observatory already running on ${url}`, json);
+    out(
+      json
+        ? { ok: true, alreadyRunning: true, url }
+        : `plan-taskos observatory already running on ${url}`,
+      json,
+    );
     return true;
   }
   return false;
 }
 
-function handleIfNotRunning(url: string, args: ParsedArgs, json: boolean): boolean {
+function handleIfNotRunning(
+  url: string,
+  args: ParsedArgs,
+  json: boolean,
+): boolean {
   const ifNotRunning = args.flags["if-not-running"] === true;
   if (ifNotRunning && args.flags.daemon !== true) {
     out(
       json
         ? { ok: true, alreadyRunning: false, url }
         : `plan-taskos observatory not running on ${url} (--if-not-running; nothing to do)`,
-      json
+      json,
     );
     return true;
   }
@@ -134,7 +163,16 @@ async function startDaemonMode(
   const cliEntry = join(__dirname, "cli.js");
   const childArgs = isCompiledBinary()
     ? ["serve", "--port", portArg, "--host", hostArg, "--repo", repoRoot]
-    : [cliEntry, "serve", "--port", portArg, "--host", hostArg, "--repo", repoRoot];
+    : [
+        cliEntry,
+        "serve",
+        "--port",
+        portArg,
+        "--host",
+        hostArg,
+        "--repo",
+        repoRoot,
+      ];
   const child = spawn(process.execPath, childArgs, {
     detached: true,
     stdio: "ignore",
@@ -149,7 +187,7 @@ async function startDaemonMode(
         json
           ? { ok: true, daemon: true, url, repoRoot }
           : `plan-taskos observatory daemon started on ${url} (repo=${repoRoot})`,
-        json
+        json,
       );
       return;
     }
@@ -158,7 +196,7 @@ async function startDaemonMode(
     json
       ? { ok: true, daemon: true, url, repoRoot, starting: true }
       : `plan-taskos observatory daemon launching on ${url}`,
-    json
+    json,
   );
 }
 
@@ -167,6 +205,7 @@ async function startForegroundMode(
   args: ParsedArgs,
   repoRoot: string,
   json: boolean,
+  allowWrite: boolean,
 ): Promise<void> {
   const store = await openStoreFor(repoRoot);
   const uiDistDir = join(__dirname, "..", "ui", "dist");
@@ -179,10 +218,11 @@ async function startForegroundMode(
     uiDistDir,
     registry,
     pidFilePath: defaultPidFilePath(),
+    mcpAllowWrite: allowWrite,
   });
   process.stdout.write(
     `plan-taskos observatory listening on ${handle.url} ` +
-      `(repo=${repoRoot}, workspaces=${registry.entries.length})\n`
+      `(repo=${repoRoot}, workspaces=${registry.entries.length})\n`,
   );
   openBrowserIfRequested(handle.url, args.flags.open === true);
   await new Promise<void>((resolveStop) => {
@@ -208,9 +248,14 @@ function isLoopbackHost(host: string): boolean {
   );
 }
 
-export async function cmdServe(explicitRepo: string | undefined, args: ParsedArgs, json: boolean): Promise<void> {
+export async function cmdServe(
+  explicitRepo: string | undefined,
+  args: ParsedArgs,
+  json: boolean,
+): Promise<void> {
   const port = args.flags.port ? Number(args.flags.port) : 4550;
   const host = (args.flags.host as string | undefined) ?? "127.0.0.1";
+  const allowWrite = args.flags["allow-write"] === true;
 
   if (!isLoopbackHost(host)) {
     const allowExternal =
@@ -223,7 +268,10 @@ export async function cmdServe(explicitRepo: string | undefined, args: ParsedArg
         `Binding to external interfaces exposes plan and task controls to the network without authentication. ` +
         `Pass --allow-external or --allow-remote to confirm.`;
       if (json) {
-        out({ ok: false, error: "NON_LOOPBACK_BIND_FORBIDDEN", message: errMsg }, true);
+        out(
+          { ok: false, error: "NON_LOOPBACK_BIND_FORBIDDEN", message: errMsg },
+          true,
+        );
       } else {
         fail(errMsg);
       }
@@ -231,7 +279,7 @@ export async function cmdServe(explicitRepo: string | undefined, args: ParsedArg
       return;
     }
     process.stderr.write(
-      `[SECURITY WARNING] Observatory server binding to non-loopback host '${host}'. Network access is unauthenticated.\n`
+      `[SECURITY WARNING] Observatory server binding to non-loopback host '${host}'. Network access is unauthenticated.\n`,
     );
   }
 
@@ -248,14 +296,23 @@ export async function cmdServe(explicitRepo: string | undefined, args: ParsedArg
     return;
   }
 
-  await startForegroundMode(url, args, repoRoot, json);
+  await startForegroundMode(url, args, repoRoot, json, allowWrite);
 }
 
-export async function cmdMcp(repoRoot: string, args: ParsedArgs): Promise<void> {
-  await runStdioServer({ repoRoot, allowWrite: args.flags["allow-write"] === true });
+export async function cmdMcp(
+  repoRoot: string,
+  args: ParsedArgs,
+): Promise<void> {
+  await runStdioServer({
+    repoRoot,
+    allowWrite: args.flags["allow-write"] === true,
+  });
 }
 
-export async function cmdRegistry(args: ParsedArgs, json: boolean): Promise<void> {
+export async function cmdRegistry(
+  args: ParsedArgs,
+  json: boolean,
+): Promise<void> {
   const action = args.positional[0] ?? "list";
   const registry = loadOrScanRegistry({ forceScan: action === "scan" });
   if (json) {
@@ -264,13 +321,18 @@ export async function cmdRegistry(args: ParsedArgs, json: boolean): Promise<void
   }
   const lines = registry.entries.map(
     (e) =>
-      `${e.kind.padEnd(9)} ${e.path} | plans=[${e.planIds.join(",")}] git=${e.gitRepoCount}`
+      `${e.kind.padEnd(9)} ${e.path} | plans=[${e.planIds.join(",")}] git=${e.gitRepoCount}`,
   );
   process.stdout.write(`${lines.join("\n") || "no workspaces discovered"}\n`);
 }
 
-export async function cmdAsk(explicitRepo: string | undefined, args: ParsedArgs, json: boolean): Promise<void> {
-  const mode = ((args.flags.mode as string | undefined) ?? "ask") as AnalysisMode;
+export async function cmdAsk(
+  explicitRepo: string | undefined,
+  args: ParsedArgs,
+  json: boolean,
+): Promise<void> {
+  const mode = ((args.flags.mode as string | undefined) ??
+    "ask") as AnalysisMode;
   const prompt = args.positional.join(" ").trim();
   const planId = args.flags.plan as string | undefined;
   const repoRoot = explicitRepo ?? pickDefaultWorkspace(loadOrScanRegistry());
@@ -283,7 +345,9 @@ export async function cmdAsk(explicitRepo: string | undefined, args: ParsedArgs,
     } else if (!result.ok) {
       fail(result.error ?? "AI analysis failed");
     } else {
-      process.stdout.write(`[${result.provider} · ${result.model} · ${result.latencyMs}ms]\n${result.answer}\n`);
+      process.stdout.write(
+        `[${result.provider} · ${result.model} · ${result.latencyMs}ms]\n${result.answer}\n`,
+      );
     }
     if (!result.ok) process.exitCode = 1;
   } finally {
@@ -291,30 +355,54 @@ export async function cmdAsk(explicitRepo: string | undefined, args: ParsedArgs,
   }
 }
 
-export async function cmdSync(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
+export async function cmdSync(
+  repoRoot: string,
+  args: ParsedArgs,
+  json: boolean,
+): Promise<void> {
   const target = ((args.flags.target as string | undefined) ?? "md").trim();
   const check = args.flags.check === true;
 
   if (target === "cloud") {
     const { runSyncCommand } = await import("./sync/index.js");
-    await runSyncCommand({ repoRoot, positional: args.positional, flags: args.flags, json });
+    await runSyncCommand({
+      repoRoot,
+      positional: args.positional,
+      flags: args.flags,
+      json,
+    });
     return;
   }
 
-  const bundle = await firstBundle(repoRoot, args.flags.plan as string | undefined);
+  const bundle = await firstBundle(
+    repoRoot,
+    args.flags.plan as string | undefined,
+  );
 
   if (target === "md") {
-    const { planMarkdownAdapter } = await import("./adapters/plan-md.adapter.js");
-    const diff = await planMarkdownAdapter.planSync(bundle, { planRoot: repoRoot, checkOnly: check });
+    const { planMarkdownAdapter } =
+      await import("./adapters/plan-md.adapter.js");
+    const diff = await planMarkdownAdapter.planSync(bundle, {
+      planRoot: repoRoot,
+      checkOnly: check,
+    });
     out({ target, check, diff }, json);
     return;
   }
 
   if (target === "taskos") {
-    const { projectBundleToTaskosV2 } = await import("./adapters/taskos-v2.adapter.js");
+    const { projectBundleToTaskosV2 } =
+      await import("./adapters/taskos-v2.adapter.js");
     const projection = projectBundleToTaskosV2(bundle);
     const hash = sha256Hex(JSON.stringify(projection));
-    out({ target, check, diff: { added: [], changed: [], removed: [], content_hash: hash } }, json);
+    out(
+      {
+        target,
+        check,
+        diff: { added: [], changed: [], removed: [], content_hash: hash },
+      },
+      json,
+    );
     return;
   }
 
@@ -322,46 +410,265 @@ export async function cmdSync(repoRoot: string, args: ParsedArgs, json: boolean)
     const { analyzeDocsImpact } = await import("./adapters/docs.adapter.js");
     const report = analyzeDocsImpact(allTasks(bundle));
     const hash = sha256Hex(JSON.stringify(report));
-    out({ target, check, diff: { added: [], changed: [], removed: [], content_hash: hash } }, json);
+    out(
+      {
+        target,
+        check,
+        diff: { added: [], changed: [], removed: [], content_hash: hash },
+      },
+      json,
+    );
     return;
   }
 
   if (target === "github") {
-    const { planGitHubOperations } = await import("./adapters/github.adapter.js");
+    const { planGitHubOperations } =
+      await import("./adapters/github.adapter.js");
     const ops = planGitHubOperations({
       bundle,
       context: {
         repoId: `${bundle.manifest.repo.org}/${bundle.manifest.repo.name}`,
-        foldMode: (bundle.manifest.projections.github_fold_mode as "plan" | "wave") ?? "wave",
+        foldMode:
+          (bundle.manifest.projections.github_fold_mode as "plan" | "wave") ??
+          "wave",
       },
     });
     const hash = sha256Hex(JSON.stringify(ops));
-    out({ target, check, diff: { added: [], changed: [], removed: [], content_hash: hash } }, json);
+    out(
+      {
+        target,
+        check,
+        diff: { added: [], changed: [], removed: [], content_hash: hash },
+      },
+      json,
+    );
     return;
   }
 
   if (target === "orm") {
-    const { buildPlanSyncPayload } = await import("./adapters/orm-http.adapter.js");
-    const payload = buildPlanSyncPayload(bundle);
+    const {
+      applyHumanEditsToBrain,
+      buildPlanSyncPayload,
+      computePlanSyncDiff,
+      fetchOrmPlanSyncSnapshot,
+      postPlanSync,
+    } = await import("./adapters/orm-http.adapter.js");
+    const { loadTaskosConfig } = await import("./sync/config.js");
+
+    const cfg = loadTaskosConfig();
+    const rawApiUrl =
+      (args.flags["api-url"] as string | undefined)?.trim() ||
+      process.env.MW_API_URL?.trim() ||
+      cfg.cloud?.url?.trim() ||
+      "";
+    const apiUrl = rawApiUrl
+      ? rawApiUrl.replace(/\/+$/, "").endsWith("/api")
+        ? rawApiUrl.replace(/\/+$/, "")
+        : `${rawApiUrl.replace(/\/+$/, "")}/api`
+      : "";
+    const apiToken =
+      (args.flags.token as string | undefined)?.trim() ||
+      process.env.MW_API_TOKEN?.trim() ||
+      cfg.cloud?.syncToken?.trim() ||
+      "";
+    const apply = args.flags.apply === true;
+    const pull = args.flags.pull === true;
+    const syncOrigin = args.flags.origin as
+      "git" | "brain" | "board" | undefined;
+    const baseRev = args.flags["base-rev"] as string | undefined;
+    const syncMode = args.flags.full === true ? "full" : undefined;
+    const pruneMissing =
+      args.flags["prune-missing"] === true ? true : undefined;
+
+    const payload = buildPlanSyncPayload(bundle, {
+      ...(syncOrigin ? { sync_origin: syncOrigin } : {}),
+      ...(baseRev ? { base_rev: baseRev } : {}),
+      ...(syncMode ? { sync_mode: syncMode } : {}),
+      ...(pruneMissing !== undefined ? { prune_missing: pruneMissing } : {}),
+    });
+
+    const httpHeaders: Record<string, string> = apiToken
+      ? { authorization: `Bearer ${apiToken}` }
+      : {};
+
+    if (pull) {
+      if (!apiUrl) {
+        fail(
+          "ORM sync --pull requires MW_API_URL, --api-url <url>, or configured cloud endpointUrl",
+        );
+      }
+      const snapshot = await fetchOrmPlanSyncSnapshot(bundle.manifest.plan_id, {
+        baseUrl: apiUrl,
+        headers: httpHeaders,
+      });
+      if (!snapshot) {
+        fail(
+          `ORM plan snapshot not found for project '${bundle.manifest.plan_id}'`,
+        );
+      }
+      const store = await openStoreFor(repoRoot);
+      try {
+        const pullResult = await applyHumanEditsToBrain(
+          store,
+          repoRoot,
+          bundle.manifest.plan_id,
+          snapshot,
+        );
+        out({ target, mode: "pull", result: pullResult }, json);
+      } finally {
+        store.close();
+      }
+      return;
+    }
+
+    if (apply) {
+      if (!apiUrl) {
+        fail(
+          "ORM sync --apply requires MW_API_URL, --api-url <url>, or configured cloud endpointUrl",
+        );
+      }
+      const res = await postPlanSync(payload, {
+        baseUrl: apiUrl,
+        headers: httpHeaders,
+      });
+      let parsedBody: unknown = res.body;
+      try {
+        parsedBody = JSON.parse(res.body) as unknown;
+      } catch {
+        // Keep raw body text when non-JSON
+      }
+      out(
+        {
+          target,
+          mode: "apply",
+          ok: res.ok,
+          status: res.status,
+          response: parsedBody,
+        },
+        json,
+      );
+      if (!res.ok) process.exitCode = 1;
+      return;
+    }
+
+    if (apiUrl) {
+      const observed = await fetchOrmPlanSyncSnapshot(bundle.manifest.plan_id, {
+        baseUrl: apiUrl,
+        headers: httpHeaders,
+      });
+      const diff = computePlanSyncDiff(payload, observed);
+      out({ target, check: true, diff }, json);
+      return;
+    }
+
+    // Read-only reconcile fallback: use a local ORM snapshot file when given.
+    const snapshotFileFlag = (
+      args.flags["snapshot-file"] as string | undefined
+    )?.trim();
+    if (snapshotFileFlag) {
+      const { readOrmPlanSyncSnapshotFile } =
+        await import("./adapters/orm-http.adapter.js");
+      const snapshotPath = isAbsolute(snapshotFileFlag)
+        ? snapshotFileFlag
+        : resolve(repoRoot, snapshotFileFlag);
+      const observed = await readOrmPlanSyncSnapshotFile(snapshotPath);
+      const diff = computePlanSyncDiff(payload, observed);
+      out({ target, check: true, source: "snapshot-file", diff }, json);
+      return;
+    }
+
+    // Offline (no ORM endpoint, no snapshot file): report the canonical
+    // payload hash so `--check` stays deterministic and network-free.
     const hash = sha256Hex(JSON.stringify(payload));
-    out({ target, check, diff: { added: [], changed: [], removed: [], content_hash: hash } }, json);
+    out(
+      {
+        target,
+        check,
+        diff: { added: [], changed: [], removed: [], content_hash: hash },
+      },
+      json,
+    );
     return;
   }
 
-  fail(`unknown sync target: ${target} (expected md|taskos|docs|github|orm)`);
+  fail(
+    `unknown sync target: ${target} (expected md|taskos|docs|github|orm|cloud)`,
+  );
 }
 
-export async function cmdReconcile(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
+export async function cmdReconcile(
+  repoRoot: string,
+  args: ParsedArgs,
+  json: boolean,
+): Promise<void> {
   const planId = (args.flags.plan as string | undefined) ?? args.positional[0];
   if (!planId) fail("reconcile requires --plan <id> or <plan-id>");
   const targetFlag = args.flags.target as string | undefined;
-  const targets = targetFlag ? targetFlag.split(",").map((value) => value.trim()).filter(Boolean) : undefined;
-  const report = await reconcilePlan(repoRoot, planId, { targets });
-  out(report, json);
-  if (!report.clean) process.exitCode = 2;
+  const targets = targetFlag
+    ? targetFlag
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean)
+    : undefined;
+
+  let ormSnapshot:
+    | Awaited<
+        ReturnType<
+          typeof import("./adapters/orm-http.adapter.js").fetchOrmPlanSyncSnapshot
+        >
+      >
+    | undefined;
+  if (targets?.includes("orm")) {
+    const { loadTaskosConfig } = await import("./sync/config.js");
+    const cfg = loadTaskosConfig();
+    const rawApiUrl =
+      (args.flags["api-url"] as string | undefined)?.trim() ||
+      process.env.MW_API_URL?.trim() ||
+      cfg.cloud?.url?.trim() ||
+      "";
+    const apiUrl = rawApiUrl
+      ? rawApiUrl.replace(/\/+$/, "").endsWith("/api")
+        ? rawApiUrl.replace(/\/+$/, "")
+        : `${rawApiUrl.replace(/\/+$/, "")}/api`
+      : "";
+    const apiToken =
+      (args.flags.token as string | undefined)?.trim() ||
+      process.env.MW_API_TOKEN?.trim() ||
+      cfg.cloud?.syncToken?.trim() ||
+      "";
+    if (apiUrl) {
+      const { fetchOrmPlanSyncSnapshot } =
+        await import("./adapters/orm-http.adapter.js");
+      ormSnapshot =
+        (await fetchOrmPlanSyncSnapshot(planId, {
+          baseUrl: apiUrl,
+          headers: apiToken ? { authorization: `Bearer ${apiToken}` } : {},
+        })) ?? undefined;
+    }
+  }
+
+  const needsSwarm = targets?.includes("swarm") === true;
+  const swarmStore = needsSwarm ? await openStoreFor(repoRoot) : undefined;
+  try {
+    const report = await reconcilePlan(repoRoot, planId, {
+      targets,
+      readers: {
+        ...(ormSnapshot ? { ormSnapshot } : {}),
+        ...(swarmStore ? { swarm: { store: swarmStore } } : {}),
+      },
+    });
+    out(report, json);
+    if (!report.clean) process.exitCode = 2;
+  } finally {
+    swarmStore?.close();
+  }
 }
 
-export async function cmdIntake(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
+export async function cmdIntake(
+  repoRoot: string,
+  args: ParsedArgs,
+  json: boolean,
+): Promise<void> {
   const issuePath = args.flags["github-issue"] as string | undefined;
   if (!issuePath) fail("intake requires --github-issue <json-path>");
   const raw = await readFile(resolve(repoRoot, issuePath), "utf8");
@@ -372,20 +679,33 @@ export async function cmdIntake(repoRoot: string, args: ParsedArgs, json: boolea
     labels: string[];
     state: "open" | "closed";
   };
-  const draft = parseGitHubIssueToIntakeDraft(issue, (args.flags.plan as string | undefined) ?? "intake", {
-    org: (args.flags.org as string | undefined) ?? "local",
-    name: (args.flags["repo-name"] as string | undefined) ?? "repo",
-  });
+  const draft = parseGitHubIssueToIntakeDraft(
+    issue,
+    (args.flags.plan as string | undefined) ?? "intake",
+    {
+      org: (args.flags.org as string | undefined) ?? "local",
+      name: (args.flags["repo-name"] as string | undefined) ?? "repo",
+    },
+  );
   out(draft, json);
 }
 
-export async function cmdExportSwarm(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
-  const bundle = await firstBundle(repoRoot, args.positional[0] ?? (args.flags.plan as string | undefined));
+export async function cmdExportSwarm(
+  repoRoot: string,
+  args: ParsedArgs,
+  json: boolean,
+): Promise<void> {
+  const bundle = await firstBundle(
+    repoRoot,
+    args.positional[0] ?? (args.flags.plan as string | undefined),
+  );
   const store = await openStoreFor(repoRoot);
   try {
     const manifest = exportSwarmWaveManifest(store, bundle, {
       waveId: args.flags.wave as string | undefined,
-      maxParallel: args.flags["max-parallel"] ? Number(args.flags["max-parallel"]) : undefined,
+      maxParallel: args.flags["max-parallel"]
+        ? Number(args.flags["max-parallel"])
+        : undefined,
     });
     out(manifest, json);
   } finally {

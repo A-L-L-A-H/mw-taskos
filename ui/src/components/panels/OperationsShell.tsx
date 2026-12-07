@@ -1,4 +1,8 @@
+import { useState } from "react";
+import { Button } from "@moonwitness/ui/components/button";
+import { Input } from "@moonwitness/ui/components/input";
 import { Panel } from "@moonwitness/ui/components/panel";
+import type { InlineActionTarget, InlineFlowAction } from "../../app-actions";
 import { OperationsAgentCards } from "./OperationsSummary";
 import { OperationsStatusBar } from "./OperationsStats";
 import { OperationsPanelBody } from "./OperationsPanel";
@@ -13,6 +17,7 @@ interface Props {
   readonly releaseTarget: ActiveLeaseRow | null;
   readonly updateFilter: <K extends keyof LeaseFilters>(key: K, value: LeaseFilters[K]) => void;
   readonly onReap: (taskUrn?: string) => void;
+  readonly onAction?: (action: InlineFlowAction, target: InlineActionTarget) => void;
   readonly onRelease: (lease: ActiveLeaseRow) => void;
   readonly onClose: () => void;
 }
@@ -23,9 +28,13 @@ export function OperationsShell({
   releaseTarget,
   updateFilter,
   onReap,
+  onAction,
   onRelease,
   onClose,
 }: Props) {
+  const [handoffTarget, setHandoffTarget] = useState<ActiveLeaseRow | null>(null);
+  const [toSessionId, setToSessionId] = useState("");
+  const [handoffReason, setHandoffReason] = useState("");
   const {
     active,
     stale,
@@ -63,6 +72,46 @@ export function OperationsShell({
           agentCount={agents.length}
           ecosystemCount={ecosystem.length}
         />
+        {handoffTarget && onAction && (
+          <form
+            className="obs-row"
+            style={{ marginBottom: "0.75rem", flexWrap: "wrap", gap: "0.45rem" }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              onAction("handoff", {
+                taskUrn: handoffTarget.taskUrn,
+                fromSessionId: handoffTarget.sessionId,
+                toSessionId: toSessionId.trim() || `handoff-${Date.now()}`,
+                reason: handoffReason.trim() || "operations-handoff",
+              });
+              setHandoffTarget(null);
+              setToSessionId("");
+              setHandoffReason("");
+            }}
+          >
+            <span className="obs-mono">
+              Handoff {handoffTarget.taskUrn} (from {handoffTarget.sessionId})
+            </span>
+            <Input
+              placeholder="Target session ID..."
+              value={toSessionId}
+              onChange={(e) => setToSessionId(e.target.value)}
+              style={{ width: "12rem" }}
+            />
+            <Input
+              placeholder="Reason (optional)"
+              value={handoffReason}
+              onChange={(e) => setHandoffReason(e.target.value)}
+              style={{ width: "13rem" }}
+            />
+            <Button size="xs" variant="default" type="submit">
+              Confirm Handoff
+            </Button>
+            <Button size="xs" variant="outline" type="button" onClick={() => setHandoffTarget(null)}>
+              Cancel
+            </Button>
+          </form>
+        )}
         <OperationsPanelBody
           filters={filters}
           active={active}
@@ -74,6 +123,7 @@ export function OperationsShell({
           noData={noData}
           updateFilter={updateFilter}
           onRelease={onRelease}
+          onHandoff={onAction ? (lease) => setHandoffTarget(lease) : undefined}
           onStaleCard={onRelease}
         />
       </Panel>

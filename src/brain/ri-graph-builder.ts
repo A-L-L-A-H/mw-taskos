@@ -96,6 +96,213 @@ function buildTaskEdges(
   return edges;
 }
 
+export interface EnrichedFtsInput {
+  readonly urn: string;
+  readonly kind: string;
+  readonly planId: string;
+  readonly planTitle?: string;
+  readonly waveId?: string;
+  readonly waveTitle?: string;
+  readonly code: string;
+  readonly displayCode?: string;
+  readonly title: string;
+  readonly status?: string;
+  readonly deliveryStage?: string;
+  readonly priority?: string;
+  readonly modelTier?: string;
+  readonly riskTier?: string;
+  readonly blockedReason?: string;
+  readonly acceptanceCriteria: readonly string[];
+  readonly ownerFiles: readonly string[];
+  readonly ownerGlobs: readonly string[];
+  readonly invariants?: readonly { readonly id: string; readonly rule: string }[];
+  readonly invariantUrns?: readonly string[];
+  readonly doNot?: readonly string[];
+  readonly dependsOn?: readonly string[];
+  readonly verifyCommands?: readonly string[];
+  readonly docRefs?: readonly string[];
+  readonly labels?: readonly string[];
+}
+
+const STOP_WORDS = new Set([
+  "the",
+  "and",
+  "for",
+  "with",
+  "from",
+  "that",
+  "this",
+  "into",
+  "must",
+  "only",
+  "when",
+  "then",
+  "else",
+  "true",
+  "false",
+  "src",
+  "ts",
+  "tsx",
+  "js",
+  "mjs",
+  "json",
+  "md",
+]);
+
+/**
+ * Extract normalized searchable keywords from paths, identifiers, camelCase,
+ * snake_case, and kebab-case strings for faster FTS5 BM25 recall.
+ */
+export function extractFtsKeywords(inputs: readonly string[]): string[] {
+  const seen = new Set<string>();
+  for (const raw of inputs) {
+    if (!raw) continue;
+    const expanded = raw
+      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+      .replace(/[^A-Za-z0-9_.-]+/g, " ");
+    for (const chunk of expanded.split(/\s+/)) {
+      if (!chunk) continue;
+      const lower = chunk.toLowerCase();
+      if (lower.length >= 2 && !STOP_WORDS.has(lower)) {
+        seen.add(lower);
+      }
+      for (const sub of chunk.split(/[_.-]+/)) {
+        const subLower = sub.toLowerCase();
+        if (subLower.length >= 2 && !STOP_WORDS.has(subLower)) {
+          seen.add(subLower);
+        }
+      }
+    }
+  }
+  return [...seen].sort();
+}
+
+/**
+ * Parse learned-invariants.md into id + body pairs so invariants can be
+ * indexed directly into `fts_index`.
+ */
+export function parseInvariantEntries(
+  content: string
+): Array<{ readonly id: string; readonly title: string; readonly body: string }> {
+  const entries: Array<{ id: string; title: string; body: string }> = [];
+  let currentId: string | null = null;
+  let currentTitle = "";
+  let buffer: string[] = [];
+
+  const flush = () => {
+    if (!currentId) return;
+    entries.push({
+      id: currentId,
+      title: currentTitle || currentId,
+      body: buffer.join("\n").trim(),
+    });
+    currentId = null;
+    currentTitle = "";
+    buffer = [];
+  };
+
+  for (const line of content.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    const match = /^###\s+(INV-[A-Za-z0-9-]+)(?:\s*[—:-]\s*(.*))?$/.exec(trimmed);
+    if (match) {
+      flush();
+      currentId = match[1]!;
+      currentTitle = (match[2] ?? "").trim() || currentId;
+      continue;
+    }
+    if (currentId) {
+      buffer.push(line);
+    }
+  }
+  flush();
+  return entries;
+}
+
+/**
+ * Build an enriched FTS row containing title, codes, acceptance criteria,
+ * owner files/globs, wave/plan tags, invariant rules, governance tags,
+ * dependencies, verify commands, and normalized keywords.
+ */
+export function buildEnrichedTaskFtsRow(
+  input: EnrichedFtsInput
+): { urn: string; kind: string; plan_id: string; title: string; body: string } {
+  const base = createFtsRow({
+    urn: input.urn,
+    kind: input.kind,
+    planId: input.planId,
+    code: input.code,
+    title: input.title,
+    acceptanceCriteria: input.acceptanceCriteria,
+    ownerFiles: input.ownerFiles,
+    ownerGlobs: input.ownerGlobs,
+  });
+
+  const waveTags = [
+    input.waveId ? `wave:${input.waveId} ${input.waveId}` : "",
+    input.waveTitle ?? "",
+    input.planId ? `plan:${input.planId}` : "",
+    input.planTitle ?? "",
+    input.displayCode && input.displayCode !== input.code ? input.displayCode : "",
+  ].filter(Boolean);
+
+  const invariantTags = [
+    ...(input.invariants ?? []).flatMap((inv) => [`inv:${inv.id}`, inv.id, inv.rule]),
+    ...(input.invariantUrns ?? []),
+  ].filter(Boolean);
+
+  const lifecycleTags = [
+    input.status ? `status:${input.status}` : "",
+    input.deliveryStage ? `stage:${input.deliveryStage}` : "",
+    input.priority ? `priority:${input.priority}` : "",
+    input.modelTier ? `tier:${input.modelTier}` : "",
+    input.riskTier ? `risk:${input.riskTier} ${input.riskTier}` : "",
+    input.blockedReason ?? "",
+    ...(input.labels ?? []).map((label) => `label:${label} ${label}`),
+  ].filter(Boolean);
+
+  const extraText = [
+    ...(input.doNot ?? []),
+    ...(input.dependsOn ?? []).map((dep) => `dep:${dep} ${dep}`),
+    ...(input.verifyCommands ?? []),
+    ...(input.docRefs ?? []),
+  ].filter(Boolean);
+
+  const keywords = extractFtsKeywords([
+    input.code,
+    input.displayCode ?? "",
+    input.title,
+    input.waveId ?? "",
+    input.waveTitle ?? "",
+    ...input.ownerFiles,
+    ...input.ownerGlobs,
+    ...input.acceptanceCriteria,
+    ...invariantTags,
+    ...(input.labels ?? []),
+  ]);
+
+  const enrichedBody = [
+    base.body,
+    waveTags.join(" "),
+    invariantTags.join(" "),
+    lifecycleTags.join(" "),
+    extraText.join(" "),
+    keywords.length > 0 ? `keywords: ${keywords.join(" ")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const displaySuffix =
+    input.displayCode && input.displayCode !== input.code ? ` (${input.displayCode})` : "";
+
+  return {
+    urn: base.urn,
+    kind: base.kind,
+    plan_id: base.plan_id,
+    title: `${input.code}${displaySuffix} — ${input.title}`,
+    body: enrichedBody,
+  };
+}
+
 function buildBundleGraph(
   bundle: PlanBundle,
   nodes: NodeRow[],
@@ -104,6 +311,24 @@ function buildBundleGraph(
 ): void {
   const planId = bundle.manifest.plan_id;
   nodes.push(createPlanNode(planId, bundle.manifest.title, bundle.format));
+
+  const waveSummary = bundle.waves.map((w) => `${w.wave_id} ${w.title}`).join(" ");
+  const planKeywords = extractFtsKeywords([planId, bundle.manifest.title, waveSummary]);
+  ftsRows.push({
+    urn: `urn:mw:plan:${planId}`,
+    kind: "plan",
+    plan_id: planId,
+    title: `${planId} — ${bundle.manifest.title}`,
+    body: [
+      bundle.manifest.title,
+      `plan:${planId}`,
+      waveSummary,
+      bundle.manifest.adr_file ?? "",
+      planKeywords.length > 0 ? `keywords: ${planKeywords.join(" ")}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  });
 
   if (bundle.manifest.adr_file) {
     edges.push(createPlanDocEdge(planId, bundle.manifest.adr_file));
@@ -137,15 +362,36 @@ function buildBundleGraph(
         )
       );
       ftsRows.push(
-        createFtsRow({
+        buildEnrichedTaskFtsRow({
           urn: task.urn,
           kind: task.kind,
           planId,
+          planTitle: bundle.manifest.title,
+          waveId: wave.wave_id,
+          waveTitle: wave.title,
           code: task.code,
+          displayCode: task.display_code,
           title: task.title,
+          status: task.lifecycle.status,
+          deliveryStage: task.lifecycle.delivery_stage,
+          priority: task.lifecycle.priority,
+          modelTier: task.lifecycle.model_tier,
+          riskTier: task.lifecycle.risk_tier,
+          blockedReason: task.lifecycle.blocked_reason,
           acceptanceCriteria: task.verification.acceptance_criteria ?? [],
-          ownerFiles: [...ownerFiles],
-          ownerGlobs: [...ownerGlobs],
+          ownerFiles,
+          ownerGlobs,
+          invariants: task.governance.invariants ?? [],
+          invariantUrns: task.knowledge.invariant_urns ?? [],
+          doNot: task.governance.do_not ?? [],
+          dependsOn: task.graph.depends_on ?? [],
+          verifyCommands: (task.verification.commands ?? []).map((c) => c.cmd),
+          docRefs: [
+            ...(task.knowledge.spec_files ?? []),
+            ...(task.knowledge.adr_files ?? []),
+            ...(task.knowledge.doc_urns ?? []),
+          ],
+          labels: task.projections.labels ?? [],
         })
       );
     }
@@ -170,11 +416,31 @@ export async function buildGraphFromBundles(input: BuildGraphInput): Promise<Bui
     buildBundleGraph(bundle, nodes, edges, ftsRows);
   }
 
-  // Learned invariants become invariant nodes.
+  // Learned invariants become invariant nodes and FTS rows.
   const invariantsContent = await readInvariantsContent(input.repoRoot);
   const invariantIds = loadInvariantRuleIds(invariantsContent);
+  const invariantEntries = parseInvariantEntries(invariantsContent);
+  const entryById = new Map(invariantEntries.map((entry) => [entry.id, entry]));
   for (const invId of invariantIds) {
     nodes.push(createInvariantNode(invId));
+    const entry = entryById.get(invId);
+    const invBody = entry?.body ?? "";
+    const invTitle = entry?.title ?? invId;
+    const invKeywords = extractFtsKeywords([invId, invTitle, invBody]);
+    ftsRows.push({
+      urn: `urn:mw:inv:${invId}`,
+      kind: "invariant",
+      plan_id: "",
+      title: `${invId} — ${invTitle}`,
+      body: [
+        `inv:${invId}`,
+        invTitle,
+        invBody,
+        invKeywords.length > 0 ? `keywords: ${invKeywords.join(" ")}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    });
   }
 
   return { nodes, edges, ftsRows, invariantIds, bundleCount: bundles.length };

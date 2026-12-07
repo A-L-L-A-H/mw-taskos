@@ -3,6 +3,7 @@ import { Button } from "@moonwitness/ui/components/button";
 import { Input } from "@moonwitness/ui/components/input";
 import { Panel } from "@moonwitness/ui/components/panel";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
+import { taskOsFetch } from "../../app-actions";
 import type { AiAnalysisResult, AiProviderStatus } from "../../types";
 
 interface Props {
@@ -100,7 +101,7 @@ export function IntelligenceView({ aiStatus, activePlanId, onProbeAi }: Props) {
   const runAnalysis = async (mode: AnalysisMode, prompt?: string) => {
     setLoading(true);
     try {
-      const response = await fetch("/api/ai/analyze", {
+      const response = await taskOsFetch("/api/ai/analyze", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ mode, prompt, planId: activePlanId }),

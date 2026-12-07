@@ -21,6 +21,7 @@ interface Props {
   readonly noData: boolean;
   readonly updateFilter: <K extends keyof LeaseFilters>(key: K, value: LeaseFilters[K]) => void;
   readonly onRelease: (lease: ActiveLeaseRow) => void;
+  readonly onHandoff?: (lease: ActiveLeaseRow) => void;
   readonly onStaleCard: (lease: ActiveLeaseRow) => void;
 }
 
@@ -35,6 +36,7 @@ export function OperationsPanelBody({
   noData,
   updateFilter,
   onRelease,
+  onHandoff,
   onStaleCard,
 }: Props) {
   const columns: KanbanColumn[] = buildLeaseColumns({
@@ -68,7 +70,7 @@ export function OperationsPanelBody({
         onCardAction={handleCardAction}
         aria-label="Lease and heartbeat lanes"
       />
-      <OperationsLeaseTable rows={visibleLeases} onRelease={onRelease} />
+      <OperationsLeaseTable rows={visibleLeases} onRelease={onRelease} onHandoff={onHandoff} />
     </>
   );
 }

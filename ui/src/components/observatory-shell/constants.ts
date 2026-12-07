@@ -1,25 +1,75 @@
 export type TabId =
   | "flow"
-  | "riot"
   | "command"
-  | "timeline"
   | "swarm"
+  | "operations"
+  | "reconciliation"
+  | "memory";
+
+export type LegacyTabId =
+  | TabId
+  | "riot"
+  | "timeline"
   | "radar"
   | "intel"
   | "connect"
-  | "reconciliation"
   | "workgraph"
-  | "operations"
   | "proof-chain"
   | "workspace-atlas"
-  | "memory"
   | "governance"
-  | "focus";
+  | "focus"
+  | "settings";
 
 export type ThemeMode = "light" | "dark" | "high-contrast";
 export type SkinDensity = "comfortable" | "compact";
 
 export const ALL_VALUE = "__all__";
+
+export interface WorkspaceNavDef {
+  readonly id: TabId;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly description: string;
+}
+
+export const WORKSPACE_TABS: readonly WorkspaceNavDef[] = [
+  {
+    id: "flow",
+    label: "Flow Studio",
+    shortLabel: "Flow Studio",
+    description: "Interactive Live Flow canvas, Riot Stage & WorkGraph Map",
+  },
+  {
+    id: "command",
+    label: "Workboard",
+    shortLabel: "Workboard",
+    description: "Virtualized Workboard, Kanban lanes & TaskDrawer",
+  },
+  {
+    id: "swarm",
+    label: "Fleet & Swarm",
+    shortLabel: "Fleet & Swarm",
+    description: "AgentTelemetryBoard, Swarm tree, Mesh & Escalations",
+  },
+  {
+    id: "operations",
+    label: "Leases & Watchdog",
+    shortLabel: "Leases & Watchdog",
+    description: "Active/stale/dead leases, PolicyWatchdogPanel, Governance & Reap/Handoff",
+  },
+  {
+    id: "reconciliation",
+    label: "Proofs & Sync",
+    shortLabel: "Proofs & Sync",
+    description: "ProofChain, Timeline, ORM Sync & Reconciliation",
+  },
+  {
+    id: "memory",
+    label: "Workspaces & Brain",
+    shortLabel: "Workspaces & Brain",
+    description: "WorkspaceAtlas, MemoryExplorer & Settings",
+  },
+];
 
 interface TabGroup {
   readonly id: string;
@@ -28,30 +78,70 @@ interface TabGroup {
 }
 
 export const TAB_GROUPS: readonly TabGroup[] = [
-  { id: "observe", label: "Observe", tabs: ["flow", "riot", "timeline", "radar", "workspace-atlas"] },
-  { id: "act", label: "Act", tabs: ["command", "swarm", "operations"] },
-  { id: "verify", label: "Verify", tabs: ["workgraph", "proof-chain", "reconciliation", "governance"] },
-  { id: "explore", label: "Explore", tabs: ["intel", "connect", "memory", "focus"] },
+  { id: "build", label: "Observe & Plan", tabs: ["flow", "command"] },
+  { id: "fleet", label: "Fleet & Leases", tabs: ["swarm", "operations"] },
+  { id: "verify", label: "Verify & Brain", tabs: ["reconciliation", "memory"] },
 ];
 
 export const TAB_LABELS: Record<TabId, string> = {
-  flow: "Meja Kerja (Flow)",
-  riot: "Activity View",
-  command: "Papan Piket",
-  timeline: "Jejak Gambar",
-  swarm: "Kelas Swarm",
-  radar: "Absen 24 Crayon",
-  intel: "Buku Pintar",
-  connect: "Sambung Agen",
-  reconciliation: "Cek Ulang",
-  workgraph: "Peta Garis",
-  operations: "Pinjam Crayon",
-  "proof-chain": "Rantai Stempel",
-  "workspace-atlas": "Peta Sekolah",
-  memory: "Laci Ingatan",
-  governance: "Tata Tertib",
-  focus: "Mode Fokus",
+  flow: "Flow Studio",
+  command: "Workboard",
+  swarm: "Fleet & Swarm",
+  operations: "Leases & Watchdog",
+  reconciliation: "Proofs & Sync",
+  memory: "Workspaces & Brain",
 };
+
+export const TAB_ALIASES: Readonly<Record<string, TabId>> = {
+  flow: "flow",
+  riot: "flow",
+  workgraph: "flow",
+  focus: "flow",
+  command: "command",
+  workboard: "command",
+  swarm: "swarm",
+  radar: "swarm",
+  intel: "swarm",
+  fleet: "swarm",
+  escalations: "swarm",
+  operations: "operations",
+  governance: "operations",
+  leases: "operations",
+  watchdog: "operations",
+  reconciliation: "reconciliation",
+  "proof-chain": "reconciliation",
+  proofs: "reconciliation",
+  timeline: "reconciliation",
+  connect: "reconciliation",
+  orm: "reconciliation",
+  memory: "memory",
+  "workspace-atlas": "memory",
+  workspaces: "memory",
+  brain: "memory",
+  settings: "memory",
+};
+
+export function resolveTabAlias(rawTab: string | null | undefined): TabId {
+  if (!rawTab) return "flow";
+  const key = rawTab.trim().toLowerCase();
+  return TAB_ALIASES[key] ?? "flow";
+}
+
+export function resolveTabSubmode(rawTab: string | null | undefined): string | undefined {
+  if (!rawTab) return undefined;
+  const key = rawTab.trim().toLowerCase();
+  if (key === "riot") return "riot";
+  if (key === "workgraph") return "workgraph";
+  if (key === "radar") return "radar";
+  if (key === "intel") return "intel";
+  if (key === "governance") return "governance";
+  if (key === "proof-chain" || key === "proofs") return "proofs";
+  if (key === "timeline") return "timeline";
+  if (key === "connect") return "connect";
+  if (key === "workspace-atlas" || key === "workspaces") return "atlas";
+  if (key === "settings") return "settings";
+  return undefined;
+}
 
 export interface Toast {
   readonly id: string;
@@ -69,26 +159,48 @@ export interface ObservedErrors {
 export type ErrorKey = "snapshot" | "registry" | "ai";
 export type SseState = "connecting" | "live" | "reconnecting" | "offline";
 
+interface ThemeStorage {
+  readonly getItem: (key: string) => string | null;
+  readonly setItem: (key: string, value: string) => void;
+}
+
+interface ThemeDocument {
+  readonly documentElement: {
+    readonly dataset: { theme: string; density: string };
+    readonly classList: { toggle: (token: string, force?: boolean) => void };
+  };
+}
+
+function themeStorage(): ThemeStorage | undefined {
+  return (globalThis as typeof globalThis & { localStorage?: ThemeStorage }).localStorage;
+}
+
+function themeDocument(): ThemeDocument | undefined {
+  return (globalThis as typeof globalThis & { document?: ThemeDocument }).document;
+}
+
 export function readInitialMode(): ThemeMode {
-  const saved = typeof localStorage !== "undefined" ? localStorage.getItem("mw-obs-theme") : null;
+  const saved = themeStorage()?.getItem("mw-obs-theme") ?? null;
   if (saved === "light" || saved === "dark" || saved === "high-contrast") return saved;
   return "dark";
 }
 
 export function readInitialDensity(): SkinDensity {
-  const saved = typeof localStorage !== "undefined" ? localStorage.getItem("mw-obs-density") : null;
+  const saved = themeStorage()?.getItem("mw-obs-density") ?? null;
   if (saved === "compact") return "compact";
   return "comfortable";
 }
 
 export function applyThemeDom(mode: ThemeMode, density: SkinDensity) {
-  document.documentElement.dataset.theme = mode;
-  document.documentElement.dataset.density = density;
-  document.documentElement.classList.toggle("dark", mode === "dark");
-  document.documentElement.classList.toggle("high-contrast", mode === "high-contrast");
+  const doc = themeDocument();
+  if (!doc) return;
+  doc.documentElement.dataset.theme = mode;
+  doc.documentElement.dataset.density = density;
+  doc.documentElement.classList.toggle("dark", mode === "dark");
+  doc.documentElement.classList.toggle("high-contrast", mode === "high-contrast");
   try {
-    localStorage.setItem("mw-obs-theme", mode);
-    localStorage.setItem("mw-obs-density", density);
+    themeStorage()?.setItem("mw-obs-theme", mode);
+    themeStorage()?.setItem("mw-obs-density", density);
   } catch {
     // Ignore storage restriction errors.
   }

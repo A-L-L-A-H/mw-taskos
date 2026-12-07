@@ -6,8 +6,10 @@ import type {
   AgentSessionTelemetry,
   DiscoveredService,
   ServiceSample,
+  SwarmMemberRow,
   WorkspaceRepoState,
 } from "../../types";
+import type { InlineActionTarget, InlineFlowAction } from "../../app-actions";
 import { AgentTelemetryBoard } from "../panels/AgentTelemetryBoard";
 import { ServiceHealthChart } from "../panels/ServiceHealthChart";
 
@@ -16,8 +18,11 @@ interface Props {
   readonly repos: readonly WorkspaceRepoState[];
   readonly ecosystem: readonly AgentEcosystemEntry[];
   readonly agentSessions?: readonly AgentSessionTelemetry[];
+  readonly swarmMembers?: readonly SwarmMemberRow[];
   readonly serviceSamples: readonly ServiceSample[];
+  readonly busy?: boolean;
   readonly onRefresh?: () => void;
+  readonly onAction?: (action: InlineFlowAction, target: InlineActionTarget) => void;
 }
 
 function ServiceRow({ service }: { service: DiscoveredService }) {
@@ -90,10 +95,27 @@ function RepoPanel({ repos }: Pick<Props, "repos">) {
   );
 }
 
-export function RadarView({ services, repos, ecosystem, agentSessions = [], serviceSamples, onRefresh }: Props) {
+export function RadarView({
+  services,
+  repos,
+  ecosystem,
+  agentSessions = [],
+  swarmMembers = [],
+  serviceSamples,
+  busy = false,
+  onRefresh,
+  onAction,
+}: Props) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-      <AgentTelemetryBoard ecosystem={ecosystem} sessions={agentSessions} onRefresh={onRefresh} />
+      <AgentTelemetryBoard
+        ecosystem={ecosystem}
+        sessions={agentSessions}
+        swarmMembers={swarmMembers}
+        busy={busy}
+        onRefresh={onRefresh}
+        onAction={onAction}
+      />
       <ServiceHealthChart services={services} samples={serviceSamples} />
       <div className="obs-grid-2">
         <ServicePanel services={services} />

@@ -1,7 +1,7 @@
 # =============================================================================
 # Stage 1: Builder
 # =============================================================================
-FROM node:24-alpine AS builder
+FROM node:26-alpine AS builder
 
 WORKDIR /app
 
@@ -28,7 +28,7 @@ RUN npm run build
 # =============================================================================
 # Stage 2: Production Runtime
 # =============================================================================
-FROM node:24-alpine AS production
+FROM node:26-alpine AS production
 
 LABEL org.opencontainers.image.title="TaskOS Observatory" \
       org.opencontainers.image.description="Local-first Cognitive WorkGraph OS for coordinating AI coding agents" \

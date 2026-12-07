@@ -201,6 +201,40 @@ CREATE TABLE IF NOT EXISTS swarm_threads (
 );
 `;
 
+const MAGPIE_JOBS_DDL = `
+CREATE TABLE IF NOT EXISTS magpie_jobs (
+  job_id TEXT PRIMARY KEY,
+  parent_job_id TEXT DEFAULT '',
+  parent_session TEXT DEFAULT '',
+  agent_name TEXT DEFAULT '',
+  depth INTEGER DEFAULT 0,
+  status TEXT NOT NULL,
+  model TEXT DEFAULT '',
+  turns INTEGER DEFAULT 0,
+  tokens_in INTEGER DEFAULT 0,
+  tokens_out INTEGER DEFAULT 0,
+  last_progress_at TEXT DEFAULT '',
+  log_file TEXT DEFAULT '',
+  error_text TEXT DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_magpie_jobs_status ON magpie_jobs (status);
+`;
+
+/** Hierarchy / process-identity columns added to swarm_members (idempotent). */
+export const SWARM_MEMBERS_MIGRATION_COLUMNS: ReadonlyArray<readonly [string, string]> = [
+  ["parent_member", "TEXT DEFAULT ''"],
+  ["depth", "INTEGER DEFAULT 0"],
+  ["job_id", "TEXT DEFAULT ''"],
+  ["pid", "INTEGER"],
+  ["process_start_time", "TEXT DEFAULT ''"],
+  ["host_id", "TEXT DEFAULT ''"],
+  ["last_heartbeat_at", "TEXT DEFAULT ''"],
+  ["crash_reason", "TEXT DEFAULT ''"],
+  ["meta_json", "TEXT DEFAULT '{}'"],
+];
+
 export const BRAIN_SCHEMA_DDL: readonly string[] = [
   NODES_DDL,
   EDGES_DDL,
@@ -216,6 +250,7 @@ export const BRAIN_SCHEMA_DDL: readonly string[] = [
   SWARM_MEMBERS_DDL,
   SWARM_MESSAGES_DDL,
   SWARM_THREADS_DDL,
+  MAGPIE_JOBS_DDL,
 ];
 
 /** Apply the full idempotent schema to a brain store. */
@@ -227,6 +262,13 @@ export function initializeBrainSchema(store: { exec: (sql: string) => void }): v
     store.exec("ALTER TABLE leases ADD COLUMN baseline_dirty_json TEXT NOT NULL DEFAULT '[]';");
   } catch {
     // Column already exists on fresh or migrated DBs.
+  }
+  for (const [col, decl] of SWARM_MEMBERS_MIGRATION_COLUMNS) {
+    try {
+      store.exec(`ALTER TABLE swarm_members ADD COLUMN ${col} ${decl};`);
+    } catch {
+      // Column already exists.
+    }
   }
   store.exec(
     `INSERT INTO brain_meta (key, value) VALUES ('schema_version', '${BRAIN_SCHEMA_VERSION}')

@@ -6,8 +6,9 @@
 import { randomUUID } from "node:crypto";
 import type { BrainStorageDriver } from "./brain/storage.js";
 import { discoverPlans, loadPlanBundle } from "./core/loader.js";
+import { matchesTaskIdentifier } from "./core/urn.js";
 import { buildWorkGraphDag, selectDisjointFrontier } from "./core/dag.js";
-import { listActiveLeases, reapExpiredLeases } from "./runner/lease-manager.js";
+import { canonicalUtcIso, listActiveLeases, reapExpiredLeases } from "./runner/lease-manager.js";
 
 export interface HeartbeatRecord {
   readonly heartbeat_id: string;
@@ -18,6 +19,8 @@ export interface HeartbeatRecord {
   readonly note: string;
   readonly model_tier: string;
   readonly recorded_at: string;
+  readonly age_ms?: number;
+  readonly db_now?: string;
 }
 
 export interface OpsCliArgs {
@@ -38,7 +41,7 @@ export function recordAgentHeartbeat(
   }
 ): HeartbeatRecord {
   const id = `hb_${randomUUID().slice(0, 12)}`;
-  const nowIso = input.nowIso ?? new Date().toISOString();
+  const nowIso = canonicalUtcIso(input.nowIso);
   const status = input.status ?? "working";
   const note = (input.note ?? "").slice(0, 500);
   const taskUrn = input.taskUrn ?? "";
@@ -72,9 +75,91 @@ export function recordAgentHeartbeat(
 }
 
 export function listRecentHeartbeats(store: BrainStorageDriver, limit = 30): HeartbeatRecord[] {
+  if (store.mode === "memory") {
+    const nowIso = canonicalUtcIso();
+    const nowMs = Date.parse(nowIso);
+    const rows = store.all(
+      "SELECT heartbeat_id, agent_runtime, session_id, task_urn, status, note, model_tier," +
+        " recorded_at FROM agent_heartbeats;"
+    ) as HeartbeatRecord[];
+    return rows
+      .sort((a, b) => b.recorded_at.localeCompare(a.recorded_at))
+      .slice(0, limit)
+      .map((r) => ({
+        ...r,
+        db_now: nowIso,
+        age_ms: Math.round(nowMs - Date.parse(r.recorded_at)),
+      }));
+  }
   return store.all(
     "SELECT heartbeat_id, agent_runtime, session_id, task_urn, status, note, model_tier," +
-      " recorded_at FROM agent_heartbeats ORDER BY recorded_at DESC LIMIT ?;",
+      " recorded_at," +
+      " strftime('%Y-%m-%dT%H:%M:%fZ','now') AS db_now," +
+      " CAST(ROUND((julianday(strftime('%Y-%m-%dT%H:%M:%fZ','now')) - julianday(recorded_at)) * 86400000.0) AS INTEGER) AS age_ms" +
+      " FROM agent_heartbeats ORDER BY recorded_at DESC, rowid DESC LIMIT ?;",
+    limit
+  ) as HeartbeatRecord[];
+}
+
+/**
+ * List the latest heartbeat per `(agent_runtime, session_id)` using `MAX(recorded_at) GROUP BY agent_runtime, session_id`
+ * so a single chatty agent session cannot starve other active sessions out of the query limit.
+ * Computes `db_now` and `age_ms` in the SQLite DB clock domain.
+ */
+export function listLatestHeartbeatsPerSession(
+  store: BrainStorageDriver,
+  limit = 50
+): HeartbeatRecord[] {
+  if (store.mode === "memory") {
+    const nowIso = canonicalUtcIso();
+    const nowMs = Date.parse(nowIso);
+    const allRows = store.all(
+      "SELECT heartbeat_id, agent_runtime, session_id, task_urn, status, note, model_tier," +
+        " recorded_at FROM agent_heartbeats;"
+    ) as HeartbeatRecord[];
+    const latestBySession = new Map<string, HeartbeatRecord>();
+    for (const row of allRows) {
+      const key = `${row.agent_runtime}\0${row.session_id}`;
+      const existing = latestBySession.get(key);
+      if (!existing || row.recorded_at >= existing.recorded_at) {
+        latestBySession.set(key, row);
+      }
+    }
+    return [...latestBySession.values()]
+      .sort((a, b) => b.recorded_at.localeCompare(a.recorded_at))
+      .slice(0, limit)
+      .map((r) => ({
+        ...r,
+        db_now: nowIso,
+        age_ms: Math.round(nowMs - Date.parse(r.recorded_at)),
+      }));
+  }
+
+  return store.all(
+    `SELECT h.heartbeat_id, h.agent_runtime, h.session_id, h.task_urn,
+            h.status, h.note, h.model_tier, h.recorded_at,
+            strftime('%Y-%m-%dT%H:%M:%fZ','now') AS db_now,
+            CAST(ROUND((julianday(strftime('%Y-%m-%dT%H:%M:%fZ','now')) - julianday(h.recorded_at)) * 86400000.0) AS INTEGER) AS age_ms
+     FROM agent_heartbeats h
+     INNER JOIN (
+       SELECT agent_runtime, session_id, MAX(recorded_at) AS max_recorded_at
+       FROM agent_heartbeats
+       GROUP BY agent_runtime, session_id
+     ) latest
+       ON h.agent_runtime = latest.agent_runtime
+      AND h.session_id = latest.session_id
+      AND h.recorded_at = latest.max_recorded_at
+     WHERE h.rowid = (
+       SELECT h2.rowid
+       FROM agent_heartbeats h2
+       WHERE h2.agent_runtime = h.agent_runtime
+         AND h2.session_id = h.session_id
+         AND h2.recorded_at = latest.max_recorded_at
+       ORDER BY h2.rowid DESC
+       LIMIT 1
+     )
+     ORDER BY h.recorded_at DESC, h.rowid DESC
+     LIMIT ?;`,
     limit
   ) as HeartbeatRecord[];
 }
@@ -97,7 +182,7 @@ export async function cmdHeartbeat(
     const planId = args.flags.plan as string | undefined;
     const bundles = planId ? [await loadPlanBundle(repoRoot, planId)].filter(Boolean) : await discoverPlans(repoRoot);
     for (const bundle of bundles) {
-      const found = bundle?.waves.flatMap((w) => w.tasks).find((t) => t.code === target);
+      const found = bundle?.waves.flatMap((w) => w.tasks).find((t) => matchesTaskIdentifier(t, target));
       if (found) {
         taskUrn = found.urn;
         break;
@@ -193,12 +278,13 @@ async function buildWatchSnapshot(
   const done = tasks.filter(
     (t) => t.lifecycle.status === "done" || t.lifecycle.status === "skipped"
   ).length;
-  const dag = buildWorkGraphDag(tasks);
-  const frontier = selectDisjointFrontier(dag, 6).map((n) => n.code);
   const leases = await listActiveLeases(store);
-  const heartbeats = listRecentHeartbeats(store, 5);
+  const activeLeases = new Set(leases.map((l) => l.taskUrn));
+  const dag = buildWorkGraphDag(tasks, { activeLeases });
+  const frontier = selectDisjointFrontier(dag, 6, { activeLeases }).map((n) => n.code);
+  const heartbeats = listLatestHeartbeatsPerSession(store, 25);
   return {
-    timestamp: new Date().toISOString(),
+    timestamp: canonicalUtcIso(),
     plan_id: bundle.manifest.plan_id,
     done,
     total: tasks.length,

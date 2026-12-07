@@ -639,7 +639,7 @@ describe("workspace-registry multi-root config, exclusions & federated discovery
     try {
       const cfgPost = await fetch(`${srv.url}/api/registry/config`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-taskos-token": srv.observatoryToken },
         body: JSON.stringify({
           scanRoots: [wsA, wsB],
           maxDepth: 5,
@@ -664,7 +664,7 @@ describe("workspace-registry multi-root config, exclusions & federated discovery
 
       const badCfg = await fetch(`${srv.url}/api/registry/config`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-taskos-token": srv.observatoryToken },
         body: JSON.stringify({ maxDepth: -1 }),
       });
       expect(badCfg.status).toBe(400);

@@ -10,6 +10,7 @@ import { mkdtemp, writeFile, mkdir, readFile, rm } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { commitFixtureAll, gitFixtureOrThrow, initFixtureRepo } from "./helpers/git-fixture.js";
 
 const CLI_PATH = join(__dirname, "..", "dist", "cli.js");
 
@@ -42,10 +43,7 @@ function git(repo: string, ...args: string[]): void {
 
 async function initTempRepo(): Promise<string> {
   const repo = await mkdtemp(join(tmpdir(), "plan-taskos-cli-e2e-"));
-  git(repo, "init", "--initial-branch=main");
-  git(repo, "config", "user.email", "e2e@test.local");
-  git(repo, "config", "user.name", "E2E");
-  git(repo, "config", "core.hooksPath", "/dev/null");
+  initFixtureRepo(repo, "main");
   return repo;
 }
 
@@ -180,8 +178,8 @@ async function writeSrcFiles(repo: string): Promise<void> {
 }
 
 async function commitBaseline(repo: string): Promise<void> {
-  git(repo, "add", "-A");
-  git(repo, "commit", "-m", "seed baseline");
+  gitFixtureOrThrow(repo, "add", "-A");
+  commitFixtureAll(repo, "seed baseline");
 }
 
 let repo: string;

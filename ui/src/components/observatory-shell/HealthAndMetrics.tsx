@@ -1,7 +1,12 @@
-import { MetricTile } from "@moonwitness/ui/components/metric-tile";
-import { SkeletonRows } from "../ChangePulse";
-import type { ObservatoryPlanSnapshot, ObservatorySnapshot, WorkspaceRegistryEntry } from "../../types";
-import { ALL_VALUE } from "./constants";
+import { Badge } from "@moonwitness/ui/components/badge";
+import { StatusPill } from "@moonwitness/ui/components/status-pill";
+import type {
+  ObservatoryPlanSnapshot,
+  ObservatorySnapshot,
+  OrmSyncBadgeState,
+  WorkspaceRegistryEntry,
+} from "../../types";
+import type { SseState, TabId } from "./constants";
 
 interface Props {
   readonly snapshot: ObservatorySnapshot | null;
@@ -10,104 +15,150 @@ interface Props {
   readonly selectedPlan: string;
   readonly activeSwarmMembers: number;
   readonly onlineServices: number;
+  readonly sseState?: SseState;
+  readonly lastSnapshotTime?: string | null;
+  readonly ormSyncStatus?: OrmSyncBadgeState;
+  readonly onNavigateTab?: (tab: TabId) => void;
 }
 
-function healthTiles(snapshot: ObservatorySnapshot | null) {
-  const health = snapshot?.health;
-  const value = (n: number | undefined) => n ?? 0;
-  return [
-    { label: "siap diwarnai", value: value(health?.readyTasks) },
-    { label: "ketahan", value: value(health?.blockedTasks) },
-    { label: "dipegang crayon", value: value(health?.activeLeases) },
-    { label: "crayon ngantuk", value: value(health?.staleLeases) },
-    { label: "meja berantakan", value: value(health?.dirtyRepositories) },
-    { label: "mesin tidur", value: value(health?.offlineServices) },
-    { label: "stempel 100", value: value(health?.proofCount) },
-  ];
+function countActiveAgents(snapshot: ObservatorySnapshot | null, activeSwarmMembers: number): number {
+  if (!snapshot) return 0;
+  const liveSessions = (snapshot.agentSessions ?? []).filter(
+    (s) => s.status === "working" || s.status === "active",
+  ).length;
+  const workingSwarm = snapshot.swarm.members.filter((m) => m.state === "working").length;
+  return Math.max(liveSessions, workingSwarm, activeSwarmMembers);
 }
 
-function HealthStrip({ snapshot }: { snapshot: ObservatorySnapshot | null }) {
-  const tiles = healthTiles(snapshot);
-  return (
-    <section className="obs-health-strip" aria-label="Workspace health">
-      {tiles.map((tile) => (
-        <span key={tile.label}>
-          <strong>{tile.value}</strong> {tile.label}
-        </span>
-      ))}
-    </section>
-  );
+function countDeadOrStalled(snapshot: ObservatorySnapshot | null): {
+  readonly dead: number;
+  readonly stalled: number;
+  readonly total: number;
+} {
+  if (!snapshot) return { dead: 0, stalled: 0, total: 0 };
+  const dead = snapshot.swarm.members.filter(
+    (m) => m.state === "errored" || m.state === "stopped",
+  ).length;
+  const stalled = snapshot.swarm.stalledMembers.length + (snapshot.health.staleLeases ?? 0);
+  return { dead, stalled, total: dead + stalled };
 }
 
-function Metrics({
+function sseVariant(sseState: SseState): "live" | "reconnecting" | "offline" {
+  if (sseState === "live") return "live";
+  if (sseState === "reconnecting" || sseState === "connecting") return "reconnecting";
+  return "offline";
+}
+
+function ormBadgeVariant(
+  orm: OrmSyncBadgeState | undefined,
+): "success" | "warning" | "destructive" | "default" {
+  if (!orm || orm.state === "unchecked") return "default";
+  if (orm.state === "in_sync") return "success";
+  if (orm.state === "drift") return "warning";
+  return "destructive";
+}
+
+function ormBadgeLabel(orm: OrmSyncBadgeState | undefined): string {
+  if (!orm || orm.state === "unchecked") return "ORM: unchecked";
+  if (orm.state === "in_sync") return "ORM: in sync";
+  if (orm.state === "drift") return `ORM: ${orm.changesCount} drift`;
+  return "ORM: error";
+}
+
+export function HealthAndMetrics({
   snapshot,
   workspaces,
   activePlan,
-  selectedPlan,
   activeSwarmMembers,
   onlineServices,
+  sseState = "connecting",
+  lastSnapshotTime,
+  ormSyncStatus,
+  onNavigateTab,
 }: Props) {
-  if (snapshot === null) {
-    return <SkeletonRows rows={4} label="Membuka buku gambar..." />;
-  }
-  const githubPlan = snapshot.plans.find((p) => p.planId === "github-issues" || p.source === "github");
-  const githubCount = githubPlan?.total ?? 0;
-  const conflictCount = snapshot.stats?.conflictCount ?? snapshot.conflicts?.length ?? 0;
-  return (
-    <section className="obs-metrics" aria-label="Key metrics">
-      <MetricTile
-        label={selectedPlan === ALL_VALUE ? "Progres Semua Buku" : "Progres Buku Gambar"}
-        value={activePlan ? `${activePlan.done}/${activePlan.total}` : "0/0"}
-        detail={
-          activePlan
-            ? `${activePlan.pct}% · ketahan ${activePlan.blocked}${githubCount > 0 ? ` · GH ${githubCount}` : ""}`
-            : "belum ada buku"
-        }
-        accent="yellow"
-        surface="paper"
-        frame="torn"
-        size="default"
-      />
-      <MetricTile
-        label="Crayon & Kelas Swarm"
-        value={snapshot.leases.length}
-        detail={`Swarm: ${activeSwarmMembers} · Crayon CLI: ${snapshot.detectedAgents.length}`}
-        accent="cyan"
-        surface="paper"
-        frame="torn"
-        size="default"
-      />
-      <MetricTile
-        label="Mesin Kelas Lokal"
-        value={`${onlineServices}/${snapshot.services.length}`}
-        detail="RockSoul · Echo · Lab · RID"
-        accent="green"
-        surface="paper"
-        frame="torn"
-        size="default"
-      />
-      <MetricTile
-        label="Daftar Kelas & Stempel Sah"
-        value={workspaces.length}
-        detail={
-          snapshot.mode === "federated"
-            ? `Buku: ${snapshot.plans.length} · Stempel: ${snapshot.proofs.length}${conflictCount > 0 ? ` · Konflik: ${conflictCount}` : ""}`
-            : `Repo: ${snapshot.repos.length} · Stempel 100: ${snapshot.proofs.length}`
-        }
-        accent="magenta"
-        surface="paper"
-        frame="torn"
-        size="default"
-      />
-    </section>
-  );
-}
+  const activeAgents = countActiveAgents(snapshot, activeSwarmMembers);
+  const alerts = countDeadOrStalled(snapshot);
+  const openLeases = snapshot?.health.activeLeases ?? snapshot?.leases.length ?? 0;
+  const staleLeases = snapshot?.health.staleLeases ?? 0;
+  const escalationCount = snapshot?.escalations?.length ?? 0;
 
-export function HealthAndMetrics(props: Props) {
   return (
-    <>
-      <HealthStrip snapshot={props.snapshot} />
-      <Metrics {...props} />
-    </>
+    <section
+      className="obs-telemetry-bar"
+      aria-label="Telemetry bar"
+      data-testid="telemetry-bar"
+    >
+      <div className="obs-telemetry-item">
+        <StatusPill variant={activeAgents > 0 ? "live" : "ready"} size="sm" pulse={activeAgents > 0}>
+          {activeAgents} active agents
+        </StatusPill>
+      </div>
+
+      <button
+        type="button"
+        className="obs-telemetry-item obs-telemetry-btn"
+        onClick={() => onNavigateTab?.(alerts.total > 0 || escalationCount > 0 ? "swarm" : "operations")}
+        title="Inspect stalled/dead agents and escalations"
+      >
+        <Badge
+          variant={alerts.total > 0 || escalationCount > 0 ? "destructive" : "success"}
+          size="sm"
+        >
+          {alerts.total > 0 || escalationCount > 0
+            ? `Alert: ${alerts.dead} dead · ${alerts.stalled} stalled${escalationCount > 0 ? ` · ${escalationCount} esc` : ""}`
+            : "0 dead / stalled"}
+        </Badge>
+      </button>
+
+      <button
+        type="button"
+        className="obs-telemetry-item obs-telemetry-btn"
+        onClick={() => onNavigateTab?.("operations")}
+        title="Open Leases & Watchdog"
+      >
+        <Badge variant={staleLeases > 0 ? "warning" : "cyan"} size="sm">
+          Leases: {openLeases} open{staleLeases > 0 ? ` (${staleLeases} stale)` : ""}
+        </Badge>
+      </button>
+
+      <button
+        type="button"
+        className="obs-telemetry-item obs-telemetry-btn"
+        onClick={() => onNavigateTab?.("command")}
+        title="Open Workboard"
+      >
+        <Badge variant={activePlan?.pct === 100 ? "success" : "default"} size="sm">
+          Tasks: {activePlan ? `${activePlan.done}/${activePlan.total} (${activePlan.pct}%)` : "0/0"}
+        </Badge>
+      </button>
+
+      <button
+        type="button"
+        className="obs-telemetry-item obs-telemetry-btn"
+        onClick={() => onNavigateTab?.("reconciliation")}
+        title="Open Proofs & Sync (ORM)"
+      >
+        <Badge variant={ormBadgeVariant(ormSyncStatus)} size="sm">
+          {ormBadgeLabel(ormSyncStatus)}
+        </Badge>
+      </button>
+
+      <div className="obs-telemetry-item obs-telemetry-meta">
+        <span className="obs-mono">
+          {workspaces.length} ws · {onlineServices}/{snapshot?.services.length ?? 0} svc
+        </span>
+      </div>
+
+      <div className="obs-telemetry-item obs-telemetry-sse">
+        <StatusPill variant={sseVariant(sseState)} size="sm" pulse={sseState === "live" || sseState === "reconnecting"}>
+          SSE: {sseState}
+        </StatusPill>
+        {lastSnapshotTime && (
+          <span className="obs-mono" style={{ fontSize: "0.7rem", opacity: 0.78 }}>
+            {lastSnapshotTime.slice(11, 19)}Z
+          </span>
+        )}
+      </div>
+    </section>
   );
 }

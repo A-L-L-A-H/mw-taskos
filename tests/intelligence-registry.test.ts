@@ -162,7 +162,7 @@ describe("OS workspace registry, Magpie AI advisor & idempotent serve", () => {
 
       const selRes = await fetch(`${srv.url}/api/registry/select`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-taskos-token": srv.observatoryToken },
         body: JSON.stringify({ path: join(root, "standalone-git") }),
       });
       expect(selRes.status).toBe(200);

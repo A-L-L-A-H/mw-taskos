@@ -7,9 +7,10 @@
  */
 
 import { join } from "node:path";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 import { discoverPlans, loadPlanBundle } from "./core/loader.js";
+import { matchesTaskIdentifier } from "./core/urn.js";
 import { validatePlanBundle } from "./core/validator.js";
 import { proveDisjointOwnership } from "./core/disjoint-prover.js";
 import { buildWorkGraphDag, selectDisjointFrontier } from "./core/dag.js";
@@ -68,7 +69,7 @@ async function openStoreFor(repoRoot: string) {
 
 async function findTask(repoRoot: string, planId: string | undefined, taskId: string) {
   const bundle = await firstBundle(repoRoot, planId);
-  const task = allTasks(bundle).find((t) => t.code === taskId || t.urn === taskId);
+  const task = allTasks(bundle).find((t) => matchesTaskIdentifier(t, taskId));
   if (!task) fail(`task not found: ${taskId}`);
   return { bundle, task };
 }
@@ -145,15 +146,81 @@ export async function cmdInit(repoRoot: string, args: ParsedArgs, json: boolean)
   out({ ok: true, plan_id: planId, scaffolded }, json);
 }
 
+async function fixV1Bundle(repoRoot: string, bundle: LoadedPlanBundle): Promise<number> {
+  if (bundle.format !== "plan-taskos/v1") return 0;
+  let repaired = 0;
+  const planId = bundle.manifest.plan_id;
+  for (const waveRef of bundle.manifest.waves) {
+    const wave = bundle.waves.find((w) => w.wave_id === waveRef.id);
+    if (!wave) continue;
+    const wavePath = waveRef.wave_file.endsWith(".json")
+      ? join(repoRoot, waveRef.wave_file)
+      : join(repoRoot, ".plan", planId, "waves", `${wave.wave_id}.json`);
+    let waveChanged = false;
+    const updatedTasks = wave.tasks.map((task) => {
+      const ownerFiles = [...(task.governance.owner_files ?? [])];
+      const ownerGlobs = [...(task.governance.owner_globs ?? [])];
+      if (ownerFiles.length > 3) {
+        ownerGlobs.push(...ownerFiles.splice(3));
+        waveChanged = true;
+        repaired += 1;
+      }
+      return {
+        ...task,
+        governance: {
+          ...task.governance,
+          owner_files: ownerFiles,
+          owner_globs: [...new Set(ownerGlobs)],
+        },
+        projections: {
+          ...task.projections,
+          taskos_code: task.projections.taskos_code ?? task.code,
+        },
+      };
+    });
+    if (waveChanged) {
+      await writeFile(wavePath, `${JSON.stringify({ ...wave, tasks: updatedTasks }, null, 2)}\n`, "utf8");
+    }
+    const specRel = waveRef.spec_file ?? `.plan/${planId}/specs/${wave.wave_id}.md`;
+    const specPath = join(repoRoot, specRel);
+    try {
+      let specText = await readFile(specPath, "utf8");
+      let specChanged = false;
+      for (const task of updatedTasks) {
+        const headingRe = new RegExp(`^##\\s+${task.code}\\b`, "m");
+        if (!headingRe.test(specText)) {
+          specText += `\n## ${task.code} - ${task.title}\n\n- **Verify:** \`${task.verification.commands.map((c) => c.cmd).join(" && ")}\`\n`;
+          specChanged = true;
+          repaired += 1;
+        }
+      }
+      if (specChanged) await writeFile(specPath, specText, "utf8");
+    } catch {
+      // ignore missing spec path
+    }
+  }
+  return repaired;
+}
+
 export async function cmdLint(repoRoot: string, args: ParsedArgs, json: boolean): Promise<void> {
   const planId = args.positional[0] ?? (args.flags.plan as string | undefined);
-  const bundles = planId ? [await loadPlanBundle(repoRoot, planId)] : await discoverPlans(repoRoot);
+  const fix = args.flags.fix === true;
+  let bundles = planId ? [await loadPlanBundle(repoRoot, planId)] : await discoverPlans(repoRoot);
+  if (fix) {
+    let totalFixed = 0;
+    for (const bundle of bundles) {
+      if (bundle) totalFixed += await fixV1Bundle(repoRoot, bundle);
+    }
+    if (totalFixed > 0) {
+      bundles = planId ? [await loadPlanBundle(repoRoot, planId)] : await discoverPlans(repoRoot);
+    }
+  }
   const results: unknown[] = [];
   let ok = true;
 
   for (const bundle of bundles) {
     if (!bundle) continue;
-    const validation = await validatePlanBundle(bundle);
+    const validation = await validatePlanBundle(bundle, { repoRoot });
     const proof = proveDisjointOwnership(allTasks(bundle));
     const dag = buildWorkGraphDag(allTasks(bundle));
     const entryOk =

@@ -5,7 +5,15 @@
 import { join } from "node:path";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import type { BrainStorageDriver } from "../../brain/storage.js";
-import type { LoadedPlanBundle, PlanTaskIR, TaskLifecycle, ModelTier } from "../../core/types.js";
+import type {
+  LoadedPlanBundle,
+  PlanTaskIR,
+  TaskLifecycle,
+  ModelTier,
+  ExecutionPolicy,
+} from "../../core/types.js";
+import { normalizeModelTier } from "../../core/types.js";
+import { matchesTaskIdentifier } from "../../core/urn.js";
 import { claimTaskLease, releaseTaskLease } from "../lease-manager.js";
 import { collectParentProofHashes } from "./collect-parent-proofs.js";
 import type { CompleteMicroTaskOptions, VerifyResult, ScopeCheckResult } from "./types.js";
@@ -105,6 +113,8 @@ export async function recordFailureEpisode(
     scopeCheck: ScopeCheckResult;
     attemptNumber: number;
     reason?: string;
+    ownerFiles?: readonly string[];
+    taskUrn?: string;
   }
 ): Promise<void> {
   const { taskCode, planId, verifyResults, scopeCheck, attemptNumber, reason } = params;
@@ -113,6 +123,17 @@ export async function recordFailureEpisode(
     .filter((r) => r.exitCode !== 0)
     .map((r) => r.cmd);
   const scopeViolations = scopeCheck.outOfScopeFiles;
+  const resolved =
+    params.ownerFiles && params.ownerFiles.length > 0 && params.taskUrn
+      ? { taskUrn: params.taskUrn, ownerFiles: [...params.ownerFiles] }
+      : await resolveTaskDetails(repoRoot, planId, taskCode);
+  const ownerFiles =
+    params.ownerFiles && params.ownerFiles.length > 0
+      ? [...params.ownerFiles]
+      : scopeCheck.ownedChanged.length > 0
+        ? [...scopeCheck.ownedChanged]
+        : resolved.ownerFiles;
+  const taskUrn = params.taskUrn ?? resolved.taskUrn;
 
   await recordEpisode(store, repoRoot, {
     summary: `Task ${taskCode} attempt ${attemptNumber} failed: ${
@@ -124,31 +145,86 @@ export async function recordFailureEpisode(
     }`,
     kind: "failure",
     failure_pattern: scopeViolations.length > 0 ? "scope_violation" : "verify_failed",
-    owner_files: scopeCheck.ownedChanged,
-    task_urn: await canonicalTaskUrn(repoRoot, planId, taskCode),
+    owner_files: ownerFiles,
+    task_urn: taskUrn,
     plan_id: planId,
     importance_bps: 8000,
   });
 }
 
-async function canonicalTaskUrn(repoRoot: string, planId: string, taskCode: string): Promise<string> {
+async function resolveTaskDetails(
+  repoRoot: string,
+  planId: string,
+  taskCode: string
+): Promise<{ taskUrn: string; ownerFiles: string[] }> {
   try {
     const { discoverPlans } = await import("../../core/loader.js");
     const bundles = await discoverPlans(repoRoot);
     const bundle = bundles.find((b) => b.manifest.plan_id === planId);
-    if (!bundle) return `urn:mw:work:${planId}:${taskCode}`;
+    if (!bundle) return { taskUrn: `urn:mw:work:${planId}:${taskCode}`, ownerFiles: [] };
     const repo = bundle.manifest.repo;
-    const wave = bundle.waves.find((w) => w.tasks.some((t) => t.code === taskCode));
-    return buildWorkUrn({
-      org: repo.org,
-      repo: repo.name,
-      planId,
-      ...(wave ? { waveId: wave.wave_id } : {}),
-      taskId: taskCode,
-    });
+    for (const wave of bundle.waves) {
+      const task = wave.tasks.find((t) => matchesTaskIdentifier(t, taskCode));
+      if (task) {
+        const ownerFiles =
+          task.governance.owner_files.length > 0
+            ? [...task.governance.owner_files]
+            : [...(task.governance.owner_globs ?? [])];
+        return {
+          taskUrn:
+            task.urn ||
+            buildWorkUrn({
+              org: repo.org,
+              repo: repo.name,
+              planId,
+              waveId: wave.wave_id,
+              taskId: task.code,
+            }),
+          ownerFiles,
+        };
+      }
+    }
+    return {
+      taskUrn: buildWorkUrn({
+        org: repo.org,
+        repo: repo.name,
+        planId,
+        taskId: taskCode,
+      }),
+      ownerFiles: [],
+    };
   } catch {
-    return `urn:mw:work:${planId}:${taskCode}`;
+    return { taskUrn: `urn:mw:work:${planId}:${taskCode}`, ownerFiles: [] };
   }
+}
+
+export interface EscalationDecision {
+  readonly currentTier: ModelTier;
+  readonly nextTier: ModelTier;
+  readonly reachedHuman: boolean;
+  readonly shouldBlock: boolean;
+}
+
+export function resolveEscalationDecision(
+  executionPolicy: ExecutionPolicy,
+  currentTierInput: ModelTier | undefined,
+  attemptNumber: number
+): EscalationDecision {
+  const escalationChain: readonly ModelTier[] =
+    executionPolicy.escalation_chain && executionPolicy.escalation_chain.length > 0
+      ? executionPolicy.escalation_chain
+      : ["fast", "standard", "deep", "human"];
+  const currentTier: ModelTier = currentTierInput ?? executionPolicy.default_model_tier ?? "fast";
+  const normalizedCurrent = normalizeModelTier(currentTier);
+  const normalizedChain = escalationChain.map((tier) => normalizeModelTier(tier));
+  const currentIndex = normalizedChain.indexOf(normalizedCurrent);
+  const nextTier: ModelTier =
+    currentIndex >= 0 && currentIndex + 1 < escalationChain.length
+      ? escalationChain[currentIndex + 1]!
+      : currentTier;
+  const reachedHuman = normalizeModelTier(nextTier) === "human";
+  const shouldBlock = reachedHuman || attemptNumber >= executionPolicy.max_attempts_per_task;
+  return { currentTier, nextTier, reachedHuman, shouldBlock };
 }
 
 export async function blockTask(
@@ -162,8 +238,9 @@ export async function blockTask(
 
   store.transactionImmediate((tx) => {
     tx.run(
-      `UPDATE nodes SET status = 'blocked', delivery_stage = 'na', metadata_json = ?
+      `UPDATE nodes SET status = 'blocked', delivery_stage = 'na', attempts = ?, metadata_json = ?
        WHERE code = ? AND plan_id = ?;`,
+      attempts,
       JSON.stringify({
         blocked_reason: reason,
         blocked_at: new Date().toISOString(),
@@ -241,6 +318,11 @@ async function updateWaveJson(
               typeof updates.attempts === "number"
                 ? updates.attempts
                 : task.lifecycle.attempts,
+            ...(typeof updates.blocked_reason === "string"
+              ? { blocked_reason: updates.blocked_reason }
+              : task.lifecycle.blocked_reason
+                ? { blocked_reason: task.lifecycle.blocked_reason }
+                : {}),
           };
 
           const updatedProjections = {

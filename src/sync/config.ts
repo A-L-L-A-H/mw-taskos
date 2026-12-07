@@ -10,7 +10,9 @@ import type {
   RawTaskosConfig,
   ResolvedCloudConfig,
   ResolvedTaskosConfig,
+  ResolvedWhatsAppConfig,
   TaskVisibility,
+  WhatsAppNotificationConfig,
 } from "./types.js";
 
 const VALID_POLICIES = new Set<AutoClosePolicy>(["report-only", "auto-close", "never"]);
@@ -97,4 +99,92 @@ export function saveTaskosConfig(
     ...config,
   };
   writeFileSync(configPath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
+}
+
+/** Default Baileys auth-state directory, next to the TaskOS config. */
+export function defaultWhatsAppAuthDir(): string {
+  return join(homedir(), ".plan-taskos", "whatsapp_auth");
+}
+
+/**
+ * Read WhatsApp operator-alert config from `~/.plan-taskos/config.json`.
+ * Falls back to env vars, then to safe defaults when absent or malformed.
+ */
+export function loadWhatsAppConfig(options: {
+  readonly configPath?: string;
+  readonly env?: NodeJS.ProcessEnv;
+} = {}): ResolvedWhatsAppConfig {
+  const configPath = options.configPath ?? defaultTaskosConfigPath();
+  const env = options.env ?? process.env;
+
+  let raw: RawTaskosConfig = {};
+  if (existsSync(configPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(configPath, "utf8")) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        raw = parsed as RawTaskosConfig;
+      }
+    } catch {
+      raw = {};
+    }
+  }
+
+  const wa = raw.whatsapp ?? {};
+  const phoneNumber = wa.phoneNumber?.trim() || env.TASKOS_WHATSAPP_PHONE?.trim() || "";
+  const targetJid = wa.targetJid?.trim() || env.TASKOS_WHATSAPP_TO?.trim() || "";
+  const authDir = wa.authDir?.trim() || defaultWhatsAppAuthDir();
+
+  return {
+    enabled: wa.enabled ?? false,
+    phoneNumber,
+    targetJid,
+    authDir,
+    configured: Boolean(phoneNumber && targetJid),
+    paired: existsSync(authDir),
+  };
+}
+
+/**
+ * Merge and persist WhatsApp operator-alert config into `~/.plan-taskos/config.json`,
+ * preserving every unrelated user config key.
+ */
+export function saveWhatsAppConfig(
+  patch: Partial<WhatsAppNotificationConfig>,
+  configPath = defaultTaskosConfigPath()
+): ResolvedWhatsAppConfig {
+  let existing: Record<string, unknown> = {};
+  if (existsSync(configPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(configPath, "utf8")) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        existing = parsed as Record<string, unknown>;
+      }
+    } catch {
+      existing = {};
+    }
+  }
+
+  const current = loadWhatsAppConfig({ configPath });
+  const next: WhatsAppNotificationConfig = {
+    enabled: patch.enabled ?? current.enabled,
+    phoneNumber: patch.phoneNumber?.trim() ?? current.phoneNumber,
+    targetJid: patch.targetJid?.trim() ?? current.targetJid,
+    authDir: patch.authDir?.trim() ?? current.authDir,
+  };
+
+  const payload: Record<string, unknown> = {
+    ...existing,
+    schemaVersion: existing.schemaVersion ?? "1.0.0",
+    whatsapp: next,
+    updatedAt: new Date().toISOString(),
+  };
+
+  mkdirSync(dirname(configPath), { recursive: true });
+  writeFileSync(configPath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
+
+  return {
+    ...next,
+    configured: Boolean(next.phoneNumber && next.targetJid),
+    paired: existsSync(next.authDir),
+  };
 }

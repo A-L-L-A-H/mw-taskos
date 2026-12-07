@@ -60,6 +60,75 @@ export function redactSensitiveText(input: string, knownSecrets?: readonly strin
   return { text, redacted };
 }
 
+/**
+ * Extra rules for command lines / argv / alert text. Applied on top of the
+ * builtin rules by `redactCommandSecrets`.
+ */
+const COMMAND_REDACTION_RULES: readonly RedactionRule[] = [
+  // `--api-key=...`, `--token "..."`, `--password foo` (value glued by `=` or separated by whitespace).
+  {
+    pattern:
+      /(--?(?:api[-_]?key|access[-_]?token|auth[-_]?token|token|password|passwd|secret|client[-_]?secret)(?:=|\s+))("[^"]*"|'[^']*'|[^\s"']+)/gi,
+    replacement: `$1${REDACTION_MASK}`,
+  },
+  // Slack / Stripe-style provider tokens.
+  { pattern: /\bxox[abeprs]-[A-Za-z0-9-]{8,}/g, replacement: REDACTION_MASK },
+  { pattern: /\bghs_[A-Za-z0-9]{20,}\b/g, replacement: REDACTION_MASK },
+  { pattern: /\bAKIA[0-9A-Z]{16}\b/g, replacement: REDACTION_MASK },
+  { pattern: /\bAuthorization:\s*Basic\s+[A-Za-z0-9+/=]+/gi, replacement: `Authorization: Basic ${REDACTION_MASK}` },
+  // Generic `FOO_KEY=bar`, `TOKEN=bar`, `DB_PASSWORD=bar`, `CLIENT_SECRET: bar`.
+  {
+    pattern:
+      /\b([A-Za-z0-9_.-]*(?:KEY|TOKEN|PASSWORD|PASSWD|SECRET))\s*[=:]\s*("[^"]*"|'[^']*'|(?!\[REDACTED\])[^\s"',;]+)/gi,
+    replacement: `$1=${REDACTION_MASK}`,
+  },
+  // URL credentials `scheme://user:pass@host` (any scheme).
+  {
+    pattern: /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/:@]+:[^\s/@]+@/gi,
+    replacement: `$1${REDACTION_MASK}@`,
+  },
+];
+
+/**
+ * Scrub secrets from a command line / alert text before it is displayed in the
+ * Observatory UI, sent as a WhatsApp/webhook alert, or posted as ORM telemetry.
+ * Idempotent: redacting already-redacted text is a no-op.
+ */
+export function redactCommandSecrets(text: string, knownSecrets?: readonly string[]): string {
+  if (!text) return text;
+  let out = redactSensitiveText(text, knownSecrets).text;
+  for (const rule of COMMAND_REDACTION_RULES) {
+    out = out.replace(rule.pattern, rule.replacement);
+  }
+  return out;
+}
+
+const SECRET_FLAG_PATTERN =
+  /^--?(?:api[-_]?key|access[-_]?token|auth[-_]?token|token|password|passwd|secret|client[-_]?secret)$/i;
+
+/**
+ * Redact an argv array element-wise. A bare secret flag (`--api-key`) masks the
+ * following element, and every element is also scrubbed for inline secrets.
+ */
+export function redactArgv(argv: readonly string[], knownSecrets?: readonly string[]): string[] {
+  const out: string[] = [];
+  let maskNext = false;
+  for (const arg of argv) {
+    if (maskNext) {
+      out.push(REDACTION_MASK);
+      maskNext = false;
+      continue;
+    }
+    if (SECRET_FLAG_PATTERN.test(arg)) {
+      maskNext = true;
+      out.push(arg);
+      continue;
+    }
+    out.push(redactCommandSecrets(arg, knownSecrets));
+  }
+  return out;
+}
+
 /** Hex SHA-256 of a UTF-8 string. */
 export function sha256Hex(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex");

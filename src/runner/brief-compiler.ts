@@ -76,13 +76,13 @@ export function compileCognitiveMicroBrief(
   };
   const spec = {
     title: target.task.title,
-    exactSpecExcerpt: extractTaskSpec(bundle, target.task.code, target.wave.wave_id, options.repoRoot),
+    exactSpecExcerpt: extractTaskSpec(bundle, target.task, target.wave.wave_id, options.repoRoot),
     doNotExcerpt: target.task.governance.do_not?.join("\n") ?? "",
     acceptanceCriteria: target.task.verification.acceptance_criteria,
     verifyCommands: target.task.verification.commands.map((command) => command.cmd),
     commitTemplate: `chore(${taskId.toLowerCase()}): ${target.task.title}`,
   };
-  const cognitiveContext = compileCognitiveContext(store, target.task, scope.ownerFiles);
+  const cognitiveContext = compileCognitiveContext(store, target.task, scope.ownerFiles, scope.readOnlyRefs);
   const rendered = renderMicroBrief({ identity, scope, spec, cognitiveContext }, options.maxChars);
   return {
     identity,
@@ -108,7 +108,8 @@ function findTargetTask(
 function compileCognitiveContext(
   store: BrainStorageDriver,
   task: PlanTaskIR,
-  ownerFiles: readonly string[]
+  ownerFiles: readonly string[],
+  ownerGlobs: readonly string[] = []
 ): CognitiveMicroBrief["cognitiveContext"] {
   const twoHop = queryTwoHopContext(store, task.urn);
   const siblingProofs = twoHop.siblingTasksOnSameFiles.slice(-2).map((sibling) => ({
@@ -122,7 +123,7 @@ function compileCognitiveContext(
       rule: invariant.rule ?? "",
     })),
     linkedAdrs: twoHop.linkedAdrs.map((adr) => ({ urn: adr.urn, title: adr.title })),
-    pitfalls: recallPitfallsForPaths(store, [...ownerFiles], 3).map((pitfall) => ({
+    pitfalls: recallPitfallsForPaths(store, [...ownerFiles], 3, [...ownerGlobs]).map((pitfall) => ({
       summary: pitfall.summary,
       failurePattern: pitfall.failure_pattern,
       file: pitfall.owner_files[0] ?? "",
@@ -139,25 +140,113 @@ function readEnvelopeSha256(store: BrainStorageDriver, taskCode: string): string
   return proof?.envelope_sha256 ?? "";
 }
 
+const TASK_ID_HEADING_RE =
+  /^#{1,6}\s+(?:(?:-\s+)?\[[ xX]\]\s+)?([A-Z]\d+(?:[._-]\d+)+|[A-Z]\d{2,4})(?![A-Za-z0-9_.-])/;
+
+function collectSpecCandidates(
+  bundle: LoadedPlanBundle,
+  task: PlanTaskIR,
+  waveId: string
+): Array<{ file: string; anchor?: string }> {
+  const candidates: Array<{ file: string; anchor?: string }> = [];
+  const seen = new Set<string>();
+  const add = (raw: string | undefined) => {
+    if (!raw) return;
+    const [file, anchor] = raw.split("#");
+    if (!file) return;
+    const key = `${file}#${anchor ?? ""}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    candidates.push({ file, ...(anchor ? { anchor } : {}) });
+  };
+
+  for (const specFile of task.knowledge.spec_files ?? []) {
+    add(specFile);
+  }
+  const manifestWave = bundle.manifest.waves.find((candidate) => candidate.id === waveId);
+  add(manifestWave?.spec_file);
+  const loadedWave = bundle.waves.find((candidate) => candidate.wave_id === waveId);
+  add(loadedWave?.spec_file);
+  return candidates;
+}
+
+function extractTaskSectionFromMarkdown(content: string, codes: readonly string[]): string {
+  if (codes.length === 0) return "";
+  const lines = content.split(/\r?\n/);
+  const codeAlternation = codes.map(escapeRegExp).join("|");
+  const targetHeadingRe = new RegExp(
+    `^(#{1,6})\\s+.*?(?<![A-Za-z0-9_.-])(?:${codeAlternation})(?![A-Za-z0-9_.-])`
+  );
+  const anyHeadingRe = /^(#{1,6})\s+/;
+  const codeSet = new Set(codes);
+
+  let startLine = -1;
+  let targetLevel = 0;
+  let inFence = false;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const match = targetHeadingRe.exec(line);
+    if (match) {
+      startLine = i;
+      targetLevel = match[1]!.length;
+      break;
+    }
+  }
+  if (startLine < 0) return "";
+
+  let endLine = lines.length;
+  inFence = false;
+  for (let i = startLine + 1; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const headingMatch = anyHeadingRe.exec(line);
+    if (!headingMatch) continue;
+    const level = headingMatch[1]!.length;
+    if (level <= targetLevel) {
+      endLine = i;
+      break;
+    }
+    const taskMatch = TASK_ID_HEADING_RE.exec(line);
+    if (taskMatch && !codeSet.has(taskMatch[1]!)) {
+      endLine = i;
+      break;
+    }
+  }
+
+  return lines.slice(startLine + 1, endLine).join("\n").trim();
+}
+
 function extractTaskSpec(
   bundle: LoadedPlanBundle,
-  taskCode: string,
+  task: PlanTaskIR,
   waveId: string,
   repoRoot?: string
 ): string {
-  const wave = bundle.manifest.waves.find((candidate) => candidate.id === waveId);
-  const specCandidate = wave?.spec_file;
-  if (!specCandidate) return "";
-  const specPath = resolveSpecPath(bundle.source_path, specCandidate, repoRoot);
-  if (!specPath || !existsSync(specPath)) return "";
-  const content = readFileSync(specPath, "utf8");
-  const heading = new RegExp(`^#{1,6}\\s+.*\\b${escapeRegExp(taskCode)}\\b.*$`, "m");
-  const match = heading.exec(content);
-  if (!match) return "";
-  const start = match.index + match[0].length;
-  const nextHeading = content.slice(start).search(/^#{1,6}\s+/m);
-  const end = nextHeading < 0 ? content.length : start + nextHeading;
-  return content.slice(start, end).trim();
+  const candidates = collectSpecCandidates(bundle, task, waveId);
+  for (const candidate of candidates) {
+    const specPath = resolveSpecPath(bundle.source_path, candidate.file, repoRoot);
+    if (!specPath || !existsSync(specPath)) continue;
+    const content = readFileSync(specPath, "utf8");
+    const codes = [
+      candidate.anchor,
+      task.display_code,
+      task.projections.taskos_code,
+      task.code,
+    ].filter((c): c is string => Boolean(c));
+    const uniqueCodes = [...new Set(codes)];
+    const section = extractTaskSectionFromMarkdown(content, uniqueCodes);
+    if (section) return section;
+  }
+  return "";
 }
 
 function resolveSpecPath(sourcePath: string, specFile: string, repoRoot?: string): string | null {

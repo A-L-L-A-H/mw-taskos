@@ -36,23 +36,103 @@ export interface RenderedMicroBrief {
   readonly truncated: boolean;
 }
 
-export function renderMicroBrief(ctx: MicroBriefRenderContext, maxChars = 3200): RenderedMicroBrief {
+interface RenderBudgetFlags {
+  includeSpec: boolean;
+  specText: string;
+  includeReadOnlyRefs: boolean;
+  includeDoNot: boolean;
+  includeCommitTemplate: boolean;
+  includeSiblingProofs: boolean;
+  includeMatchedInvariants: boolean;
+  includeLinkedAdrs: boolean;
+  includeEvidenceIds: boolean;
+}
+
+function assembleBriefMarkdown(ctx: MicroBriefRenderContext, flags: RenderBudgetFlags): string {
   const lines: string[] = [
     ...renderIdentityBlock(ctx),
     "",
-    ...renderScopeBlock(ctx),
+    ...renderScopeBlock(ctx, flags.includeReadOnlyRefs),
     "",
-    ...renderSpecBlock(ctx),
+    ...renderSpecBlock(ctx, flags),
     "",
-    ...renderCognitiveContextBlock(ctx),
+    ...renderCognitiveContextBlock(ctx, flags),
   ];
-  const markdown = lines.join("\n");
-  const truncated = markdown.length > maxChars;
-  if (!truncated) return { markdown, truncated: false };
+  return lines.join("\n");
+}
+
+export function renderMicroBrief(ctx: MicroBriefRenderContext, maxChars = 3200): RenderedMicroBrief {
+  const fullFlags: RenderBudgetFlags = {
+    includeSpec: true,
+    specText: ctx.spec.exactSpecExcerpt || "_(none)_",
+    includeReadOnlyRefs: true,
+    includeDoNot: true,
+    includeCommitTemplate: true,
+    includeSiblingProofs: true,
+    includeMatchedInvariants: true,
+    includeLinkedAdrs: true,
+    includeEvidenceIds: true,
+  };
+  const fullMarkdown = assembleBriefMarkdown(ctx, fullFlags);
+  if (fullMarkdown.length <= maxChars) {
+    return { markdown: fullMarkdown, truncated: false };
+  }
+
+  // Priority section-budgeted truncation: keep Verify Commands, Acceptance Criteria,
+  // and Top Pitfalls intact by shrinking spec excerpt first, then dropping lower-priority
+  // optional sub-blocks in reverse priority order.
+  const trimOrder: Array<keyof Omit<RenderBudgetFlags, "includeSpec" | "specText">> = [
+    "includeEvidenceIds",
+    "includeLinkedAdrs",
+    "includeReadOnlyRefs",
+    "includeSiblingProofs",
+    "includeMatchedInvariants",
+    "includeCommitTemplate",
+    "includeDoNot",
+  ];
+
+  const flags: RenderBudgetFlags = { ...fullFlags, specText: "" };
+  const specMarker = "\n…[truncated]";
+
+  for (let step = 0; step <= trimOrder.length; step += 1) {
+    const baseWithoutSpec = assembleBriefMarkdown(ctx, flags);
+    if (baseWithoutSpec.length <= maxChars) {
+      const remaining = maxChars - baseWithoutSpec.length;
+      const rawSpec = ctx.spec.exactSpecExcerpt;
+      if (rawSpec && remaining > specMarker.length + 12) {
+        const keep = remaining - specMarker.length;
+        flags.specText = `${rawSpec.slice(0, keep).trimEnd()}${specMarker}`;
+      } else if (rawSpec && remaining >= "…[truncated]".length) {
+        flags.specText = "…[truncated]";
+      } else {
+        flags.specText = rawSpec ? "" : "_(none)_";
+        if (!rawSpec && baseWithoutSpec.length <= maxChars) {
+          return { markdown: baseWithoutSpec, truncated: true };
+        }
+      }
+      const candidate = assembleBriefMarkdown(ctx, flags);
+      if (candidate.length <= maxChars) {
+        return { markdown: candidate, truncated: true };
+      }
+      // If empty spec marker was slightly over, retry with empty specText.
+      flags.specText = "";
+      const withoutSpec = assembleBriefMarkdown(ctx, flags);
+      if (withoutSpec.length <= maxChars) {
+        return { markdown: withoutSpec, truncated: true };
+      }
+    }
+    if (step < trimOrder.length) {
+      const key = trimOrder[step]!;
+      flags[key] = false;
+    }
+  }
+
+  // Absolute fallback only when maxChars is smaller than the mandatory protected core.
+  const fallback = assembleBriefMarkdown(ctx, flags);
   const marker = "\n\n…[truncated]";
   const keep = Math.max(0, maxChars - marker.length);
   return {
-    markdown: `${markdown.slice(0, keep)}${marker}`,
+    markdown: `${fallback.slice(0, keep)}${marker}`.slice(0, maxChars),
     truncated: true,
   };
 }
@@ -68,24 +148,21 @@ function renderIdentityBlock(ctx: MicroBriefRenderContext): string[] {
   ];
 }
 
-function renderScopeBlock(ctx: MicroBriefRenderContext): string[] {
+function renderScopeBlock(ctx: MicroBriefRenderContext, includeReadOnlyRefs = true): string[] {
   const lines: string[] = ["## Scope (Write Allowlist)"];
   for (const ownerFile of ctx.scope.ownerFiles) lines.push(`- \`${ownerFile}\``);
-  if (ctx.scope.readOnlyRefs.length === 0) return lines;
+  if (!includeReadOnlyRefs || ctx.scope.readOnlyRefs.length === 0) return lines;
   lines.push("", "### Read-Only Refs");
   for (const readOnlyRef of ctx.scope.readOnlyRefs) lines.push(`- \`${readOnlyRef}\``);
   return lines;
 }
 
-function renderSpecBlock(ctx: MicroBriefRenderContext): string[] {
-  const lines: string[] = [
-    "## Exact Spec & DO / DO-NOT",
-    "",
-    "### Spec",
-    ctx.spec.exactSpecExcerpt || "_(none)_",
-    "",
-  ];
-  if (ctx.spec.doNotExcerpt) {
+function renderSpecBlock(ctx: MicroBriefRenderContext, flags: RenderBudgetFlags): string[] {
+  const lines: string[] = ["## Exact Spec & DO / DO-NOT", ""];
+  if (flags.includeSpec && flags.specText) {
+    lines.push("### Spec", flags.specText, "");
+  }
+  if (flags.includeDoNot && ctx.spec.doNotExcerpt) {
     lines.push("### DO NOT", ctx.spec.doNotExcerpt, "");
   }
   lines.push("### Acceptance Criteria");
@@ -94,15 +171,17 @@ function renderSpecBlock(ctx: MicroBriefRenderContext): string[] {
   for (const verifyCommand of ctx.spec.verifyCommands) {
     lines.push("```sh", verifyCommand, "```");
   }
-  lines.push("", "### Commit Template", `\`${ctx.spec.commitTemplate}\``);
+  if (flags.includeCommitTemplate) {
+    lines.push("", "### Commit Template", `\`${ctx.spec.commitTemplate}\``);
+  }
   return lines;
 }
 
-function renderCognitiveContextBlock(ctx: MicroBriefRenderContext): string[] {
+function renderCognitiveContextBlock(ctx: MicroBriefRenderContext, flags: RenderBudgetFlags): string[] {
   const lines: string[] = ["## Cognitive Context (2-Hop + Pitfalls)", ""];
   const context = ctx.cognitiveContext;
 
-  if (context.siblingProofs.length > 0) {
+  if (flags.includeSiblingProofs && context.siblingProofs.length > 0) {
     lines.push("### Last 2 Sibling Proofs (Same Files)");
     for (const proof of context.siblingProofs) {
       lines.push(`- \`${proof.code}\` → \`${proof.envelopeSha256.slice(0, 16)}...\``);
@@ -110,7 +189,7 @@ function renderCognitiveContextBlock(ctx: MicroBriefRenderContext): string[] {
     lines.push("");
   }
 
-  if (context.matchedInvariants.length > 0) {
+  if (flags.includeMatchedInvariants && context.matchedInvariants.length > 0) {
     lines.push("### Matched Invariants");
     for (const invariant of context.matchedInvariants) {
       lines.push(`- **${invariant.id}**: ${invariant.rule}`);
@@ -118,7 +197,7 @@ function renderCognitiveContextBlock(ctx: MicroBriefRenderContext): string[] {
     lines.push("");
   }
 
-  if (context.linkedAdrs.length > 0) {
+  if (flags.includeLinkedAdrs && context.linkedAdrs.length > 0) {
     lines.push("### Linked ADRs");
     for (const adr of context.linkedAdrs) {
       lines.push(`- \`${adr.urn}\` — ${adr.title}`);
@@ -134,7 +213,7 @@ function renderCognitiveContextBlock(ctx: MicroBriefRenderContext): string[] {
     lines.push("");
   }
 
-  if (context.evidenceIds.length > 0) {
+  if (flags.includeEvidenceIds && context.evidenceIds.length > 0) {
     lines.push("### Evidence References");
     for (const evidenceId of context.evidenceIds) lines.push(`- ${evidenceId}`);
     lines.push("");

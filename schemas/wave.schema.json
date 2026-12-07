@@ -22,6 +22,10 @@
       "type": "string",
       "minLength": 1
     },
+    "spec_file": {
+      "type": "string",
+      "minLength": 1
+    },
     "tasks": {
       "type": "array",
       "items": { "$ref": "#/$defs/plan_task_ir" }
@@ -53,6 +57,10 @@
           "type": "string",
           "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,63}$"
         },
+        "display_code": {
+          "type": "string",
+          "minLength": 1
+        },
         "kind": {
           "type": "string",
           "enum": ["task", "milestone", "epic", "subtask", "gate"]
@@ -77,6 +85,10 @@
             "delivery_stage": {
               "type": "string",
               "enum": ["local", "verified_dev", "in_main", "released", "na"]
+            },
+            "priority": {
+              "type": "string",
+              "enum": ["p0", "p1", "p2", "p3"]
             },
             "model_tier": {
               "type": "string",
@@ -205,6 +217,13 @@
             "commit_sha": {
               "type": ["string", "null"],
               "pattern": "^[0-9a-f]{7,40}$"
+            },
+            "labels": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "assignee": {
+              "type": ["string", "null"]
             },
             "evidence": {
               "type": "object",

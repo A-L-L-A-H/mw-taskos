@@ -17,6 +17,11 @@ export interface WorkspacePolicy {
   readonly autoSleepEnabled: boolean;
   readonly autoSleepMinEpisodes: number;
   readonly strictPreflight: boolean;
+  readonly heartbeatActiveSec: number;
+  readonly heartbeatStallSec: number;
+  readonly heartbeatOfflineSec: number;
+  readonly swarmStallSec: number;
+  readonly meshStaleSec: number;
 }
 
 export interface PolicyResolution {
@@ -33,7 +38,15 @@ export const DEFAULT_WORKSPACE_POLICY: WorkspacePolicy = {
   autoSleepEnabled: true,
   autoSleepMinEpisodes: 20,
   strictPreflight: false,
+  heartbeatActiveSec: 300,
+  heartbeatStallSec: 900,
+  heartbeatOfflineSec: 1800,
+  swarmStallSec: 900,
+  meshStaleSec: 1800,
 };
+
+/** Single source of truth for observability and stall thresholds. */
+export const DEFAULT_POLICY: WorkspacePolicy = DEFAULT_WORKSPACE_POLICY;
 
 function clampInt(
   raw: unknown,
@@ -127,7 +140,17 @@ export function loadWorkspacePolicy(
       warnings,
     ),
     strictPreflight: readBool(merged.strictPreflight, DEFAULT_WORKSPACE_POLICY.strictPreflight, "strictPreflight", warnings),
+    heartbeatActiveSec: clampInt(merged.heartbeatActiveSec, DEFAULT_POLICY.heartbeatActiveSec, 10, 86_400, "heartbeatActiveSec", warnings),
+    heartbeatStallSec: clampInt(merged.heartbeatStallSec, DEFAULT_POLICY.heartbeatStallSec, 30, 86_400, "heartbeatStallSec", warnings),
+    heartbeatOfflineSec: clampInt(merged.heartbeatOfflineSec, DEFAULT_POLICY.heartbeatOfflineSec, 60, 604_800, "heartbeatOfflineSec", warnings),
+    swarmStallSec: clampInt(merged.swarmStallSec, DEFAULT_POLICY.swarmStallSec, 30, 86_400, "swarmStallSec", warnings),
+    meshStaleSec: clampInt(merged.meshStaleSec, DEFAULT_POLICY.meshStaleSec, 60, 604_800, "meshStaleSec", warnings),
   };
 
   return { policy, sources, warnings };
+}
+
+/** Resolve the effective policy (defaults <- user <- repo layers). */
+export function resolvePolicy(repoRoot?: string, options: { readonly userHomeDir?: string } = {}): WorkspacePolicy {
+  return loadWorkspacePolicy(repoRoot, options).policy;
 }

@@ -36,6 +36,49 @@ export interface SwarmMemberRow {
   readonly last_post_seq: number;
   readonly last_active_at: string;
   readonly meta_json: string;
+  /** W3 hierarchy / process identity (optional on legacy rows). */
+  readonly parent_member?: string;
+  readonly depth?: number;
+  readonly job_id?: string;
+  readonly process_start_time?: string;
+  readonly host_id?: string;
+  readonly last_heartbeat_at?: string;
+  readonly crash_reason?: string;
+}
+
+/** Camel-case view of a swarm member with hierarchy & process identity. */
+export interface SwarmMember {
+  readonly name: string;
+  readonly swarmId: string;
+  readonly role: SwarmRole;
+  readonly state: SwarmMemberState;
+  readonly parentMember: string;
+  readonly parentSessionId: string;
+  readonly depth: number;
+  readonly jobId: string;
+  readonly pid: number | null;
+  readonly processStartTime: string;
+  readonly hostId: string;
+  readonly lastHeartbeatAt: string;
+  readonly crashReason: string;
+}
+
+export function toSwarmMember(row: SwarmMemberRow): SwarmMember {
+  return {
+    name: row.name,
+    swarmId: row.swarm_id,
+    role: row.role,
+    state: row.state,
+    parentMember: row.parent_member ?? "",
+    parentSessionId: row.parent_member ?? "",
+    depth: row.depth ?? 0,
+    jobId: row.job_id ?? "",
+    pid: row.pid ?? null,
+    processStartTime: row.process_start_time ?? "",
+    hostId: row.host_id ?? "",
+    lastHeartbeatAt: row.last_heartbeat_at ?? "",
+    crashReason: row.crash_reason ?? "",
+  };
 }
 
 export interface SwarmMessageRow {

@@ -4,28 +4,16 @@ import type {
   ObservatorySnapshot,
   SchedulerStatus,
   WorkspaceRegistryEntry,
-} from "./types";
+} from "./types.js";
+import {
+  ALL_VALUE,
+  type LegacyTabId,
+  type TabId,
+} from "./components/observatory-shell/constants.js";
 
-export const ALL_VALUE = "__all__";
-
-
-export type TabId =
-  | "flow"
-  | "riot"
-  | "command"
-  | "timeline"
-  | "swarm"
-  | "radar"
-  | "intel"
-  | "connect"
-  | "reconciliation"
-  | "workgraph"
-  | "operations"
-  | "proof-chain"
-  | "workspace-atlas"
-  | "memory"
-  | "governance"
-  | "focus";
+export { ALL_VALUE };
+export type { TabId, LegacyTabId };
+export { tabForTarget, tabForVerify } from "./lib/tab-routing.js";
 
 type ErrorKey = "snapshot" | "registry" | "ai";
 type SetError = (key: ErrorKey, error: Error | null) => void;
@@ -45,6 +33,18 @@ export function buildSnapshotUrl(selectedWorkspace: string, selectedGithubAccoun
     return `/api/snapshot/federated?${params.toString()}`;
   }
   return "/api/snapshot/federated";
+}
+
+export function buildStreamUrl(selectedWorkspace: string, selectedGithubAccount: string): string {
+  const params = new URLSearchParams({ federated: "1" });
+  if (selectedGithubAccount && selectedGithubAccount !== ALL_VALUE) {
+    params.set("scope", "github-account");
+    params.set("githubAccount", selectedGithubAccount);
+  } else if (selectedWorkspace && selectedWorkspace !== ALL_VALUE) {
+    params.set("scope", "workspace");
+    params.set("workspace", selectedWorkspace);
+  }
+  return `/api/stream?${params.toString()}`;
 }
 
 export function useSnapshotLoader(
@@ -133,33 +133,4 @@ export function retryAi(
   };
 }
 
-const TARGET_RULES: readonly (readonly [string, TabId])[] = [
-  ["workgraph", "workgraph"],
-  ["operations", "operations"],
-  ["proof", "proof-chain"],
-  ["swarm", "swarm"],
-  ["thread", "swarm"],
-  ["reconcil", "reconciliation"],
-  ["memory", "memory"],
-  ["pitfall", "memory"],
-  ["governance", "governance"],
-  ["gate", "governance"],
-  ["workspace", "workspace-atlas"],
-  ["atlas", "workspace-atlas"],
-];
-
-export function tabForTarget(target: string, kind: string): TabId {
-  if (kind === "inspect") return "workgraph";
-  if (kind === "claim") return "operations";
-  for (const [needle, tab] of TARGET_RULES) {
-    if (target.includes(needle)) return tab;
-  }
-  return "flow";
-}
-
-export function tabForVerify(target: string): TabId {
-  if (target.includes("proof")) return "proof-chain";
-  if (target.includes("workgraph")) return "workgraph";
-  return "operations";
-}
 

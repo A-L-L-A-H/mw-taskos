@@ -158,9 +158,14 @@ export function deriveNextAction(
   leases: readonly ActiveLease[],
   services: readonly DiscoveredService[],
   repos: readonly WorkspaceRepoState[],
-  proofCount: number
+  proofCount: number,
+  staleLeases?: readonly (ActiveLease & { readonly released?: number })[]
 ): ObservatoryNextAction {
-  const staleLease = leases.find((lease) => Date.parse(lease.expiresAt) <= Date.now());
+  const unreapedExpired = staleLeases?.find(
+    (lease) => lease.released === undefined || lease.released === 0
+  );
+  const staleLease =
+    unreapedExpired ?? leases.find((lease) => Date.parse(lease.expiresAt) <= Date.now());
   if (staleLease) {
     return nextAction(
       "recover",

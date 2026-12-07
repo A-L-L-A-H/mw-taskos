@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import { Input } from "@moonwitness/ui/components/input";
 import { Panel } from "@moonwitness/ui/components/panel";
+import { taskOsFetch } from "../../app-actions";
 
 interface MeshPresenceRow {
   readonly sessionId: string;
@@ -74,7 +75,7 @@ export function SwarmMeshPanel() {
     setPosting(true);
     setError(null);
     try {
-      const res = await fetch("/api/mesh/post", {
+      const res = await taskOsFetch("/api/mesh/post", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({

@@ -126,7 +126,7 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
       port,
       method: "POST",
       path: "/api/automation/run",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-taskos-token": handle.observatoryToken },
       body: "{}",
     });
     expect(run.status).toBe(200);
@@ -157,13 +157,18 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
       port,
       method: "POST",
       path: "/api/swarm/post",
-      headers: { "content-type": "text/plain" },
+      headers: { "content-type": "text/plain", "x-taskos-token": handle.observatoryToken },
       body: "hello",
     });
     expect(badMedia.status).toBe(415);
     expect(badMedia.json.error).toBe("UNSUPPORTED_MEDIA_TYPE");
 
-    const badMethod = await sendRawHttp({ port, method: "DELETE", path: "/api/snapshot" });
+    const badMethod = await sendRawHttp({
+      port,
+      method: "DELETE",
+      path: "/api/snapshot",
+      headers: { "x-taskos-token": handle.observatoryToken },
+    });
     expect(badMethod.status).toBe(405);
     expect(badMethod.json.error).toBe("METHOD_NOT_ALLOWED");
 
@@ -171,7 +176,7 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
       port,
       method: "POST",
       path: "/api/plans/..%2Fsecret/reindex",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-taskos-token": handle.observatoryToken },
       body: "{}",
     });
     expect(traversal.status).toBe(400);
@@ -183,7 +188,7 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
       port,
       method: "POST",
       path: "/api/ai/analyze",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-taskos-token": handle.observatoryToken },
       body: JSON.stringify({ mode: "hack-the-planet" }),
     });
     expect(badAnalyze.status).toBe(400);
@@ -193,7 +198,7 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
       port,
       method: "POST",
       path: "/api/heartbeat",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-taskos-token": handle.observatoryToken },
       body: JSON.stringify({ agentRuntime: "codex", sessionId: "s1", status: "sleeping_forever" }),
     });
     expect(badHeartbeat.status).toBe(400);
@@ -203,7 +208,7 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
       port,
       method: "POST",
       path: "/api/swarm/add",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-taskos-token": handle.observatoryToken },
       body: JSON.stringify({ taskCode: "T01" }),
     });
     expect(missingSwarmName.status).toBe(400);
@@ -213,7 +218,7 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
       port,
       method: "POST",
       path: "/api/swarm/post",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-taskos-token": handle.observatoryToken },
       body: JSON.stringify({ agent: "owner" }),
     });
     expect(missingSwarmText.status).toBe(400);
@@ -284,7 +289,7 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
       port,
       method: "POST",
       path: "/api/plans/init",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-taskos-token": handle.observatoryToken },
       body: JSON.stringify({ planId: "../evil", title: "Bad" }),
     });
     expect(badId.status).toBe(400);
@@ -294,7 +299,7 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
       port,
       method: "POST",
       path: "/api/plans/init",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-taskos-token": handle.observatoryToken },
       body: JSON.stringify({ planId: "valid-plan", title: "   " }),
     });
     expect(noTitle.status).toBe(400);
@@ -304,7 +309,7 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
       port,
       method: "POST",
       path: "/api/plans/init",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-taskos-token": handle.observatoryToken },
       body: JSON.stringify({ planId: "buku-e2e", title: "Gambar E2E" }),
     });
     expect(created.status).toBe(201);
@@ -320,7 +325,7 @@ describe("backend contracts: policy, security guards, validation, concurrency & 
       port,
       method: "POST",
       path: "/api/plans/init",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-taskos-token": handle.observatoryToken },
       body: JSON.stringify({ planId: "buku-e2e", title: "Dup" }),
     });
     expect(dup.status).toBe(409);

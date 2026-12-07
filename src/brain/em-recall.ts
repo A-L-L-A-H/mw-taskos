@@ -6,9 +6,8 @@
  */
 
 import type { BrainStorageDriver } from "./storage.js";
+import { globMatchesPath, globsMayOverlap, normalizeRepoPath } from "../core/paths.js";
 import { asEpisodeRows, parseOwnerFiles, PitfallMatch } from "./em-types.js";
-
-const RRF_K = 60;
 
 function computeRecency(recordedAt: string): number {
   const now = new Date().toISOString();
@@ -51,18 +50,75 @@ function bumpAccessCounts(store: BrainStorageDriver, matches: PitfallMatch[]): v
   });
 }
 
+const GLOB_CHAR_RE = /[*?]/;
+
+function safeNormalizePath(raw: string): string {
+  try {
+    return normalizeRepoPath(raw);
+  } catch {
+    return raw.replace(/\\/g, "/");
+  }
+}
+
+function safeGlobMatch(pattern: string, filePath: string): boolean {
+  try {
+    return globMatchesPath(pattern, filePath);
+  } catch {
+    return false;
+  }
+}
+
+function safeGlobsOverlap(a: string, b: string): boolean {
+  try {
+    return globsMayOverlap(a, b);
+  } catch {
+    return false;
+  }
+}
+
+function episodePathMatches(
+  epFile: string,
+  exactTargets: ReadonlySet<string>,
+  globTargets: readonly string[]
+): boolean {
+  const normalizedEp = safeNormalizePath(epFile);
+  if (exactTargets.has(normalizedEp.toLowerCase())) return true;
+  const epIsGlob = GLOB_CHAR_RE.test(normalizedEp);
+  if (epIsGlob) {
+    for (const exact of exactTargets) {
+      if (safeGlobMatch(normalizedEp, exact)) return true;
+    }
+    for (const glob of globTargets) {
+      if (safeGlobsOverlap(normalizedEp, glob)) return true;
+    }
+    return false;
+  }
+  return globTargets.some((glob) => safeGlobMatch(glob, normalizedEp));
+}
+
 export function recallPitfallsForPaths(
   store: BrainStorageDriver,
   ownerFiles: readonly string[],
-  limit = 3
+  limit = 3,
+  ownerGlobs: readonly string[] = []
 ): PitfallMatch[] {
-  const files = new Set(ownerFiles.map((f) => f.toLowerCase()));
+  const exactTargets = new Set<string>();
+  const globTargets: string[] = [];
+  for (const entry of [...ownerFiles, ...ownerGlobs]) {
+    if (!entry) continue;
+    const norm = safeNormalizePath(entry);
+    if (GLOB_CHAR_RE.test(norm)) {
+      globTargets.push(norm);
+    } else {
+      exactTargets.add(norm.toLowerCase());
+    }
+  }
   const rows = fetchActiveEpisodes(store);
 
   const scored: PitfallMatch[] = [];
   for (const row of rows) {
     const epFiles = parseOwnerFiles(row.owner_files);
-    const overlap = epFiles.filter((f) => files.has(f.toLowerCase())).length;
+    const overlap = epFiles.filter((f) => episodePathMatches(f, exactTargets, globTargets)).length;
     if (overlap === 0) continue;
 
     const recency = computeRecency(row.recorded_at);

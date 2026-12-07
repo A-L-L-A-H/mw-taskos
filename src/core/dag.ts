@@ -29,6 +29,46 @@ export interface SelectFrontierOptions {
   readonly dirtyFiles?: readonly string[];
 }
 
+/**
+ * Normalize a task URN or code identifier for lease-matching:
+ * trims whitespace, strips optional `#acId` fragments, and lowercases URN prefixes.
+ */
+export function normalizeLeaseIdentifier(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  const withoutFragment = trimmed.split("#")[0]?.trim() ?? trimmed;
+  return withoutFragment.startsWith("urn:") ? withoutFragment.toLowerCase() : withoutFragment;
+}
+
+function buildNormalizedLeaseSet(activeLeases?: ReadonlySet<string>): Set<string> {
+  const normalized = new Set<string>();
+  if (!activeLeases || activeLeases.size === 0) return normalized;
+  for (const entry of activeLeases) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    normalized.add(trimmed);
+    const norm = normalizeLeaseIdentifier(trimmed);
+    if (norm) normalized.add(norm);
+    if (!trimmed.startsWith("urn:")) {
+      const codeNorm = trimmed.replace(/[^A-Za-z0-9_-]/g, "_");
+      if (codeNorm) normalized.add(codeNorm);
+    }
+  }
+  return normalized;
+}
+
+function isTaskLeased(
+  task: { readonly code: string; readonly urn: string },
+  normalizedLeases: ReadonlySet<string>
+): boolean {
+  if (normalizedLeases.size === 0) return false;
+  if (normalizedLeases.has(task.code) || normalizedLeases.has(task.urn)) return true;
+  const normUrn = normalizeLeaseIdentifier(task.urn);
+  if (normUrn && normalizedLeases.has(normUrn)) return true;
+  const normCode = task.code.replace(/[^A-Za-z0-9_-]/g, "_");
+  return Boolean(normCode && normalizedLeases.has(normCode));
+}
+
 const DONE_STATES = new Set(["done"]);
 const ACTIVE_STATES = new Set(["in_progress", "review"]);
 const BLOCKED_STATES = new Set(["blocked"]);
@@ -37,7 +77,8 @@ const SKIPPED_STATES = new Set(["skipped", "cancelled"]);
 function deriveState(
   task: PlanTaskIR,
   unmetDeps: readonly string[],
-  options?: SelectFrontierOptions
+  options?: SelectFrontierOptions,
+  normalizedLeases?: ReadonlySet<string>
 ): DagNodeState {
   const status = task.lifecycle.status;
   if (DONE_STATES.has(status)) return "done";
@@ -46,9 +87,9 @@ function deriveState(
   if (BLOCKED_STATES.has(status)) return "blocked";
   if (unmetDeps.length > 0) return "blocked";
   
-  // Check if task is leased by another agent
-  const activeLeases = options?.activeLeases ?? new Set<string>();
-  if (activeLeases.has(task.code)) return "blocked";
+  // Check if task is leased by another agent (matches both code and URN)
+  const leases = normalizedLeases ?? buildNormalizedLeaseSet(options?.activeLeases);
+  if (isTaskLeased(task, leases)) return "blocked";
   
   // Check if task touches dirty files
   const dirtyFiles = options?.dirtyFiles ?? [];
@@ -212,11 +253,12 @@ export function buildWorkGraphDag(
   const cyclicCodes = new Set(cycles.flat());
 
   const depths = computeDepths(tasks, tasksByCode, cyclicCodes);
+  const normalizedLeases = buildNormalizedLeaseSet(options?.activeLeases);
 
   const nodes: DagNode[] = [];
   for (const task of tasks) {
     const unmet = unmetDependencies(task, tasksByCode);
-    const state = deriveState(task, unmet, options);
+    const state = deriveState(task, unmet, options, normalizedLeases);
     nodes.push({
       code: task.code,
       urn: task.urn,
@@ -263,8 +305,8 @@ function buildAdjacency(tasks: readonly PlanTaskIR[]): ReadonlyMap<string, reado
   return adjacency;
 }
 
-function isLeased(node: DagNode, activeLeases: ReadonlySet<string>): boolean {
-  return activeLeases.has(node.code);
+function isLeased(node: DagNode, normalizedLeases: ReadonlySet<string>): boolean {
+  return isTaskLeased(node, normalizedLeases);
 }
 
 function touchesDirtyFiles(node: DagNode, dirtyFiles: readonly string[]): boolean {
@@ -291,12 +333,12 @@ export function selectDisjointFrontier(
   maxParallel: number,
   options?: SelectFrontierOptions
 ): readonly DagNode[] {
-  const activeLeases = options?.activeLeases ?? new Set<string>();
+  const normalizedLeases = buildNormalizedLeaseSet(options?.activeLeases);
   const dirtyFiles = options?.dirtyFiles ?? [];
 
   const candidates = dag.nodes
     .filter((node) => node.state === "ready")
-    .filter((node) => !isLeased(node, activeLeases))
+    .filter((node) => !isLeased(node, normalizedLeases))
     .filter((node) => !touchesDirtyFiles(node, dirtyFiles))
     .sort((a, b) => {
       if (a.onCriticalPath !== b.onCriticalPath) return a.onCriticalPath ? -1 : 1;

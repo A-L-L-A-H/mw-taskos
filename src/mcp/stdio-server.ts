@@ -11,7 +11,32 @@ import { createInterface } from "node:readline";
 import { openBrainStore, type BrainStorageDriver } from "../brain/storage.js";
 import { initializeBrainSchema } from "../brain/schema.js";
 import { callTool, MCP_TOOLS } from "./tools.js";
+import { createRocksoulRegistry } from "./rocksoul-tools.js";
 import { APP_VERSION } from "../core/version.js";
+
+const ROCKSOUL_REGISTRY = createRocksoulRegistry();
+const ROCKSOUL_TOOLS = ROCKSOUL_REGISTRY.registry.listTools();
+
+export function listStdioMcpTools(includeRocksoul = true): Array<{
+  name: string;
+  description: string;
+  inputSchema: unknown;
+}> {
+  const base = MCP_TOOLS.map((t) => ({
+    name: t.name,
+    description: t.description,
+    inputSchema: t.inputSchema,
+  }));
+  if (!includeRocksoul) return base;
+  return [
+    ...base,
+    ...ROCKSOUL_TOOLS.map((t) => ({
+      name: t.name,
+      description: t.description,
+      inputSchema: t.inputSchema,
+    })),
+  ];
+}
 
 interface JsonRpcRequest {
   jsonrpc: "2.0";
@@ -57,6 +82,17 @@ function respondToToolCall(
 ): void {
   const name = String(req.params?.name ?? "");
   const args = (req.params?.arguments as Record<string, unknown> | undefined) ?? {};
+  if (ROCKSOUL_REGISTRY.registry.hasTool(name)) {
+    const p = Promise.resolve(ROCKSOUL_REGISTRY.registry.dispatchTool(name, args, { requestId: req.id ?? null }))
+      .then((result) => {
+        respond(req.id ?? null, { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] });
+      })
+      .catch((err: Error) => {
+        respond(req.id ?? null, undefined, { code: -32000, message: err.message });
+      });
+    trackInFlight(p);
+    return;
+  }
   const p = callTool(name, args, ctx)
     .then((outcome) => {
       if (outcome.ok) {
@@ -73,11 +109,7 @@ function respondToToolCall(
 
 function respondToListTools(id: JsonRpcRequest["id"]): void {
   respond(id ?? null, {
-    tools: MCP_TOOLS.map((t) => ({
-      name: t.name,
-      description: t.description,
-      inputSchema: t.inputSchema,
-    })),
+    tools: listStdioMcpTools(true),
   });
 }
 

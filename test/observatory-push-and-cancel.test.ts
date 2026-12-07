@@ -45,7 +45,7 @@ describe("Observatory Push Target Routes & Job Cancel", () => {
 
     const regRes = await fetch(`${handle.url}/api/mesh/push-register`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Origin: handle.url },
+      headers: { "Content-Type": "application/json", Origin: handle.url, "X-TaskOS-Token": handle.observatoryToken },
       body: JSON.stringify({
         targetId: testTargetId,
         agent: "coordinator",
@@ -65,7 +65,7 @@ describe("Observatory Push Target Routes & Job Cancel", () => {
 
     const unregRes = await fetch(`${handle.url}/api/mesh/push-unregister`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Origin: handle.url },
+      headers: { "Content-Type": "application/json", Origin: handle.url, "X-TaskOS-Token": handle.observatoryToken },
       body: JSON.stringify({ targetId: testTargetId }),
     });
     expect(unregRes.status).toBe(200);
@@ -81,7 +81,7 @@ describe("Observatory Push Target Routes & Job Cancel", () => {
 
     const cancelRes = await fetch(`${handle.url}/api/swarm/jobs/cancel`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Origin: handle.url },
+      headers: { "Content-Type": "application/json", Origin: handle.url, "X-TaskOS-Token": handle.observatoryToken },
       body: JSON.stringify({ jobId: job.job_id }),
     });
     expect(cancelRes.status).toBe(200);
@@ -91,7 +91,7 @@ describe("Observatory Push Target Routes & Job Cancel", () => {
 
     const missingCancel = await fetch(`${handle.url}/api/swarm/jobs/cancel`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Origin: handle.url },
+      headers: { "Content-Type": "application/json", Origin: handle.url, "X-TaskOS-Token": handle.observatoryToken },
       body: JSON.stringify({ jobId: "missing-job-id" }),
     });
     expect(missingCancel.status).toBe(404);

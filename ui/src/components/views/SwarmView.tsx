@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import { Panel } from "@moonwitness/ui/components/panel";
+import { taskOsFetch } from "../../app-actions";
 import type { ObservatoryPlanSnapshot, SwarmSnapshot } from "../../types";
 import { SwarmThreads } from "../panels/SwarmThreads";
 import { SwarmBlackboardForm } from "../swarm-view/SwarmBlackboardForm";
@@ -37,7 +38,7 @@ export function SwarmView({ swarm, plan, onRefresh }: Props) {
     setActionResult(null);
     setActionError(null);
     try {
-      const response = await fetch(url, {
+      const response = await taskOsFetch(url, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: payload ? JSON.stringify(payload) : "{}",

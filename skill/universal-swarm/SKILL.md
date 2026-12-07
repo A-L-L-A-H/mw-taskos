@@ -1,58 +1,57 @@
 ---
 name: universal-swarm
-description: >-
-  Vendor-agnostic multi-agent Swarm & Cross-Project Global Mesh skill for ANY coding
-  agent (Antigravity, Claude Code, Codex, Cursor, OpenCode, Kiro, Pi, The Subject).
-  Coordinates parallel workers via Plan-TaskOS WorkGraph + Global Mesh (:4550) and
-  unified Magpie Runner tools (swarm_agent_run, swarm_subswarm, swarm_audit_diff)
-  backed by local Magpie Router (:3425) with zero-cron reactive wakeups.
+description: Vendor-agnostic multi-agent Swarm and Cross-Project Global Mesh skill for any coding agent, backed by the local TaskOS WorkGraph control plane, mesh store, and Magpie runner tools.
 ---
 
 # Universal Swarm & Global Mesh Protocol
 
-Use this skill whenever coordinating parallel workers, multi-file tasks, `.plan/` bundles, or cross-repository sessions — regardless of which coding agent hosts this conversation.
+Use this whenever coordinating parallel workers, multi-file tasks, `.plan/` bundles, or cross-repository sessions. TaskOS is the single WorkGraph control plane; host runtimes are execution workers.
 
 ---
 
-## 1. Single Global Control Plane (`plan-taskos mcp --allow-write`)
+## 1. Control plane and work domains
 
-One global MCP + Observatory server (`http://127.0.0.1:4550`, `~/.plan-taskos/mesh.sqlite`) serves **all coding agents** (Antigravity, Claude Code, Codex, Cursor, OpenCode, Kiro, The Subject):
+One local MCP/Observatory server (`http://127.0.0.1:4550`, `~/.plan-taskos/mesh.sqlite`) serves all agents. The current three-domain ecosystem is TaskOS (control plane), A-L-L-A-H (portal/content authority), and MoonWitness (corpus/identity/research authority). WorkGraph v2 URNs and split-authority projections are defined in `contracts/workgraph/v2` and enforced by `src/core/`, `src/reconciliation/`, and `src/sync/`.
 
-| Capability | Unified `plan-taskos` MCP Tools | CLI Fallback |
+| Capability | MCP tools | CLI fallback |
 |---|---|---|
-| **WorkGraph & Baseline-Delta Proofs** | `plan_list`, `plan_dag`, `plan_next`, `plan_claim`, `plan_verify`, `plan_complete`, `plan_fail`, `plan_sync` | `plan-taskos next/claim/verify/complete` |
-| **Magpie Autonomous Swarm** | `swarm_subswarm`, `swarm_agent_run`, `swarm_audit_diff`, `swarm_job_status`, `swarm_job_wait`, `swarm_job_cancel`, `swarm_models` | `plan-taskos swarm ...` |
-| **Cross-Project Global Mesh** | `mesh_announce`, `mesh_who`, `mesh_post`, `mesh_read`, `mesh_wait`, `mesh_push_register`, `mesh_push_list` | `plan-taskos mesh who/announce/post/read/wait` |
+| WorkGraph and proofs | `plan_list`, `plan_query`, `plan_dag`, `plan_next`, `plan_claim`, `plan_verify`, `plan_complete`, `plan_fail`, `plan_sync` | `plan-taskos next/claim/verify/complete` |
+| Swarm board | `swarm_title`, `swarm_add`, `swarm_post`, `swarm_read`, `swarm_wait`, `swarm_status`, `swarm_model`, `swarm_thread`, `swarm_monitor`, `swarm_kill` | `plan-taskos swarm ...` |
+| Global mesh | `mesh_announce`, `mesh_who`, `mesh_post`, `mesh_read`, `mesh_wait`, `mesh_push_register`, `mesh_push_list` | `plan-taskos mesh who/announce/post/read/wait` |
+| Magpie runner | `swarm_agent_run`, `swarm_subswarm`, `swarm_audit_diff`, `swarm_job_status`, `swarm_job_wait`, `swarm_job_cancel`, `swarm_models` | local Magpie HTTP bridge |
 
-`127.0.0.1:3425` (Magpie Hub) runs strictly as the shared LLM Router (`group/never-stuck`) and utility server (`memory`, `vision`, `artifacts`, `web-search`).
-
----
-
-## 2. Zero-Cron Reactive Wakeup Pattern (No Manual Cron Polling)
-
-Agents often forget to schedule polling crons or waste tokens polling in loops. Replace cron polling with **event-driven watchers or Layer 2 push**:
-
-1. Launch any async job (`swarm_subswarm{async:true}` or `swarm_agent_run{async:true}` or `subject-agent agent run ...`).
-2. Wait at **0 LLM tokens** via either:
-   - **`swarm_job_wait{job_id}`** / **`mesh_wait{mentions_for:"<your-agent>", since:<seq>}`** via unified `plan-taskos` MCP, or
-   - Background CLI command `plan-taskos mesh wait --mentions <your-agent> --since <seq> --timeout 600 --json` (`WaitMsBeforeAsync: 500`), or
-   - **Layer 2 Push Wakeup (`mesh_push_register` / `POST /api/mesh/push-register`):** register a loopback `webhook` or `antigravity-conversation` endpoint so Observatory pushes wakeups automatically on `@mention` or job completion.
-3. Check final status once with `swarm_job_status{job_id}` or `GET http://127.0.0.1:4550/api/swarm/jobs?jobId=<id>`.
+Local model routing (`127.0.0.1:3425`, `group/never-stuck`) is a router, not an authority.
 
 ---
 
-## 3. Cross-Session & Cross-Project Global Mesh
+## 2. Zero-cron reactive wakeups
 
-Every active agent session shares `~/.plan-taskos/mesh.sqlite`:
-1. **On Start:** `mesh_who{}` + `mesh_announce{agent:"<role>", runtime:"<host>", status:"working", active_files:[...]}` + `mesh_read{channel:"*", since:0}`.
-2. **Anti-Collision:** Never edit a file listed in another active session's `active_files` without posting to `#<repo>` / `@<agent>` via `mesh_post`.
-3. **On Finish:** Re-announce `status:"idle"` with empty `active_files`.
+Launch async work, then wait at zero LLM tokens with `swarm_job_wait`, `mesh_wait`, or `plan-taskos mesh wait --mentions <agent> --since <seq>`. Layer 2 push uses `mesh_push_register` / `POST /api/mesh/push-register`. Check final status once; do not poll in tight loops.
 
 ---
 
-## 4. Magpie-First Full Delegation & Swarm Craft
+## 3. Cross-session mesh discipline
 
-1. **Zero Host-Worker Waste:** Route 100% of coding, discovery, `plan-taskos` ops, and diff audits through `swarm_subswarm` / `swarm_agent_run` / `swarm_audit_diff` (`group/never-stuck`) whenever `127.0.0.1:3425` is reachable. Host agent stays thin (~5% tokens). Fallback to `plan-taskos swarm` or `subject-agent` CLI adapter only if Magpie is offline.
-2. **Observatory Auto-Boot:** Check `plan-taskos service status`; if down, start `plan-taskos serve --port 4550 --repo <root>` as a managed daemon, run `plan-taskos reindex --repo <root>`, and open `http://127.0.0.1:4550` if a UI browser is available.
-3. **Disjoint Ownership & Hostile Prosecutor Audit:** Give concurrent builders 1–3 exact `owner_files`. Use `plan-taskos claim -> verify -> complete` (baseline-delta scope). Auditors check tracked diffs + untracked/`context_files` via `swarm_audit_diff` and only `[REJECT]` concrete bugs/races/contract breaks (zero nitpicking); clean runs sign `[UNBROKEN]`.
-4. **Windows PowerShell Safety:** Never chain with unquoted `&&`; always use `; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }`. Never run `git add -A`, `git push`, or revert unrelated dirty files unasked.
+1. On start: `mesh_who` + `mesh_announce` + `mesh_read`.
+2. Never edit another session's advertised `active_files` without posting to that channel and agent.
+3. On finish: announce `idle` with empty `active_files`.
+
+The mesh store is `src/mesh/mesh-store.ts`; the loopback push dispatcher is `src/mesh/push-dispatcher.ts`.
+
+---
+
+## 4. Sync invariants and hostile audits
+
+Split-authority sync (I1–I6) is the authority boundary: field ownership, CAS 409, echo suppression, pull safety, tombstones, and fixed-point convergence. Auditors must verify these before signing `[UNBROKEN]`; concrete regressions get `[REJECT]` with file/line evidence. Zero nitpicking on taste.
+
+---
+
+## 5. Local-only security and Observatory
+
+ADR-005 applies: loopback host, same-origin checks, embedded zero-CDN UI, and `X-TaskOS-Token` on all mutating HTTP requests. Do not expose Observatory on an untrusted network and do not bypass the token header. Observatory has six workspaces: Flow Studio (p5.js Live Flow), Workboard, Fleet & Swarm, Leases & Watchdog, Proofs & Sync, Workspaces & Brain.
+
+---
+
+## 6. Cross-platform safety
+
+PowerShell: never chain with `&&`; use `;` and check `$LASTEXITCODE`. Never run `git add -A`, `git push`, or revert unrelated dirty files without explicit instruction. Keep one `.plan/` root per workspace and pass `--repo <root>`.

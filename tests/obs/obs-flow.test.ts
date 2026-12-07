@@ -34,13 +34,23 @@ function task(code: string, overrides: Partial<ObservatoryTaskRow> = {}): Observ
 }
 
 describe("FlowBoard lanes", () => {
-  it("returns the four lanes in flow order", () => {
+  it("returns the six lanes in flow order", () => {
     const lanes = buildLanes([]);
-    expect(lanes.map((lane) => lane.id)).toEqual(["ready", "claimed", "verifying", "sealed"]);
+    expect(lanes.map((lane) => lane.id)).toEqual([
+      "backlog",
+      "ready",
+      "claimed",
+      "verifying",
+      "blocked",
+      "sealed",
+    ]);
   });
 
-  it("routes a blocked task to claimed", () => {
-    expect(laneOf(task("B1", { status: "blocked", ready: false }))).toBe("claimed");
+  it("routes a blocked task to blocked and pending/backlog tasks to backlog", () => {
+    expect(laneOf(task("B1", { status: "blocked", ready: false }))).toBe("blocked");
+    expect(laneOf(task("P1", { status: "backlog", ready: false }))).toBe("backlog");
+    expect(laneOf(task("P2", { status: "pending", ready: false }))).toBe("backlog");
+    expect(laneOf(task("C1", { status: "in_progress", ready: false }))).toBe("claimed");
   });
 
   it("routes a done task to sealed", () => {

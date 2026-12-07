@@ -5,12 +5,14 @@ import { Input } from "@moonwitness/ui/components/input";
 import { Panel } from "@moonwitness/ui/components/panel";
 import type { StatusBarStep } from "@moonwitness/ui/components/status-bar";
 import { Toolbar } from "@moonwitness/ui/components/toolbar";
+import type { InlineActionTarget, InlineFlowAction } from "../../app-actions";
 import type {
   ActiveLeaseRow,
   DetectedProcessAgent,
   HeartbeatRow,
   ObservatoryPlanSnapshot,
   ObservatoryTaskRow,
+  SwarmMemberRow,
 } from "../../types";
 import { AgentsLeases } from "../command-view/AgentsLeases";
 import { filterTasks } from "../command-view/helpers";
@@ -23,8 +25,11 @@ interface Props {
   readonly leases: readonly ActiveLeaseRow[];
   readonly heartbeats: readonly HeartbeatRow[];
   readonly detectedAgents: readonly DetectedProcessAgent[];
+  readonly swarmMembers?: readonly SwarmMemberRow[];
+  readonly busy?: boolean;
   readonly changedTaskCodes?: ReadonlySet<string>;
   readonly onReap: (taskUrn?: string) => void;
+  readonly onAction?: (action: InlineFlowAction, target: InlineActionTarget) => void;
 }
 
 const STATUSES = ["all", "ready", "in_progress", "done", "blocked"] as const;
@@ -34,8 +39,11 @@ export function CommandView({
   leases,
   heartbeats,
   detectedAgents,
+  swarmMembers = [],
+  busy = false,
   changedTaskCodes,
   onReap,
+  onAction,
 }: Props) {
   const [filter, setFilter] = useState<string>("all");
   const [selectedWave, setSelectedWave] = useState<string>("all");
@@ -122,7 +130,16 @@ export function CommandView({
             onSelect={setSelectedTask}
           />
 
-          {selectedTask && <TaskDrawer task={selectedTask} onClose={() => setSelectedTask(null)} />}
+          {selectedTask && (
+            <TaskDrawer
+              task={selectedTask}
+              leases={leases}
+              swarmMembers={swarmMembers}
+              busy={busy}
+              onAction={onAction}
+              onClose={() => setSelectedTask(null)}
+            />
+          )}
         </Panel>
 
         <Panel

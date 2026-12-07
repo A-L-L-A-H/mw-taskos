@@ -228,7 +228,7 @@ describe("universal swarm engine, sibling scope exemption, MCP swarm tools & xki
     try {
       const addRes = await fetch(`${srv.url}/api/swarm/add`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-taskos-token": srv.observatoryToken },
         body: JSON.stringify({ name: "obs-worker", planId: "swarm-plan", taskCode: "T01", runtime: "mcp-host" }),
       });
       expect(addRes.status).toBe(200);

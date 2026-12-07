@@ -88,7 +88,7 @@ export interface ManifestDocumentRef {
 }
 
 export interface PlanManifest {
-  readonly schema_version: "1.0.0";
+  readonly schema_version: "1.0.0" | "2.0.0";
   readonly plan_id: string;
   readonly title: string;
   readonly repo: RepoIdentity;
@@ -100,10 +100,11 @@ export interface PlanManifest {
 }
 
 export interface WaveDefinition {
-  readonly schema_version: "1.0.0";
+  readonly schema_version: "1.0.0" | "2.0.0";
   readonly plan_id: string;
   readonly wave_id: string;
   readonly title: string;
+  readonly spec_file?: string;
   readonly tasks: readonly PlanTaskIR[];
 }
 
@@ -112,6 +113,7 @@ export type LifecycleStatus = WorkStatus;
 export interface TaskLifecycle {
   readonly status: LifecycleStatus;
   readonly delivery_stage: DeliveryStage;
+  readonly priority?: "p0" | "p1" | "p2" | "p3";
   readonly model_tier?: ModelTier;
   readonly risk_tier?: RiskTier;
   readonly attempts: number;
@@ -179,12 +181,15 @@ export interface TaskProjections {
   readonly external_ref?: string;
   readonly evidence_ref?: string;
   readonly commit_sha?: string | null;
+  readonly labels?: readonly string[];
+  readonly assignee?: string | null;
   readonly evidence?: TaskEvidence;
 }
 
 export interface PlanTaskIR {
   readonly urn: string;
   readonly code: string;
+  readonly display_code?: string;
   readonly kind: "task" | "milestone" | "epic" | "subtask" | "gate";
   readonly parent_urn?: string;
   readonly title: string;
@@ -237,7 +242,7 @@ export interface DocumentNodeIR {
   readonly tags: readonly string[];
 }
 
-export type PlanBundleFormat = "plan-taskos/v1" | "legacy-markdown";
+export type PlanBundleFormat = "plan-taskos/v1" | "roadmap/v2" | "legacy-markdown";
 
 export interface LoadedPlanBundle {
   readonly format: PlanBundleFormat;

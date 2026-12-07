@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import mascotBuGuruUrl from "@moonwitness/assets/illustrations/crayon-pack/characters/mascot-bu-guru.webp";
-import type { TabId } from "./observatory-shell/constants";
+import type { LegacyTabId } from "./observatory-shell/constants";
 
 interface CrayonTourProps {
   readonly activeSwarmMembers: number;
   readonly workspaceCount: number;
-  readonly onOpenTab: (tab: TabId) => void;
+  readonly onOpenTab: (tab: LegacyTabId) => void;
   readonly onDismiss: () => void;
 }
 

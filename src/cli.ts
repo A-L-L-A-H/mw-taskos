@@ -70,7 +70,7 @@ import type { LoadedPlanBundle, PlanTaskIR } from "./core/types.js";
 import { APP_VERSION } from "./core/version.js";
 import { reconcilePlan } from "./reconciliation/index.js";
 
-import { printHelp } from "./cli-help.js";
+import { printHelp, printCommandHelp } from "./cli-help.js";
 import {
   cmdInit,
   cmdLint,
@@ -88,6 +88,7 @@ import {
 } from "./cli-commands-exec.js";
 import { cmdServe, cmdMcp, cmdRegistry, cmdAsk, cmdSync, cmdReconcile, cmdIntake, cmdExportSwarm, openBrowserUrl } from "./cli-commands-serve.js";
 import { cmdDoctor } from "./cli-commands-doctor.js";
+import { cmdNotify } from "./cli-commands-notify.js";
 import { runSyncCommand } from "./sync/index.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -104,6 +105,7 @@ export interface ParsedArgs {
 }
 
 const BOOLEAN_FLAGS = new Set([
+  "help",
   "claim",
   "json",
   "commit",
@@ -152,6 +154,8 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
       }
     } else if (!command) {
       command = arg;
+    } else if (arg === "-h") {
+      flags.h = true;
     } else {
       positional.push(arg);
     }
@@ -279,6 +283,7 @@ const COMMANDS: Record<string, (ctx: CommandCtx) => Promise<void>> = {
   ask: ({ explicitRepo, repoRoot, args, json }) =>
     cmdAsk(explicitRepo ? repoRoot : pickDefaultWorkspace(loadOrScanRegistry()), args, json),
   doctor: ({ repoRoot, json }) => cmdDoctor(repoRoot, json),
+  notify: ({ args, json }) => cmdNotify({ flags: args.flags, positional: args.positional, json }),
   preflight: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdPreflight(repoRoot, args, s, json)),
   autopilot: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdAutopilot(repoRoot, args, s, json)),
   mcp: ({ repoRoot, args }) => cmdMcp(repoRoot, args),
@@ -320,6 +325,14 @@ async function main(): Promise<void> {
   const explicitRepo = args.flags.repo as string | undefined;
   const repoRoot = resolve(explicitRepo ?? process.cwd());
   const json = args.flags.json === true;
+
+  // Intercept --help / -h for subcommands before dispatching side effects.
+  const helpFlag = args.flags.help === true || args.flags.h === true;
+  const positionalHelp = args.positional.includes("--help") || args.positional.includes("-h");
+  if (helpFlag || positionalHelp) {
+    printCommandHelp(args.command);
+    return;
+  }
 
   const handler = COMMANDS[args.command];
   if (!handler) fail(`unknown command: ${args.command} (run with --help)`);

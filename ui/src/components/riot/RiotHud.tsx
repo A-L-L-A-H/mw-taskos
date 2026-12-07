@@ -289,11 +289,11 @@ export function RiotBottomDock(props: {
   const { activePlan, graph, vhsOn, onToggleVhs, onNavigateTab } = props;
   const dockLinks: readonly { num: string; label: string; badge?: string; tab?: TabId }[] = [
     { num: "1", label: "PAMERAN", badge: `${graph.nodes.length}` },
-    { num: "2", label: "PETA BUKU", badge: `${graph.bossDone}/${graph.bossTotal}`, tab: "workgraph" },
-    { num: "3", label: "MEWARNAI", tab: "flow" },
-    { num: "4", label: "ABSEN 24", badge: `${graph.squadTotal}`, tab: "radar" },
-    { num: "5", label: "KELAS SWARM", badge: `${graph.squadLive}`, tab: "swarm" },
-    { num: "6", label: "STEMPEL 100", tab: "proof-chain" },
+    { num: "2", label: "WORKBOARD", badge: `${graph.bossDone}/${graph.bossTotal}`, tab: "command" },
+    { num: "3", label: "FLOW STUDIO", tab: "flow" },
+    { num: "4", label: "FLEET", badge: `${graph.squadTotal}`, tab: "swarm" },
+    { num: "5", label: "LEASES", badge: `${graph.squadLive}`, tab: "operations" },
+    { num: "6", label: "PROOFS", tab: "reconciliation" },
   ];
 
   return (
