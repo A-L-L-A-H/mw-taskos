@@ -76,6 +76,22 @@ export function printHelp(): void {
 
 export function printCommandHelp(command: string): void {
   const perCommand: Record<string, string[]> = {
+    lint: [
+      "plan-taskos lint [plan-id]",
+      "",
+      "Validate plan bundles: schema, spec parity, file ownership, DAG cycles, and proofs.",
+      "",
+      "Usage: plan-taskos lint [plan-id] [--json] [--fix] [--repo <path>]",
+      "",
+      "Options:",
+      "  --json        Emit machine-readable validation report",
+      "  --fix         Apply supported automatic fixes to v1 bundles",
+      "  --repo <path> Repository root (default: cwd)",
+      "",
+      "Examples:",
+      "  plan-taskos lint",
+      "  plan-taskos lint my-plan --json",
+    ],
     doctor: [
       "plan-taskos doctor [plan-id]",
       "",

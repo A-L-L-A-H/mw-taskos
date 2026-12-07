@@ -52,6 +52,13 @@ describe("CLI per-command help routing", () => {
     expect(run.stdout).toContain("--allow-write");
   });
 
+  it("lint --help prints usage and does not execute lint", () => {
+    const run = runCli(["lint", "--help"]);
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain("plan-taskos lint");
+    expect(run.stdout).toContain("Usage: plan-taskos lint");
+  });
+
   it("unknown command with --help reports no help available but exits 0", () => {
     const run = runCli(["totally-unknown", "--help"]);
     expect(run.status).toBe(0);

@@ -282,6 +282,7 @@ export function writeGraphTransaction(
     insertProofs(tx, input.proofRows);
     insertEpisodes(tx, input.episodeRows, existingEpisodes);
     restoreLiveLeases(tx);
-    insertMeta(tx, input.bundleCount, input.nodeCount, input.edgeCount);
+    const actualEdgeCount = Number(tx.get<{ c: number }>("SELECT COUNT(*) AS c FROM edges")?.c ?? 0);
+    insertMeta(tx, input.bundleCount, input.nodeCount, actualEdgeCount);
   });
 }
