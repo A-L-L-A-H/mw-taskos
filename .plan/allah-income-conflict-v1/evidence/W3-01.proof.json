@@ -1,0 +1,57 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W3/W3-01",
+  "code": "W3-01",
+  "parent_proof_hashes": [
+    "7b4391fe0bfd38c3ed4875f31760d67c8802cce91ab3bc77f2f5c4345b506653"
+  ],
+  "commands": [
+    {
+      "cmd": "bun run test -- tests/reconciliation-resolver.test.ts",
+      "exit_code": 0,
+      "duration_ms": 6741,
+      "stdout_sha256": "1cae37054c26c6d97c2dda781010be3e31d9c47ab7c5185c279499429b978106",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n RUN  v5.1.2 Z:/RZ/repository/ecosystem/A-L-L-A-H/mw-taskos\n\n\n Test Files  1 passed (1)\n      Tests  16 passed (16)\n   Start at  00:26:00\n   Duration  246ms (tests 78%, import 12%, transform 6%, worker 3%, environment 1%)\n\n\n"
+    }
+  ],
+  "diff_files": [
+    ".plan/allah-income-conflict-v1/waves/W1.json",
+    ".plan/allah-income-conflict-v1/waves/W2.json",
+    ".plan/memory/episodes.jsonl",
+    ".plan/allah-income-conflict-v1/evidence/W1-03.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W1-06.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W1-07.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W2-01.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W2-02.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W2-03.proof.json"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "Covers policy loading (default plus custom file) and each conflict class resolution",
+      "satisfied": true
+    },
+    {
+      "criterion": "Proof emission verified: before/after hashes, strategy name, envelope link",
+      "satisfied": true
+    },
+    {
+      "criterion": "Exit codes verified: 0 clean, 2 unresolved escalated/errors, 1 usage error",
+      "satisfied": true
+    },
+    {
+      "criterion": "CAS 409 simulation with stale base_rev and I4 dirty-tree guard via git status --porcelain",
+      "satisfied": true
+    },
+    {
+      "criterion": "Dry-run versus apply behavior verified with proof_envelope linkage for modified tasks",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "deep",
+  "agent_runtime": "claude-code",
+  "verified_at": "2026-12-07T17:26:01.102Z",
+  "envelope_sha256": "e47a8571828ae397a57a65ccb98be1f2306747143f12c7c794eeb58471df5028"
+}

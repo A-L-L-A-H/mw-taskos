@@ -66,8 +66,8 @@
       "kind": "task",
       "title": "ORM Repair: applyOrmRepairs(bundle, findings, options)",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "standard",
         "risk_tier": "R1",
         "attempts": 0
@@ -114,7 +114,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W1-02"
+        "taskos_code": "W1-02",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W1-02.proof.json"
       }
     },
     {
@@ -123,8 +124,8 @@
       "kind": "task",
       "title": "GitHub Repair: applyGitHubConflict + applyGitHubNeedsTriage",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "standard",
         "risk_tier": "R1",
         "attempts": 0
@@ -170,7 +171,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W1-03"
+        "taskos_code": "W1-03",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W1-03.proof.json"
       }
     },
     {
@@ -179,8 +181,8 @@
       "kind": "task",
       "title": "Markdown/TaskOS Refresh: implement applySync for 'refresh' safe_action",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "standard",
         "risk_tier": "R1",
         "attempts": 0
@@ -226,7 +228,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W1-04"
+        "taskos_code": "W1-04",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W1-04.proof.json"
       }
     },
     {
@@ -292,8 +295,8 @@
       "kind": "task",
       "title": "Income Atom Deploy + Merkle Craft Ledger",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "deep",
         "risk_tier": "R2",
         "attempts": 0
@@ -339,7 +342,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W1-06"
+        "taskos_code": "W1-06",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W1-06.proof.json"
       }
     },
     {
@@ -348,8 +352,8 @@
       "kind": "task",
       "title": "Decision Arbitrage + Witness Report",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "deep",
         "risk_tier": "R2",
         "attempts": 0
@@ -395,7 +399,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W1-07"
+        "taskos_code": "W1-07",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W1-07.proof.json"
       }
     }
   ]

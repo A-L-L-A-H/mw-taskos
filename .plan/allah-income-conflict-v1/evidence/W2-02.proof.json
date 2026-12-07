@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W2/W2-02",
+  "code": "W2-02",
+  "parent_proof_hashes": [
+    "7b4391fe0bfd38c3ed4875f31760d67c8802cce91ab3bc77f2f5c4345b506653"
+  ],
+  "commands": [
+    {
+      "cmd": "bun run typecheck",
+      "exit_code": 0,
+      "duration_ms": 6554,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n"
+    },
+    {
+      "cmd": "bun run test -- tests/mcp-manifest-parity.test.ts",
+      "exit_code": 0,
+      "duration_ms": 6218,
+      "stdout_sha256": "a8e2a43d709fc8f4d16579694e4a904c62467932d74b03cd0b57029150659d5d",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n RUN  v5.1.2 Z:/RZ/repository/ecosystem/A-L-L-A-H/mw-taskos\n\n\n Test Files  1 passed (1)\n      Tests  2 passed (2)\n   Start at  00:22:50\n   Duration  412ms (import 52%, transform 44%, tests 2%, worker 2%)\n\n\n"
+    }
+  ],
+  "diff_files": [
+    ".plan/allah-income-conflict-v1/waves/W1.json",
+    ".plan/allah-income-conflict-v1/waves/W2.json",
+    ".plan/memory/episodes.jsonl",
+    ".plan/allah-income-conflict-v1/evidence/W1-03.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W1-06.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W1-07.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W2-01.proof.json"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "MCP tool plan_resolve(plan_id, targets?, policy?, apply?) mirrors CLI surface for IDE agents",
+      "satisfied": true
+    },
+    {
+      "criterion": "Requires allowWrite=false by default; --apply needs --allow-write",
+      "satisfied": true
+    },
+    {
+      "criterion": "CLI help: root 'income' section plus per-command entries for atom/ledger/decision/report with not-revenue stance",
+      "satisfied": true
+    },
+    {
+      "criterion": "mcp-manifest.json updated via sync-skills existing gate",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "standard",
+  "agent_runtime": "claude-code",
+  "verified_at": "2026-12-07T17:22:51.140Z",
+  "envelope_sha256": "1c7b4d0f2c2e3ca4e4c6bd18f0300119b030799a2a4704986e3d6510badf5870"
+}

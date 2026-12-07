@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W3/W3-02",
+  "code": "W3-02",
+  "parent_proof_hashes": [
+    "0ecfb3fa10afe4c1594533a202be43f88e25d3b386bae3dd29b0299e9f20b874",
+    "49f106b5cc86544e9fb4108c9a26e08e222386b39197023b6759b494563cdd5d"
+  ],
+  "commands": [
+    {
+      "cmd": "bun run test -- tests/income-engine.test.ts",
+      "exit_code": 0,
+      "duration_ms": 10614,
+      "stdout_sha256": "15e5d2f854de9366e921ff07b9e13d77f3bea8b4f3a0f074b0e8968c30967d4b",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n RUN  v5.1.2 Z:/RZ/repository/ecosystem/A-L-L-A-H/mw-taskos\n\n\n Test Files  1 passed (1)\n      Tests  10 passed (10)\n   Start at  00:26:11\n   Duration  788ms (tests 89%, transform 5%, import 5%, worker 1%)\n\n\n"
+    }
+  ],
+  "diff_files": [
+    ".plan/allah-income-conflict-v1/waves/W1.json",
+    ".plan/allah-income-conflict-v1/waves/W2.json",
+    ".plan/allah-income-conflict-v1/waves/W3.json",
+    ".plan/memory/episodes.jsonl",
+    ".plan/allah-income-conflict-v1/evidence/W1-03.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W1-06.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W1-07.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W2-01.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W2-02.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W2-03.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W3-01.proof.json"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "Atom refuses when CI unavailable or red; accepts stubbed green with matching proofs",
+      "satisfied": true
+    },
+    {
+      "criterion": "Ledger root changes and verification fails after payload tamper",
+      "satisfied": true
+    },
+    {
+      "criterion": "Decision flagged after premise file hash changes; supersede inserts new row with supersedes",
+      "satisfied": true
+    },
+    {
+      "criterion": "Witness report contains revenue.measured=false, cost.measured=false, deterministic report_id",
+      "satisfied": true
+    },
+    {
+      "criterion": "ADR-006 finalized with all risks from design spec documented",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "deep",
+  "agent_runtime": "claude-code",
+  "verified_at": "2026-12-07T17:26:12.127Z",
+  "envelope_sha256": "236c349b50ecacc8cabba9312f2c14289fa61045a09f00d3606e3102641fcf11"
+}

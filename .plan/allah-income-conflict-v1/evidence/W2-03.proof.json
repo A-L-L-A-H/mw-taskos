@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W2/W2-03",
+  "code": "W2-03",
+  "parent_proof_hashes": [
+    "7b4391fe0bfd38c3ed4875f31760d67c8802cce91ab3bc77f2f5c4345b506653"
+  ],
+  "commands": [
+    {
+      "cmd": "bun run typecheck",
+      "exit_code": 0,
+      "duration_ms": 6281,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n"
+    }
+  ],
+  "diff_files": [
+    ".plan/allah-income-conflict-v1/waves/W1.json",
+    ".plan/allah-income-conflict-v1/waves/W2.json",
+    ".plan/memory/episodes.jsonl",
+    ".plan/allah-income-conflict-v1/evidence/W1-03.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W1-06.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W1-07.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W2-01.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W2-02.proof.json"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "src/income/index.ts re-exports types, sealReleaseAtom, ledger append/verify, decision record/recheck/list, buildWitnessReport, cmdIncome",
+      "satisfied": true
+    },
+    {
+      "criterion": "src/index.ts adds export * from './income/index.js'",
+      "satisfied": true
+    },
+    {
+      "criterion": "GET /api/reconciliation endpoint extended with ?resolve=apply&policy=... to trigger ResolutionEngine",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "fast",
+  "agent_runtime": "claude-code",
+  "verified_at": "2026-12-07T17:23:10.691Z",
+  "envelope_sha256": "0ecfb3fa10afe4c1594533a202be43f88e25d3b386bae3dd29b0299e9f20b874"
+}

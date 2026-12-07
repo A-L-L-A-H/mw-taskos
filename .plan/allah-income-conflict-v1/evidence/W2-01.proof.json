@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W2/W2-01",
+  "code": "W2-01",
+  "parent_proof_hashes": [
+    "81b512506d8fcfe620ec92d9ab4379d6c0ec2c396147411a1ebde3d8fab3bca3",
+    "ab4b0793843b42f8429bd9d7c28fc09fc2e073381d0468456b6c9ebcdb402c9b",
+    "edf82566ce51ee620e4f6fa2a113939915a2ac5057fb494517e7e753cacaff9a"
+  ],
+  "commands": [
+    {
+      "cmd": "bun run typecheck",
+      "exit_code": 0,
+      "duration_ms": 5612,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n"
+    }
+  ],
+  "diff_files": [
+    ".plan/allah-income-conflict-v1/waves/W1.json",
+    ".plan/allah-income-conflict-v1/waves/W2.json",
+    ".plan/memory/episodes.jsonl",
+    ".plan/allah-income-conflict-v1/evidence/W1-03.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W1-06.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W1-07.proof.json"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "plan-taskos resolve <plan-id> [--apply] [--policy <file>] [--target <planes>] [--json]: runs reconcilePlan then ResolutionEngine then prints ResolutionReport; exit 0 clean, 2 unresolved, 1 usage error",
+      "satisfied": true
+    },
+    {
+      "criterion": "plan-taskos income <atom|ledger|decision|report> subcommands wired in COMMANDS dispatch via withStore",
+      "satisfied": true
+    },
+    {
+      "criterion": "income --verify flag added to BOOLEAN_FLAGS so it does not swallow next token",
+      "satisfied": true
+    },
+    {
+      "criterion": "cmdIncome calls initializeIncomeSchema via normal store path",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "standard",
+  "agent_runtime": "claude-code",
+  "verified_at": "2026-12-07T17:17:59.822Z",
+  "envelope_sha256": "7b4391fe0bfd38c3ed4875f31760d67c8802cce91ab3bc77f2f5c4345b506653"
+}
