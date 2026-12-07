@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "allah-income-conflict-v1",
+  "wave_id": "W3",
+  "title": "Integration & Tests",
+  "tasks": [
+    {
+      "urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W3/W3-01",
+      "code": "W3-01",
+      "kind": "task",
+      "title": "Reconciliation resolver tests",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "deep",
+        "risk_tier": "R0",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": ["tests/reconciliation-resolver.test.ts"],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": ["Use network calls in unit tests"]
+      },
+      "graph": {
+        "depends_on": ["W2-01"]
+      },
+      "knowledge": {
+        "spec_files": [".plan/allah-income-conflict-v1/specs/W3.md"],
+        "adr_files": [".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run test -- tests/reconciliation-resolver.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "Covers policy loading (default plus custom file) and each conflict class resolution",
+          "Proof emission verified: before/after hashes, strategy name, envelope link",
+          "Exit codes verified: 0 clean, 2 unresolved escalated/errors, 1 usage error",
+          "CAS 409 simulation with stale base_rev and I4 dirty-tree guard via git status --porcelain",
+          "Dry-run versus apply behavior verified with proof_envelope linkage for modified tasks"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W3-01"
+      }
+    },
+    {
+      "urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W3/W3-02",
+      "code": "W3-02",
+      "kind": "task",
+      "title": "Income engine tests + ADR-006 finalization",
+      "lifecycle": {
+        "status": "todo",
+        "delivery_stage": "local",
+        "model_tier": "deep",
+        "risk_tier": "R0",
+        "attempts": 0
+      },
+      "governance": {
+        "owner_files": ["tests/income-engine.test.ts", "docs/architecture/ARCHITECTURE_DECISION_RECORDS/ADR-006-income-engine.md"],
+        "owner_globs": [],
+        "invariants": [],
+        "do_not": ["Use network calls in unit tests", "Assert revenue figures"]
+      },
+      "graph": {
+        "depends_on": ["W2-03", "W0-03"]
+      },
+      "knowledge": {
+        "spec_files": [".plan/allah-income-conflict-v1/specs/W3.md"],
+        "adr_files": [".plan/allah-income-conflict-v1/ADR-006-income-engine.md"],
+        "invariant_urns": [],
+        "doc_urns": []
+      },
+      "verification": {
+        "commands": [
+          {
+            "cmd": "bun run test -- tests/income-engine.test.ts",
+            "expected_exit_code": 0
+          }
+        ],
+        "acceptance_criteria": [
+          "Atom refuses when CI unavailable or red; accepts stubbed green with matching proofs",
+          "Ledger root changes and verification fails after payload tamper",
+          "Decision flagged after premise file hash changes; supersede inserts new row with supersedes",
+          "Witness report contains revenue.measured=false, cost.measured=false, deterministic report_id",
+          "ADR-006 finalized with all risks from design spec documented"
+        ]
+      },
+      "projections": {
+        "taskos_code": "W3-02"
+      }
+    }
+  ]
+}
