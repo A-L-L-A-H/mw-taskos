@@ -171,21 +171,30 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker run -d --name taskos-ci-${{ github.run_id }}-${{ github.run_attempt }} -p 4550:4550 taskos-test:ci
+          name="taskos-ci-${{ github.run_id }}-${{ github.run_attempt }}"
+          # run-scoped host port: (run_id % 500) * 2 + (run_attempt % 2) in [0,999]
+          port=$((45000 + (${{ github.run_id }} % 500) * 2 + (${{ github.run_attempt }} % 2)))
+          cleanup() {
+            docker rm -f "$name" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          if ss -lnt 2>/dev/null | awk '{print $4}' | grep -q ":${port}$"; then
+            echo "::error::Host port ${port} is already in use on this runner"
+            exit 1
+          fi
+          docker run -d --name "$name" -p "${port}:4550" taskos-test:ci
           passed=0
           for i in $(seq 1 30); do
-            if curl -s -f http://127.0.0.1:4550/healthz > /dev/null; then
-              echo "Observatory healthz check passed in attempt $i"
+            if curl -s -f "http://127.0.0.1:${port}/healthz" > /dev/null; then
+              echo "Observatory healthz check passed in attempt $i on port ${port}"
               passed=1
               break
             fi
             sleep 1
           done
           if [ "$passed" -ne 1 ]; then
-            echo "::error::Healthcheck timed out"
-            docker logs taskos-ci-${{ github.run_id }}-${{ github.run_attempt }}
+            echo "::error::Healthcheck timed out on host port ${port}"
+            docker logs "$name"
             exit 1
           fi
-          curl -f http://127.0.0.1:4550/healthz | grep -q '"ok":true'
-          docker stop taskos-ci-${{ github.run_id }}-${{ github.run_attempt }}
-          docker rm taskos-ci-${{ github.run_id }}-${{ github.run_attempt }}
+          curl -f "http://127.0.0.1:${port}/healthz" | grep -q '"ok":true'
