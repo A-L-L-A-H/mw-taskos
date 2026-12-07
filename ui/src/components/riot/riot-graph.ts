@@ -37,6 +37,7 @@ function positionFor(
   w: number,
   h: number,
 ): { x: number; y: number } {
+
   const safeTotal = Math.max(1, total);
   const ratio = (index + 0.5) / safeTotal;
 

@@ -125,6 +125,10 @@ const BOOLEAN_FLAGS = new Set([
   "no-start",
   "uninstall",
   "force",
+  "allow-external",
+  "allow-remote",
+  "insecure-host",
+  "behind-tls",
 ]);
 
 function parseArgs(argv: readonly string[]): ParsedArgs {

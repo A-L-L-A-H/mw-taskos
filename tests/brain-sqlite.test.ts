@@ -304,4 +304,16 @@ describe("brain-sqlite: WAL + FTS5 + reindex + hybrid recall", () => {
       await rm(repo, { recursive: true, force: true });
     }
   });
+
+  it("brain_meta.edge_count matches actual COUNT(*) FROM edges after reindex", async () => {
+    const repo = await createTestRepo("edge-meta-parity");
+    try {
+      await reindexBrainFromRepo(store, repo);
+      const meta = store.get<{ value: string }>("SELECT value FROM brain_meta WHERE key='edge_count';");
+      const actual = store.get<{ c: number }>("SELECT COUNT(*) AS c FROM edges;");
+      expect(Number(meta?.value)).toBe(Number(actual?.c));
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+    }
+  });
 });

@@ -230,6 +230,8 @@ function FlowStudioPanel({
           activePlan={activePlan}
           aiStatus={aiStatus}
           sseState={sseState}
+          changedTaskCodes={changedTaskCodes}
+          lastSnapshotTime={null}
           onNavigateTab={onNavigateTab}
           onInspectTaskCode={(code) => onInspectTaskCode(code)}
         />

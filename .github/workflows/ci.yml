@@ -18,7 +18,7 @@ concurrency:
 jobs:
   commitlint:
     name: commitlint
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, default]
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -112,7 +112,7 @@ jobs:
 
   security:
     name: security
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, default]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -148,7 +148,7 @@ jobs:
         run: bun audit --audit-level high
   docker-validate:
     name: docker-validate
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, default]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -171,21 +171,60 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker run -d --name taskos-ci -p 4550:4550 taskos-test:ci
+          # Detect if runner is itself a Docker container on the same daemon
+          runner_id=""
+          # Prefer /proc/self/mountinfo (works on cgroups v2), then /proc/1/cgroup, then $HOSTNAME docker inspect
+          runner_id=$(grep -oE -m1 '/docker/containers/[a-f0-9]{64}/' /proc/self/mountinfo 2>/dev/null | cut -d/ -f4 || true)
+          if [ -z "$runner_id" ] && [ -f /proc/1/cgroup ]; then
+            runner_id=$(grep -oE -m1 '/docker/[a-f0-9]{64}' /proc/1/cgroup 2>/dev/null | cut -d/ -f3 || true)
+          fi
+          if [ -z "$runner_id" ] && [ -n "${HOSTNAME:-}" ]; then
+            # Fallback: try docker inspect on hostname
+            runner_id=$(docker inspect --type container --format '{{.Id}}' "$HOSTNAME" 2>/dev/null || true)
+          fi
+          name="taskos-ci-${{ github.run_id }}-${{ github.run_attempt }}"
+          # run-scoped host port: (run_id % 500) * 2 + (run_attempt % 2) in [0,999]
+          port=$((45000 + (${{ github.run_id }} % 500) * 2 + (${{ github.run_attempt }} % 2)))
+          cleanup() {
+            docker rm -f "$name" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          # Determine which port to probe based on networking mode
+          if [ -n "$runner_id" ] && docker inspect --type container "$runner_id" >/dev/null 2>&1; then
+            probe_port=4550
+          else
+            probe_port="${port}"
+          fi
+          if ss -lnt 2>/dev/null | awk '{print $4}' | grep -q ":${probe_port}$"; then
+            echo "::error::Host port ${probe_port} is already in use on this runner"
+            exit 1
+          fi
+          if [ -n "$runner_id" ] && docker inspect --type container "$runner_id" >/dev/null 2>&1; then
+            # Runner is a Docker container: use container networking to share loopback
+            echo "Runner detected as Docker container ($runner_id); using --network container:$runner_id"
+            docker run -d --name "$name" \
+              --network "container:$runner_id" \
+              taskos-test:ci
+            # With container networking, TaskOS listens on 127.0.0.1:4550 inside runner's netns
+            probe_port=4550
+          else
+            # Bare host / VM: publish port on host and connect via 127.0.0.1:${port}
+            echo "Runner is not a Docker container; using -p ${port}:4550"
+            docker run -d --name "$name" -p "${port}:4550" taskos-test:ci
+            probe_port="${port}"
+          fi
           passed=0
-          for i in $(seq 1 30); do
-            if curl -s -f http://127.0.0.1:4550/healthz > /dev/null; then
-              echo "Observatory healthz check passed in attempt $i"
+          for i in $(seq 1 60); do
+            if curl -s -f "http://127.0.0.1:${probe_port}/healthz" > /dev/null; then
+              echo "Observatory healthz check passed in attempt $i on port ${probe_port}"
               passed=1
               break
             fi
             sleep 1
           done
           if [ "$passed" -ne 1 ]; then
-            echo "::error::Healthcheck timed out"
-            docker logs taskos-ci
+            echo "::error::Healthcheck timed out on host port ${probe_port}"
+            docker logs "$name"
             exit 1
           fi
-          curl -f http://127.0.0.1:4550/healthz | grep -q '"ok":true'
-          docker stop taskos-ci
-          docker rm taskos-ci
+          curl -f "http://127.0.0.1:${probe_port}/healthz" | grep -q '"ok":true'

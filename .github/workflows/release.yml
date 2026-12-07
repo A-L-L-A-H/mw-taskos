@@ -18,7 +18,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, default]
     outputs:
       sha: ${{ steps.get-sha.outputs.sha }}
     steps:
@@ -78,7 +78,7 @@ jobs:
 
   release-please:
     needs: ensure-ci
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, default]
     permissions:
       contents: write
       pull-requests: write
@@ -129,7 +129,7 @@ jobs:
   binaries:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, default]
     permissions:
       contents: write
     steps:
@@ -168,7 +168,7 @@ jobs:
     name: Build & Publish Container Image to GHCR
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, default]
     permissions:
       contents: read
       packages: write

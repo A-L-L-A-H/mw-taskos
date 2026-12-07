@@ -1,5 +1,15 @@
 /* MoonWitness Riot Observatory (Persona 5 Flow Stage) */
 
+.riot-node[data-fresh="true"],
+.riot-beam[data-fresh="true"] {
+  stroke-dasharray: 6, 6;
+  animation: riot-flash 480ms ease-out;
+}
+@keyframes riot-flash {
+  0% { opacity: 0.5; }
+  50% { opacity: 1; filter: drop-shadow(0 0 8px var(--riot-yellow)); }
+  100% { opacity: 1; }
+}
 .riot-stage-root {
   --riot-yellow: #ffe600;
   --riot-magenta: #ff2a85;
