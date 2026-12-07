@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W0/W0-03",
+  "code": "W0-03",
+  "parent_proof_hashes": [],
+  "commands": [
+    {
+      "cmd": "bun -e \"const t=require('node:fs').readFileSync('docs/architecture/ARCHITECTURE_DECISION_RECORDS/ADR-006-income-engine.md','utf8');process.exit(t.includes('revenue.measured=false')?0:1)\"",
+      "exit_code": 0,
+      "duration_ms": 316,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n"
+    }
+  ],
+  "diff_files": [
+    ".plan/allah-income-conflict-v1/waves/W0.json",
+    ".plan/memory/episodes.jsonl",
+    ".plan/allah-income-conflict-v1/evidence/W0-01.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W0-02.proof.json"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "ADR records read-only observation boundary and shipped-value-not-revenue constraint",
+      "satisfied": true
+    },
+    {
+      "criterion": "States deployment/payment/currency integration out of scope",
+      "satisfied": true
+    },
+    {
+      "criterion": "Documents tamper-evidence limit and durability gap (income tables not reindexed from Git shards)",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "standard",
+  "agent_runtime": "cli",
+  "verified_at": "2026-12-07T16:41:05.037Z",
+  "envelope_sha256": "49f106b5cc86544e9fb4108c9a26e08e222386b39197023b6759b494563cdd5d"
+}

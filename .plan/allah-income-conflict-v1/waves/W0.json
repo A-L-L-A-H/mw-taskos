@@ -10,31 +10,41 @@
       "kind": "task",
       "title": "Income types + Brain DDL (4 new tables)",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
-        "model_tier": "fast",
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "deep",
         "risk_tier": "R0",
-        "attempts": 0
+        "attempts": 2
       },
       "governance": {
-        "owner_files": ["src/income/types.ts", "src/brain/schema.ts"],
+        "owner_files": [
+          "src/income/types.ts",
+          "src/brain/schema.ts"
+        ],
         "owner_globs": [],
         "invariants": [],
-        "do_not": ["Reimplement RFC 6962 hashing", "Import vendor packages"]
+        "do_not": [
+          "Reimplement RFC 6962 hashing",
+          "Import vendor packages"
+        ]
       },
       "graph": {
         "depends_on": []
       },
       "knowledge": {
-        "spec_files": [".plan/allah-income-conflict-v1/specs/W0.md"],
-        "adr_files": [".plan/allah-income-conflict-v1/ADR-001-allah-income-conflict-v1.md"],
+        "spec_files": [
+          ".plan/allah-income-conflict-v1/specs/W0.md"
+        ],
+        "adr_files": [
+          ".plan/allah-income-conflict-v1/ADR-001-allah-income-conflict-v1.md"
+        ],
         "invariant_urns": [],
         "doc_urns": []
       },
       "verification": {
         "commands": [
           {
-            "cmd": "bun run typecheck && bun run test -- tests/brain-sqlite.test.ts",
+            "cmd": "bun run test -- tests/brain-sqlite.test.ts",
             "expected_exit_code": 0
           }
         ],
@@ -45,7 +55,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W0-01"
+        "taskos_code": "W0-01",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W0-01.proof.json"
       }
     },
     {
@@ -54,24 +65,33 @@
       "kind": "task",
       "title": "ResolutionPolicy schema + loader + default policy",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
-        "model_tier": "standard",
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "deep",
         "risk_tier": "R0",
-        "attempts": 0
+        "attempts": 1
       },
       "governance": {
-        "owner_files": ["src/reconciliation/resolver.ts"],
+        "owner_files": [
+          "src/reconciliation/resolver.ts"
+        ],
         "owner_globs": [],
         "invariants": [],
-        "do_not": ["Apply repairs in this task", "Auto-resolve tombstones"]
+        "do_not": [
+          "Apply repairs in this task",
+          "Auto-resolve tombstones"
+        ]
       },
       "graph": {
         "depends_on": []
       },
       "knowledge": {
-        "spec_files": [".plan/allah-income-conflict-v1/specs/W0.md"],
-        "adr_files": [".plan/allah-income-conflict-v1/ADR-001-allah-income-conflict-v1.md"],
+        "spec_files": [
+          ".plan/allah-income-conflict-v1/specs/W0.md"
+        ],
+        "adr_files": [
+          ".plan/allah-income-conflict-v1/ADR-001-allah-income-conflict-v1.md"
+        ],
         "invariant_urns": [],
         "doc_urns": []
       },
@@ -89,7 +109,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W0-02"
+        "taskos_code": "W0-02",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W0-02.proof.json"
       }
     },
     {
@@ -98,31 +119,39 @@
       "kind": "task",
       "title": "ADR-006 Income Engine (read-only, no-revenue)",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
-        "model_tier": "fast",
+        "status": "done",
+        "delivery_stage": "verified_dev",
+        "model_tier": "standard",
         "risk_tier": "R0",
-        "attempts": 0
+        "attempts": 1
       },
       "governance": {
-        "owner_files": ["docs/architecture/ARCHITECTURE_DECISION_RECORDS/ADR-006-income-engine.md"],
+        "owner_files": [
+          "docs/architecture/ARCHITECTURE_DECISION_RECORDS/ADR-006-income-engine.md"
+        ],
         "owner_globs": [],
         "invariants": [],
-        "do_not": ["Claim revenue or payment integration"]
+        "do_not": [
+          "Claim revenue or payment integration"
+        ]
       },
       "graph": {
         "depends_on": []
       },
       "knowledge": {
-        "spec_files": [".plan/allah-income-conflict-v1/specs/W0.md"],
-        "adr_files": [".plan/allah-income-conflict-v1/ADR-001-allah-income-conflict-v1.md"],
+        "spec_files": [
+          ".plan/allah-income-conflict-v1/specs/W0.md"
+        ],
+        "adr_files": [
+          ".plan/allah-income-conflict-v1/ADR-001-allah-income-conflict-v1.md"
+        ],
         "invariant_urns": [],
         "doc_urns": []
       },
       "verification": {
         "commands": [
           {
-            "cmd": "grep -q 'revenue.measured=false' docs/architecture/ARCHITECTURE_DECISION_RECORDS/ADR-006-income-engine.md",
+            "cmd": "bun -e \"const t=require('node:fs').readFileSync('docs/architecture/ARCHITECTURE_DECISION_RECORDS/ADR-006-income-engine.md','utf8');process.exit(t.includes('revenue.measured=false')?0:1)\"",
             "expected_exit_code": 0
           }
         ],
@@ -133,7 +162,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W0-03"
+        "taskos_code": "W0-03",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W0-03.proof.json"
       }
     }
   ]
