@@ -4,6 +4,8 @@
  * Core tables: nodes, edges, fts_index (FTS5 porter unicode61), embeddings,
  * episodic_memory, proof_ledger, leases, brain_meta, agent_heartbeats;
  * Swarm tables: swarm_sessions, swarm_members, swarm_messages, swarm_threads.
+ * Income Engine tables: income_atoms, income_release_ledger,
+ * income_decisions, income_witness_reports (ADR-006).
  */
 
 export const BRAIN_SCHEMA_VERSION = "1.0.0";
@@ -222,6 +224,65 @@ CREATE TABLE IF NOT EXISTS magpie_jobs (
 CREATE INDEX IF NOT EXISTS idx_magpie_jobs_status ON magpie_jobs (status);
 `;
 
+/**
+ * Income Engine tables (ADR-006).
+ *
+ * These record shipped value and proven delivery. No revenue or cost column
+ * exists: the engine measures neither. Rows are append-only ledgers.
+ */
+const INCOME_ATOMS_DDL = `
+CREATE TABLE IF NOT EXISTS income_atoms (
+  atom_sha256 TEXT PRIMARY KEY,
+  commit_sha TEXT NOT NULL UNIQUE,
+  plan_id TEXT NOT NULL DEFAULT '',
+  ci_state TEXT NOT NULL,
+  ci_source TEXT NOT NULL DEFAULT '',
+  ci_run_id TEXT NOT NULL DEFAULT '',
+  ci_run_url TEXT NOT NULL DEFAULT '',
+  artifacts_json TEXT NOT NULL DEFAULT '[]',
+  proof_hashes_json TEXT NOT NULL DEFAULT '[]',
+  payload_json TEXT NOT NULL,
+  recorded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_income_atoms_plan ON income_atoms (plan_id);
+`;
+
+const INCOME_RELEASE_LEDGER_DDL = `
+CREATE TABLE IF NOT EXISTS income_release_ledger (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  atom_sha256 TEXT NOT NULL,
+  prev_atom_sha256 TEXT NOT NULL DEFAULT '',
+  merkle_root TEXT NOT NULL DEFAULT '',
+  payload_json TEXT NOT NULL DEFAULT '{}',
+  recorded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_income_ledger_atom ON income_release_ledger (atom_sha256);
+`;
+
+const INCOME_DECISIONS_DDL = `
+CREATE TABLE IF NOT EXISTS income_decisions (
+  decision_id TEXT PRIMARY KEY,
+  title TEXT NOT NULL DEFAULT '',
+  chosen TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  task_urn TEXT NOT NULL DEFAULT '',
+  supersedes TEXT NOT NULL DEFAULT '',
+  payload_json TEXT NOT NULL,
+  recorded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_income_decisions_status ON income_decisions (status);
+`;
+
+const INCOME_WITNESS_REPORTS_DDL = `
+CREATE TABLE IF NOT EXISTS income_witness_reports (
+  report_id TEXT PRIMARY KEY,
+  plan_id TEXT NOT NULL DEFAULT '',
+  payload_json TEXT NOT NULL,
+  recorded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_income_witness_plan ON income_witness_reports (plan_id);
+`;
+
 /** Hierarchy / process-identity columns added to swarm_members (idempotent). */
 export const SWARM_MEMBERS_MIGRATION_COLUMNS: ReadonlyArray<readonly [string, string]> = [
   ["parent_member", "TEXT DEFAULT ''"],
@@ -251,6 +312,10 @@ export const BRAIN_SCHEMA_DDL: readonly string[] = [
   SWARM_MESSAGES_DDL,
   SWARM_THREADS_DDL,
   MAGPIE_JOBS_DDL,
+  INCOME_ATOMS_DDL,
+  INCOME_RELEASE_LEDGER_DDL,
+  INCOME_DECISIONS_DDL,
+  INCOME_WITNESS_REPORTS_DDL,
 ];
 
 /** Apply the full idempotent schema to a brain store. */
