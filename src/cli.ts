@@ -87,6 +87,7 @@ import {
   cmdSleep,
 } from "./cli-commands-exec.js";
 import { cmdServe, cmdMcp, cmdRegistry, cmdAsk, cmdSync, cmdReconcile, cmdResolve, cmdIntake, cmdExportSwarm, openBrowserUrl } from "./cli-commands-serve.js";
+import { cmdRelay } from "./cli-commands-relay.js";
 import { cmdIncome } from "./income/cli.js";
 import { cmdDoctor } from "./cli-commands-doctor.js";
 import { cmdNotify } from "./cli-commands-notify.js";
@@ -290,6 +291,7 @@ const COMMANDS: Record<string, (ctx: CommandCtx) => Promise<void>> = {
   serve: ({ explicitRepo, args, json }) => cmdServe(explicitRepo, args, json),
   setup: ({ explicitRepo, args, json }) => cmdSetup(explicitRepo, args, __filename, json),
   service: ({ explicitRepo, args, json }) => cmdService(explicitRepo, args, __filename, json),
+  relay: ({ repoRoot, args, json }) => cmdRelay(repoRoot, args, json),
   registry: ({ args, json }) => cmdRegistry(args, json),
   ask: ({ explicitRepo, repoRoot, args, json }) =>
     cmdAsk(explicitRepo ? repoRoot : pickDefaultWorkspace(loadOrScanRegistry()), args, json),
