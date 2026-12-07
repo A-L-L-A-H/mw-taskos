@@ -67,4 +67,4 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
   CMD curl -f http://127.0.0.1:4550/healthz || exit 1
 
 ENTRYPOINT ["dumb-init", "--"]
-CMD ["node", "dist/cli.js", "serve", "--port", "4550", "--host", "0.0.0.0", "--allow-external", "--repo", "/workspace"]
+CMD ["node", "dist/cli.js", "serve", "--port", "4550", "--host", "0.0.0.0", "--insecure-host", "--repo", "/workspace"]
