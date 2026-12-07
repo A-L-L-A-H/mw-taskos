@@ -10,8 +10,8 @@
       "kind": "task",
       "title": "Income types + Brain DDL (4 new tables)",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "deep",
         "risk_tier": "R0",
         "attempts": 2
@@ -55,7 +55,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W0-01"
+        "taskos_code": "W0-01",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W0-01.proof.json"
       }
     },
     {
@@ -64,8 +65,8 @@
       "kind": "task",
       "title": "ResolutionPolicy schema + loader + default policy",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "deep",
         "risk_tier": "R0",
         "attempts": 1
@@ -108,7 +109,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W0-02"
+        "taskos_code": "W0-02",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W0-02.proof.json"
       }
     },
     {
@@ -117,8 +119,8 @@
       "kind": "task",
       "title": "ADR-006 Income Engine (read-only, no-revenue)",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "standard",
         "risk_tier": "R0",
         "attempts": 1
@@ -160,7 +162,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W0-03"
+        "taskos_code": "W0-03",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W0-03.proof.json"
       }
     }
   ]
