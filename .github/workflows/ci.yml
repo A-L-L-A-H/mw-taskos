@@ -171,7 +171,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker run -d --name taskos-ci -p 4550:4550 taskos-test:ci
+          docker run -d --name taskos-ci-${{ github.run_id }}-${{ github.run_attempt }} -p 4550:4550 taskos-test:ci
           passed=0
           for i in $(seq 1 30); do
             if curl -s -f http://127.0.0.1:4550/healthz > /dev/null; then
@@ -183,9 +183,9 @@ jobs:
           done
           if [ "$passed" -ne 1 ]; then
             echo "::error::Healthcheck timed out"
-            docker logs taskos-ci
+            docker logs taskos-ci-${{ github.run_id }}-${{ github.run_attempt }}
             exit 1
           fi
           curl -f http://127.0.0.1:4550/healthz | grep -q '"ok":true'
-          docker stop taskos-ci
-          docker rm taskos-ci
+          docker stop taskos-ci-${{ github.run_id }}-${{ github.run_attempt }}
+          docker rm taskos-ci-${{ github.run_id }}-${{ github.run_attempt }}
