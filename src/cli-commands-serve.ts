@@ -31,6 +31,7 @@ import { runStdioServer } from "./mcp/stdio-server.js";
 import { exportSwarmWaveManifest } from "./adapters/swarm.adapter.js";
 import { parseGitHubIssueToIntakeDraft } from "./adapters/github.adapter.js";
 import { reconcilePlan } from "./reconciliation/index.js";
+import { loadResolutionPolicy, resolveFindings } from "./reconciliation/resolver.js";
 import { sha256Hex } from "./core/redaction.js";
 import { runNonRemSleepConsolidation } from "./brain/episodic-memory.js";
 import { discoverPlans, loadPlanBundle } from "./core/loader.js";
@@ -706,6 +707,47 @@ export async function cmdReconcile(
   } finally {
     swarmStore?.close();
   }
+}
+
+/**
+ * `plan-taskos resolve <plan-id> [--apply] [--policy <file>] [--target <planes>]`
+ *
+ * Runs the read-only reconciliation, then applies the ResolutionPolicy.
+ * Dry-run by default: no repair is written unless `--apply` is passed.
+ * Exit 0 when clean, 2 when unresolved escalations or errors remain,
+ * 1 on a usage error.
+ */
+export async function cmdResolve(
+  repoRoot: string,
+  args: ParsedArgs,
+  json: boolean,
+): Promise<void> {
+  const planId = (args.flags.plan as string | undefined) ?? args.positional[0];
+  if (!planId) fail("resolve requires --plan <id> or <plan-id>");
+  const targetFlag = args.flags.target as string | undefined;
+  const targets = targetFlag
+    ? targetFlag
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean)
+    : undefined;
+
+  const policyFile = args.flags.policy as string | undefined;
+  let policy = await loadResolutionPolicy(repoRoot, planId);
+  if (policyFile) {
+    const raw = await readFile(resolve(repoRoot, policyFile), "utf8");
+    const { parseResolutionPolicy } = await import("./reconciliation/resolver.js");
+    policy = parseResolutionPolicy(JSON.parse(raw));
+  }
+
+  const report = await reconcilePlan(repoRoot, planId, { targets });
+  const apply = args.flags.apply === true;
+  const resolution = await resolveFindings(planId, report.findings, policy, {
+    dryRun: !apply,
+  });
+
+  out(resolution, json);
+  if (!resolution.clean) process.exitCode = 2;
 }
 
 export async function cmdIntake(

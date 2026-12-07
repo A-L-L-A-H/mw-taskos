@@ -86,7 +86,8 @@ import {
   cmdBlock,
   cmdSleep,
 } from "./cli-commands-exec.js";
-import { cmdServe, cmdMcp, cmdRegistry, cmdAsk, cmdSync, cmdReconcile, cmdIntake, cmdExportSwarm, openBrowserUrl } from "./cli-commands-serve.js";
+import { cmdServe, cmdMcp, cmdRegistry, cmdAsk, cmdSync, cmdReconcile, cmdResolve, cmdIntake, cmdExportSwarm, openBrowserUrl } from "./cli-commands-serve.js";
+import { cmdIncome } from "./income/cli.js";
 import { cmdDoctor } from "./cli-commands-doctor.js";
 import { cmdNotify } from "./cli-commands-notify.js";
 import { runSyncCommand } from "./sync/index.js";
@@ -129,6 +130,7 @@ const BOOLEAN_FLAGS = new Set([
   "allow-remote",
   "insecure-host",
   "behind-tls",
+  "verify",
 ]);
 
 function parseArgs(argv: readonly string[]): ParsedArgs {
@@ -272,6 +274,9 @@ const COMMANDS: Record<string, (ctx: CommandCtx) => Promise<void>> = {
     await runSyncCommand({ repoRoot, positional: args.positional, flags: args.flags, json });
   },
   reconcile: ({ repoRoot, args, json }) => cmdReconcile(repoRoot, args, json),
+  resolve: ({ repoRoot, args, json }) => cmdResolve(repoRoot, args, json),
+  income: ({ repoRoot, args, json }) =>
+    withStore(repoRoot, (s) => cmdIncome(repoRoot, { positional: args.positional, flags: args.flags }, s, json)),
   intake: ({ repoRoot, args, json }) => cmdIntake(repoRoot, args, json),
   "export-swarm": ({ repoRoot, args, json }) => cmdExportSwarm(repoRoot, args, json),
   swarm: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdSwarm(repoRoot, args, s, json)),
