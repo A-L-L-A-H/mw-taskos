@@ -53,3 +53,13 @@ regexes = [
   "Bearer secret_tok_123",
   "sk-live-9876543210",
 ]
+
+[[allowlists]]
+description = "Auto-generated embedded UI assets with base64 property names falsely flagged as generic-api-key"
+paths = [
+  "^src/server/generated/embedded-ui\\.ts$",
+]
+regexes = [
+  "a2V5OmBjYWxjdWxhdGVSZW1haW5kZXIyRGAsdmFsdWU6",
+  "a2V5OmBjYWxjdWxhdGVSZW1haW5kZXIzRGAsdmFsdWU6",
+]
