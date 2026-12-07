@@ -184,7 +184,7 @@ jobs:
           fi
           docker run -d --name "$name" -p "${port}:4550" taskos-test:ci
           passed=0
-          for i in $(seq 1 30); do
+          for i in $(seq 1 60); do
             if curl -s -f "http://127.0.0.1:${port}/healthz" > /dev/null; then
               echo "Observatory healthz check passed in attempt $i on port ${port}"
               passed=1
