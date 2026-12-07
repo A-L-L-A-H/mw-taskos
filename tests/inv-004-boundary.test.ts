@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+const run = execFileSync;
 
 const repoRoot = resolve(import.meta.dirname, "..");
 const verifyAllPath = resolve(repoRoot, "scripts/ci/verify-all.mjs");
@@ -58,5 +60,37 @@ describe("INV-004 architecture boundary gate", () => {
     const source = readFileSync(inv004Path, "utf8");
     expect(source).toContain("@moonwitness/orm");
     expect(source).toContain("src/adapters");
+  });
+
+  it("forbids every @moonwitness/orm-* package, not a fixed allowlist", () => {
+    // Regression for the drift where only 7 of 13 ORM packages were listed:
+    // importing a previously-unlisted addon (e.g. orm-storage) must fail.
+    const scratch = mkdtempSync(join(tmpdir(), "inv-004-"));
+    const adapters = join(scratch, "src", "adapters");
+    mkdirSync(adapters, { recursive: true });
+    writeFileSync(
+      join(adapters, "leaky.adapter.ts"),
+      'import { x } from "@moonwitness/orm-storage";\n',
+    );
+    let failed = false;
+    try {
+      run("node", [inv004Path], { cwd: scratch, encoding: "utf8" });
+    } catch (error) {
+      failed = true;
+      expect(String(error)).toContain("orm-storage");
+    }
+    expect(failed).toBe(true);
+  });
+
+  it("still allows non-ORM @moonwitness packages in adapters", () => {
+    const scratch = mkdtempSync(join(tmpdir(), "inv-004-ok-"));
+    const adapters = join(scratch, "src", "adapters");
+    mkdirSync(adapters, { recursive: true });
+    writeFileSync(
+      join(adapters, "clean.adapter.ts"),
+      'import type { WorkGraph } from "@moonwitness/types";\n',
+    );
+    const output = run("node", [inv004Path], { cwd: scratch, encoding: "utf8" });
+    expect(output).toContain("INV-004 boundary held");
   });
 });

@@ -19,15 +19,17 @@ import { join, resolve } from "node:path";
 const ROOT = resolve(process.cwd());
 const ADAPTERS_DIR = join(ROOT, "src", "adapters");
 
-const FORBIDDEN = [
-  "@moonwitness/orm",
-  "@moonwitness/orm-project",
-  "@moonwitness/orm-base",
-  "@moonwitness/orm-paas",
-  "@moonwitness/orm-request",
-  "@moonwitness/orm-notification",
-  "@moonwitness/orm-workflow",
-];
+// Any ORM-family package is forbidden: the bare core `@moonwitness/orm` plus
+// every `@moonwitness/orm-*` addon. A prefix rule cannot drift as new ORM
+// packages are added (the previous hardcoded list named only 7 of 13).
+function isForbiddenOrmSpecifier(specifier) {
+  return (
+    specifier === "@moonwitness/orm" ||
+    specifier.startsWith("@moonwitness/orm-") ||
+    specifier === "@moonwitness/orm/" ||
+    specifier.startsWith("@moonwitness/orm/")
+  );
+}
 
 function collectTypeScriptFiles(dir) {
   const results = [];
@@ -65,10 +67,7 @@ function main() {
       );
       if (!importMatch) return;
       const specifier = importMatch[1];
-      if (!specifier.startsWith("@moonwitness/")) return;
-      if (!FORBIDDEN.some((pkg) => specifier === pkg || specifier.startsWith(`${pkg}/`))) {
-        return;
-      }
+      if (!isForbiddenOrmSpecifier(specifier)) return;
       violations.push({
         file: file.slice(ROOT.length + 1).replace(/\\/g, "/"),
         line: index + 1,
