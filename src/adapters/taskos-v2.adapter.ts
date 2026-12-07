@@ -371,3 +371,67 @@ export { canonicalJson };
 
 // Unused-import guards for types re-exported for documentation purposes.
 export type { PlanManifest, ModelTier };
+
+// ---------------------------------------------------------------------------
+// W1-04 — TaskOS v2 projection adapter (derived snapshot)
+// ---------------------------------------------------------------------------
+
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { sha256Hex } from "../core/redaction.js";
+import type { ProjectionAdapter, ProjectionApplyResult, ProjectionDiff } from "../core/types.js";
+
+/** Options for the derived TaskOS v2 snapshot adapter. */
+export interface TaskosV2AdapterOptions {
+  readonly planRoot?: string;
+  readonly checkOnly?: boolean;
+}
+
+function snapshotPath(bundle: LoadedPlanBundle, planRoot: string): string {
+  return join(planRoot, ".plan", bundle.manifest.plan_id, "taskos-v2.json");
+}
+
+/**
+ * Derived-state adapter: the TaskOS v2 projection is recomputed from the
+ * canonical Git spec. `applySync` writes the derived snapshot, never a source
+ * of truth. Diffing compares the rendered projection hash to the current
+ * snapshot.
+ */
+export const taskosV2Adapter: ProjectionAdapter<TaskosV2AdapterOptions> = {
+  name: "taskos-v2",
+  authorityPlanes: ["git_spec"],
+
+  async planSync(bundle: LoadedPlanBundle, options?: TaskosV2AdapterOptions): Promise<ProjectionDiff> {
+    const rendered = `${JSON.stringify(projectBundleToTaskosV2(bundle, { foldMode: "task" }), null, 2)}\n`;
+    const contentHash = sha256Hex(rendered);
+    const path = snapshotPath(bundle, options?.planRoot ?? process.cwd());
+
+    let existing = "";
+    try {
+      existing = await readFile(path, "utf8");
+    } catch {
+      // snapshot not written yet
+    }
+    const existingHash = existing ? sha256Hex(existing) : "";
+    const changed = existingHash !== contentHash ? [path] : [];
+    if (!options?.checkOnly && existingHash !== contentHash) {
+      await mkdir(join(path, ".."), { recursive: true });
+      await writeFile(path, rendered, "utf8");
+    }
+    return {
+      added: existingHash ? [] : [path],
+      changed,
+      removed: [],
+      content_hash: contentHash,
+    };
+  },
+
+  async applySync(
+    bundle: LoadedPlanBundle,
+    diff: ProjectionDiff,
+    _options?: TaskosV2AdapterOptions
+  ): Promise<ProjectionApplyResult> {
+    // planSync already writes the derived snapshot unless checkOnly was set.
+    return { success: true, applied_changes: diff.added.length + diff.changed.length };
+  },
+};
