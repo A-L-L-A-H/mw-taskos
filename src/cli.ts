@@ -132,7 +132,8 @@ const BOOLEAN_FLAGS = new Set([
   "allow-remote",
   "insecure-host",
   "behind-tls",
-  "verify",
+  // NOTE: "verify" intentionally NOT boolean — `task add --verify <cmd>` takes a
+  // value; `income ledger --verify` still works as truthy string. See allah-income-conflict-v1.
 ]);
 
 function parseArgs(argv: readonly string[]): ParsedArgs {
