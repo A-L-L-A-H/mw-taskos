@@ -101,6 +101,9 @@
             "attempts": {
               "type": "integer",
               "minimum": 0
+            },
+            "blocked_reason": {
+              "type": "string"
             }
           }
         },
