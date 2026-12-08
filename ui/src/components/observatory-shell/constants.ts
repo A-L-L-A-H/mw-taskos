@@ -118,10 +118,10 @@ export const TAB_ALIASES: Readonly<Record<string, TabId>> = {
   "workspace-atlas": "memory",
   workspaces: "memory",
   brain: "memory",
-  docs: "docs",
-  buguru: "docs",
-  catatan: "docs",
-  tunnel: "docs",
+  docs: "memory",
+  buguru: "memory",
+  catatan: "memory",
+  tunnel: "memory",
   settings: "memory",
 };
 
