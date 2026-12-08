@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { Button } from "@moonwitness/ui/components/button";
 import { Panel } from "@moonwitness/ui/components/panel";
+import { taskOsFetch } from "../../app-actions";
 
 interface DocItem {
   readonly path: string;
@@ -98,7 +99,7 @@ export function DocsTunnelView() {
     setTunnelBusy(true);
     setTunnelMsg(null);
     try {
-      const res = await fetch("/api/tunnel/expose", {
+      const res = await taskOsFetch("/api/tunnel/expose", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -125,7 +126,7 @@ export function DocsTunnelView() {
     setTunnelBusy(true);
     setTunnelMsg(null);
     try {
-      const res = await fetch("/api/tunnel/unexpose", {
+      const res = await taskOsFetch("/api/tunnel/unexpose", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ target }),
