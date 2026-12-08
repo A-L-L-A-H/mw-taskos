@@ -4,7 +4,8 @@ export type TabId =
   | "swarm"
   | "operations"
   | "reconciliation"
-  | "memory";
+  | "memory"
+  | "docs";
 
 export type LegacyTabId =
   | TabId
@@ -69,6 +70,12 @@ export const WORKSPACE_TABS: readonly WorkspaceNavDef[] = [
     shortLabel: "Workspaces & Brain",
     description: "WorkspaceAtlas, MemoryExplorer & Settings",
   },
+  {
+    id: "docs",
+    label: "Catatan BuGuru",
+    shortLabel: "Catatan BuGuru",
+    description: "Dokumentasi TaskOS (docs/) & Kontrol Cloudflare Tunnel (*.a-l-l-a-h.com)",
+  },
 ];
 
 interface TabGroup {
@@ -80,7 +87,7 @@ interface TabGroup {
 export const TAB_GROUPS: readonly TabGroup[] = [
   { id: "build", label: "Observe & Plan", tabs: ["flow", "command"] },
   { id: "fleet", label: "Fleet & Leases", tabs: ["swarm", "operations"] },
-  { id: "verify", label: "Verify & Brain", tabs: ["reconciliation", "memory"] },
+  { id: "verify", label: "Verify & Brain", tabs: ["reconciliation", "memory", "docs"] },
 ];
 
 export const TAB_LABELS: Record<TabId, string> = {
@@ -90,6 +97,7 @@ export const TAB_LABELS: Record<TabId, string> = {
   operations: "Leases & Watchdog",
   reconciliation: "Proofs & Sync",
   memory: "Workspaces & Brain",
+  docs: "Catatan BuGuru",
 };
 
 export const TAB_ALIASES: Readonly<Record<string, TabId>> = {
@@ -118,6 +126,10 @@ export const TAB_ALIASES: Readonly<Record<string, TabId>> = {
   "workspace-atlas": "memory",
   workspaces: "memory",
   brain: "memory",
+  docs: "docs",
+  buguru: "docs",
+  catatan: "docs",
+  tunnel: "docs",
   settings: "memory",
 };
 

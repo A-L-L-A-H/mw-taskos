@@ -70,6 +70,9 @@ const GovernanceView = lazy(() =>
 const SettingsView = lazy(() =>
   import("../views/SettingsView").then((m) => ({ default: m.SettingsView })),
 );
+const DocsTunnelView = lazy(() =>
+  import("../views/DocsTunnelView").then((m) => ({ default: m.DocsTunnelView })),
+);
 
 export interface ViewProps {
   readonly snapshot: ObservatorySnapshot | null;
@@ -820,6 +823,10 @@ export function TabPanels({ views }: { views: ViewProps }) {
         initialSubmode={initialSubmode}
         onRefreshRegistry={onRefreshRegistry}
       />
+
+      <TabsContent value="docs">
+        <DocsTunnelView />
+      </TabsContent>
     </Suspense>
   );
 }

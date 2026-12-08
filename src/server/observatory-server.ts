@@ -66,6 +66,8 @@ import {
   handleLeasesReap,
 } from "./observatory-routes-agent.js";
 import { handleDetailRoute, handlePlanInit, handlePlanReindex } from "./observatory-routes-detail.js";
+import { handleDocsContent, handleDocsList } from "./observatory-routes-docs.js";
+import { handleTunnelExpose, handleTunnelStatus, handleTunnelUnexpose } from "./observatory-routes-tunnel.js";
 import {
   handleGetWhatsAppConfig,
   handleSaveWhatsAppConfig,
@@ -502,6 +504,26 @@ function buildRoutes(configPath: string, mcpAllowWrite: boolean): ReadonlyMap<st
     [
       "GET /api/github/issues",
       (_req, res) => sendJson(res, 200, { ok: true, ...readCachedGitHubIssues(configPath) }),
+    ],
+    [
+      "GET /api/docs",
+      (_req, res, _url, ctx) => handleDocsList(res, ctx.state.repoRoot),
+    ],
+    [
+      "GET /api/docs/content",
+      (_req, res, url, ctx) => handleDocsContent(res, url, ctx.state.repoRoot),
+    ],
+    [
+      "GET /api/tunnel/status",
+      async (_req, res) => handleTunnelStatus(res),
+    ],
+    [
+      "POST /api/tunnel/expose",
+      async (req, res) => handleTunnelExpose(req, res),
+    ],
+    [
+      "POST /api/tunnel/unexpose",
+      async (req, res) => handleTunnelUnexpose(req, res),
     ],
     [
       "GET /api/snapshot",

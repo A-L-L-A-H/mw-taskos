@@ -19,6 +19,7 @@ Jika ada duplikasi, dokumen yang tercantum di sini yang menang; yang lain adalah
 | **OpenAPI Contract** | [`docs/api/openapi.yaml`](./api/openapi.yaml) | Kontrak API mesin-baca |
 | **Desain Sistem** | [`docs/identity/DESIGN_SYSTEM.md`](./identity/DESIGN_SYSTEM.md) | Token, warna, tipografi, motion |
 | **Deployment Docker** | [`docs/deployment/DOCKER.md`](./deployment/DOCKER.md) | Docker & Compose, env vars, healthcheck |
+| **Cloudflare Tunnel & Wildcard** | [`docs/TUNNEL_GUIDE.md`](./TUNNEL_GUIDE.md) | Named Tunnel, wildcard `<port>-rz`, CLI `tunnel`, auto-start Windows |
 | **Pipeline CI/CD** | [`docs/deployment/CICD.md`](./deployment/CICD.md) | GitHub Actions, quality gates, rilis |
 | **Runbook Operasional** | [`docs/release/OPERATIONS_RUNBOOK.md`](./release/OPERATIONS_RUNBOOK.md) | Operasi & pemulihan produksi |
 | **Known Issues** | [`docs/release/KNOWN_ISSUES.md`](./release/KNOWN_ISSUES.md) | Risiko residual yang diterima, workarounds |
