@@ -65,16 +65,16 @@ jobs:
       - name: Run commitlint
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            npx commitlint --from=origin/main --to=HEAD --extends @commitlint/config-conventional
+            npx commitlint --from=origin/main --to=HEAD --config .commitlintrc.json
           elif git rev-parse --verify origin/main >/dev/null 2>&1; then
             ahead="$(git rev-list --count origin/main..HEAD)"
             if [ "$ahead" -gt 0 ]; then
-              npx commitlint --from=origin/main --to=HEAD --extends @commitlint/config-conventional
+              npx commitlint --from=origin/main --to=HEAD --config .commitlintrc.json
             else
               echo "No commits ahead of origin/main; skipping commitlint."
             fi
           else
-            npx commitlint --from=HEAD~1 --to=HEAD --extends @commitlint/config-conventional
+            npx commitlint --from=HEAD~1 --to=HEAD --config .commitlintrc.json
           fi
 
   verify:
