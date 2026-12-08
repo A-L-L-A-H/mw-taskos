@@ -159,7 +159,13 @@ export async function completeMicroTask(
     const scopeCheck = checkOwnerFileScope(
       changedFilesResult.all,
       ownedPatterns,
-      [`.plan/${planId}/`, `.plan/.brain/`, `.plan/memory/`],
+      [
+        `.plan/${planId}/`,
+        ".plan/**",
+        ".plan/.brain/",
+        ".plan/memory/",
+        ".plan/evidence/",
+      ],
       requireCleanScope ? baselineDirtyFiles : changedFilesResult.all,
       concurrentSiblingPatterns
     );

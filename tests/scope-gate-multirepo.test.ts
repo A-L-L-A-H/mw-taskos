@@ -11,7 +11,8 @@ import {
   inspectChangedFiles,
   parseGitStatusZ,
 } from "../src/runner/scope-gate.js";
-import { claimTaskLease, getActiveLease } from "../src/runner/lease-manager.js";
+import { claimTaskLease, getActiveLease, releaseTaskLease } from "../src/runner/lease-manager.js";
+import { handleLeaseClaim } from "../src/runner/proof-runner/state.js";
 import { exportSwarmWaveManifest, MODEL_TIER_ROUTING } from "../src/adapters/swarm.adapter.js";
 import type { LoadedPlanBundle, PlanTaskIR } from "../src/core/types.js";
 
@@ -217,5 +218,93 @@ describe("multi-repo scope-gate, lease baseline, vendor-agnostic routing & autho
     expect(statusJson.total).toBe(2);
     expect(statusJson.waves.length).toBe(2);
     expect(statusJson.frontier).toEqual(["T01"]);
+  });
+
+  it("re-captures baseline on re-claim after lease release (retry close-scope guard)", async () => {
+    const child = join(root, "mw-child");
+    await mkdir(child, { recursive: true });
+    initGitRepo(child);
+    await writeFile(join(child, "dirty.ts"), "export const x = 1;\n", "utf8");
+
+    const task = {
+      urn: "urn:mw:work:test-org/test-repo:retry-plan:W1/T01",
+      code: "T01",
+      kind: "task",
+      title: "Retry baseline task",
+      lifecycle: { status: "in_progress", delivery_stage: "assigned", attempts: 0, model_tier: "fast" },
+      graph: { depends_on: [] },
+      governance: {
+        owner_files: ["mw-child/owned.ts"],
+        owner_globs: [],
+        invariants: [],
+        do_not: [],
+        risk_tier: "low",
+      },
+      knowledge: { spec_files: [], adr_files: [], invariant_urns: [], doc_urns: [] },
+      verification: {
+        acceptance_criteria: ["AC-1"],
+        commands: [{ cmd: "node -e \"process.exit(0)\"", expected_exit_code: 0 }],
+        commit_template: "chore(T01): retry baseline task",
+      },
+      projections: {
+        taskos_code: "T01",
+        github_issue_number: null,
+        orm_task_code: "",
+        external_ref: "",
+      },
+    } as unknown as import("../src/core/types.js").PlanTaskIR;
+
+    const first = await handleLeaseClaim(store, task, {
+      agentRuntime: "test",
+      sessionId: "s1",
+      repoRoot: root,
+    });
+    expect(first.ok).toBe(true);
+    await releaseTaskLease(store, task.urn, "s1", root);
+
+    // Re-claim (simulates retry after failure): baseline must be fresh, not "".
+    const second = await handleLeaseClaim(store, task, {
+      agentRuntime: "test",
+      sessionId: "s2",
+      repoRoot: root,
+    });
+    expect(second.ok).toBe(true);
+    const rows = store.all(
+      "SELECT baseline_dirty_json FROM leases WHERE task_urn = ? ORDER BY rowid DESC;",
+      task.urn
+    ) as Array<{ baseline_dirty_json?: string }>;
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    const latestBaseline = JSON.parse(rows[0]?.baseline_dirty_json || "[]") as string[];
+    expect(latestBaseline.some((f) => f.endsWith("dirty.ts"))).toBe(true);
+  });
+
+  it("allows hook-written .plan/** evidence paths and honors baseline for dirty files", () => {
+    const allow = [
+      ".plan/retry-plan/",
+      ".plan/**",
+      ".plan/.brain/",
+      ".plan/memory/",
+      ".plan/evidence/",
+    ];
+    const hookEvidence = checkOwnerFileScope(
+      [
+        ".plan/local/repo/evidence/ghost-audit.jsonl",
+        ".plan/local/repo/evidence/proofs/proof-1.json",
+      ],
+      ["compose.yaml"],
+      allow,
+      []
+    );
+    expect(hookEvidence.ok).toBe(true);
+    expect(hookEvidence.outOfScopeFiles).toEqual([]);
+
+    const withBaseline = checkOwnerFileScope(
+      ["pre-existing.ts", "src/relay/new-unowned.ts"],
+      ["compose.yaml"],
+      allow,
+      ["pre-existing.ts"]
+    );
+    expect(withBaseline.ok).toBe(false);
+    expect(withBaseline.outOfScopeFiles).toEqual(["src/relay/new-unowned.ts"]);
   });
 });

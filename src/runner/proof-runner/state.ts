@@ -29,6 +29,38 @@ export async function handleLeaseClaim(
   const nowIso = options.nowIso ?? new Date().toISOString();
   const { policy } = loadWorkspacePolicy(options.repoRoot);
 
+  // Baseline must be claim-time state persisted across lease release: after a
+  // failed attempt the lease is released, and re-capturing at complete-time would
+  // exempt files created after the original claim (rogue edits bypass the gate).
+  let baselineDirtyFiles = options.baselineDirtyFiles;
+  if (baselineDirtyFiles === undefined) {
+    const prior = store.all(
+      `SELECT baseline_dirty_json FROM leases WHERE task_urn = ? ORDER BY acquired_at DESC LIMIT 1;`,
+      task.urn
+    ) as Array<{ baseline_dirty_json?: string }>;
+    const raw = prior[0]?.baseline_dirty_json;
+    if (raw && raw.trim().startsWith("[")) {
+      try {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed) && parsed.every((x) => typeof x === "string")) {
+          baselineDirtyFiles = [...parsed];
+        }
+      } catch {
+        // Fall through to fresh capture below.
+      }
+    }
+    if (baselineDirtyFiles === undefined && options.repoRoot) {
+      try {
+        const { captureBaselineDirtyFiles } = await import("../scope-gate.js");
+        baselineDirtyFiles = await captureBaselineDirtyFiles(options.repoRoot, {
+          targetPaths: [...task.governance.owner_files, ...(task.governance.owner_globs ?? [])],
+        });
+      } catch {
+        // Fail-closed: empty baseline surfaces as scope violations in step 6.
+      }
+    }
+  }
+
   return claimTaskLease(store, {
     taskUrn: task.urn,
     agentRuntime: options.agentRuntime,
@@ -37,6 +69,7 @@ export async function handleLeaseClaim(
     ttlSec: policy.leaseTtlSec,
     nowIso,
     repoRoot: options.repoRoot ?? "",
+    baselineDirtyFiles,
   });
 }
 
