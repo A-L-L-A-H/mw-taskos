@@ -46,6 +46,7 @@ Thumbs.db
 
 # TaskOS local runtime state
 .plan/.brain/
+.plan/memory/
 .plan/*/.leases.local.json
 
 .buyer-execution-hooks/
@@ -76,3 +77,4 @@ typecheck*.out
 typecheck*.txt
 vitest*.txt
 vitest*.out
+Dockerfile.relay
