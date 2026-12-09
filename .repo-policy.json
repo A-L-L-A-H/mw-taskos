@@ -12,7 +12,7 @@
   },
   "workingTree": {
     "mustBeCleanOnPush": true,
-    "noUntrackedExcept": [".repo-policy.json", ".repo-contract.json", ".plan/memory/episodes.jsonl", "Dockerfile.relay"]
+    "noUntrackedExcept": [".repo-policy.json", ".repo-contract.json"]
   },
   "commits": {
     "conventional": true,
