@@ -27,7 +27,11 @@ import {
 
 const siblingRoot = resolve(__dirname, "..", "..", "mw-moonwitness");
 const fixturesDir = join(siblingRoot, "contracts", "workgraph", "v2", "fixtures");
-const hasSiblingFixtures = existsSync(fixturesDir);
+const siblingTypesSrc = join(siblingRoot, "packages", "types", "src", "workgraph.ts");
+// Cross-repo conformance only runs when the sibling checkout is fully present.
+// Fixtures alone are not enough: the parity test also reads @moonwitness/types
+// source, which may be absent in a partial sibling clone.
+const hasSiblingFixtures = existsSync(fixturesDir) && existsSync(siblingTypesSrc);
 
 const EXPECTED_DELIVERY_STAGES: readonly DeliveryStage[] = [
   "local",

@@ -1,6 +1,7 @@
 import { Badge } from "@moonwitness/ui/components/badge";
 import { Panel } from "@moonwitness/ui/components/panel";
 import type { ObservatoryArtifact, ObservatoryTimelineEvent } from "../../types";
+import { useT } from "../../i18n";
 
 interface Props {
   readonly events: readonly ObservatoryTimelineEvent[];
@@ -30,16 +31,17 @@ function EventRow({ event }: { event: ObservatoryTimelineEvent }) {
 }
 
 function EventList({ events }: Pick<Props, "events">) {
+  const t = useT();
   return (
     <Panel
-      title={`Jejak Gambar → Stempel 100 (${events.length})`}
-      description="Urutan kronologis dari detak jantung agen, izin crayon, stempel bukti, & artefak."
+      title={t("timeline.eventsTitle", { count: events.length })}
+      description={t("timeline.description")}
       surface="default"
       frame="scuffed"
     >
       <div className="obs-list">
         {events.length === 0 ? (
-          <span className="obs-card-meta">Belum ada bukti coretan yang tercatat.</span>
+          <span className="obs-card-meta">{t("timeline.emptyProofs")}</span>
         ) : (
           events.map((event) => <EventRow key={event.id} event={event} />)
         )}
@@ -49,6 +51,7 @@ function EventList({ events }: Pick<Props, "events">) {
 }
 
 function ArtifactRow({ artifact }: { artifact: ObservatoryArtifact }) {
+  const t = useT();
   const hash = artifact.sha256.slice(0, 24);
   return (
     <div className="obs-row" key={artifact.id}>
@@ -58,22 +61,23 @@ function ArtifactRow({ artifact }: { artifact: ObservatoryArtifact }) {
         <div className="obs-card-meta">{hash}… · {artifact.size} bytes</div>
       </div>
       <span className="obs-card-meta">
-        {artifact.taskCode ?? artifact.planId ?? "belum dikaitkan"}
+        {artifact.taskCode ?? artifact.planId ?? t("timeline.unlinked")}
       </span>
     </div>
   );
 }
 
 function ArtifactList({ artifacts }: Pick<Props, "artifacts">) {
+  const t = useT();
   return (
     <Panel
-      title={`Rak Karya & Artefak (${artifacts.length})`}
-      description="File ber-hash di dalam folder resmi .plan."
+      title={t("timeline.artifactsTitle", { count: artifacts.length })}
+      description={t("timeline.artifactsDescription")}
       surface="default"
     >
       <div className="obs-list">
         {artifacts.length === 0 ? (
-          <span className="obs-card-meta">Belum ada karya yang tersimpan.</span>
+          <span className="obs-card-meta">{t("timeline.emptyArtifacts")}</span>
         ) : (
           artifacts.slice(0, 40).map((artifact) => (
             <ArtifactRow key={artifact.id} artifact={artifact} />

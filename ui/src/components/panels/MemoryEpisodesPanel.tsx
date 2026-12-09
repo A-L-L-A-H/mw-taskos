@@ -4,6 +4,7 @@ import { PitfallRow } from "./PitfallRow";
 import type { EpisodeMetadata } from "../../types";
 import { MemoryFilters } from "./MemoryFilters";
 import type { MemoryExplorerData } from "../memory-explorer-helpers";
+import { useT } from "../../i18n";
 
 interface Props {
   readonly data: MemoryExplorerData;
@@ -11,10 +12,11 @@ interface Props {
 }
 
 export function MemoryEpisodesPanel({ data, episodes }: Props) {
+  const t = useT();
   return (
     <Panel
-      title={`Laci Ingatan & Jebakan (${data.visible.length}/${episodes.length})`}
-      description="Metadata catatan baca-saja dari snapshot live. Ngintip detail gak bakal ngubah hitungan akses."
+      title={t("memory.episodesTitle", { visible: data.visible.length, total: episodes.length })}
+      description={t("memory.episodesDesc")}
       surface="default"
       frame="scuffed"
     >
@@ -28,8 +30,8 @@ export function MemoryEpisodesPanel({ data, episodes }: Props) {
       />
       {data.visible.length === 0 ? (
         <EmptyState
-          title="Belum ada catatan pelajaran yang cocok"
-          description="Catatan salah coret & cara benerinnya muncul di sini kalau Brain punya histori untuk kelas ini."
+          title={t("memory.emptyEpisodes")}
+          description={t("memory.emptyEpisodesHint")}
           headingLevel={3}
         />
       ) : (

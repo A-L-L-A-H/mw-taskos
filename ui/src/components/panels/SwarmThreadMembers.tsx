@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
 import {
   Table,
@@ -23,6 +24,7 @@ function MemberStateCell({
   readonly member: SwarmMemberRow;
   readonly stalled: ReadonlySet<string>;
 }) {
+  const t = useT();
   const isStalled = stalled.has(member.name);
   return (
     <StatusPill
@@ -36,6 +38,7 @@ function MemberStateCell({
 }
 
 export function ThreadMembersTable({ members, stalled, scrollLabel }: Props) {
+  const t = useT();
   return (
     <Table scrollLabel={scrollLabel} density="compact">
       <TableHead>
@@ -45,7 +48,7 @@ export function ThreadMembersTable({ members, stalled, scrollLabel }: Props) {
           <TableHeader>Runtime</TableHeader>
           <TableHeader>Task</TableHeader>
           <TableHeader>State</TableHeader>
-          <TableHeader>Last read</TableHeader>
+          <TableHeader>{t("legacy.lastRead")}</TableHeader>
         </TableRow>
       </TableHead>
       <TableBody>

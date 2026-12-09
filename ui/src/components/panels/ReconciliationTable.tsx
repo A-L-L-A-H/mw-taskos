@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
 import {
   Table,
@@ -27,6 +28,7 @@ function FindingRow({
   readonly isSelected: boolean;
   readonly onClick: () => void;
 }) {
+  const t = useT();
   const key = findingKey(finding, index);
   const variant = finding.status === "in_sync"
     ? "clean"
@@ -60,6 +62,7 @@ function FindingRow({
 }
 
 export function ReconciliationTable({ findings, selectedKey, onRowClick }: Props) {
+  const t = useT();
   return (
     <Table scrollLabel="Reconciliation findings" density="compact">
       <TableHead>
@@ -69,7 +72,7 @@ export function ReconciliationTable({ findings, selectedKey, onRowClick }: Props
           <TableHeader>Task</TableHeader>
           <TableHeader>Authority</TableHeader>
           <TableHeader>Triage</TableHeader>
-          <TableHeader>Safe action</TableHeader>
+          <TableHeader>{t("legacy.safeAction")}</TableHeader>
         </TableRow>
       </TableHead>
       <TableBody>

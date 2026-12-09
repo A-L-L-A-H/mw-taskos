@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
 import type {
@@ -76,6 +77,7 @@ export function HealthAndMetrics({
   ormSyncStatus,
   onNavigateTab,
 }: Props) {
+  const t = useT();
   const activeAgents = countActiveAgents(snapshot, activeSwarmMembers);
   const alerts = countDeadOrStalled(snapshot);
   const openLeases = snapshot?.health.activeLeases ?? snapshot?.leases.length ?? 0;
@@ -85,7 +87,7 @@ export function HealthAndMetrics({
   return (
     <section
       className="obs-telemetry-bar"
-      aria-label="Telemetry bar"
+      aria-label={t("legacy.telemetryBar")}
       data-testid="telemetry-bar"
     >
       <div className="obs-telemetry-item">
@@ -98,7 +100,7 @@ export function HealthAndMetrics({
         type="button"
         className="obs-telemetry-item obs-telemetry-btn"
         onClick={() => onNavigateTab?.(alerts.total > 0 || escalationCount > 0 ? "swarm" : "operations")}
-        title="Inspect stalled/dead agents and escalations"
+        title={t("legacy.inspectStalledDeadAgentsAndEscalations")}
       >
         <Badge
           variant={alerts.total > 0 || escalationCount > 0 ? "destructive" : "success"}
@@ -114,7 +116,7 @@ export function HealthAndMetrics({
         type="button"
         className="obs-telemetry-item obs-telemetry-btn"
         onClick={() => onNavigateTab?.("operations")}
-        title="Open Leases & Watchdog"
+        title={t("legacy.openLeasesWatchdog")}
       >
         <Badge variant={staleLeases > 0 ? "warning" : "cyan"} size="sm">
           Leases: {openLeases} open{staleLeases > 0 ? ` (${staleLeases} stale)` : ""}
@@ -125,7 +127,7 @@ export function HealthAndMetrics({
         type="button"
         className="obs-telemetry-item obs-telemetry-btn"
         onClick={() => onNavigateTab?.("command")}
-        title="Open Workboard"
+        title={t("legacy.openWorkboard")}
       >
         <Badge variant={activePlan?.pct === 100 ? "success" : "default"} size="sm">
           Tasks: {activePlan ? `${activePlan.done}/${activePlan.total} (${activePlan.pct}%)` : "0/0"}
@@ -136,7 +138,7 @@ export function HealthAndMetrics({
         type="button"
         className="obs-telemetry-item obs-telemetry-btn"
         onClick={() => onNavigateTab?.("reconciliation")}
-        title="Open Proofs & Sync (ORM)"
+        title={t("legacy.openProofsSyncOrm")}
       >
         <Badge variant={ormBadgeVariant(ormSyncStatus)} size="sm">
           {ormBadgeLabel(ormSyncStatus)}

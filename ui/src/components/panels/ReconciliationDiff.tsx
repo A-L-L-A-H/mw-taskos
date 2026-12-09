@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { Panel } from "@moonwitness/ui/components/panel";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
@@ -13,17 +14,18 @@ function statusVariant(finding: ReconciliationFinding) {
 }
 
 function HashComparison({ finding }: Props) {
+  const t = useT();
   const hasHashes = Boolean(finding.expected_hash || finding.observed_hash);
   if (!hasHashes) {
-    return <p className="obs-card-meta">This finding has no expected or observed hash to compare.</p>;
+    return <p className="obs-card-meta">{t("legacy.thisFindingHasNoExpectedOr")}</p>;
   }
   return (
     <div className="obs-recon-hashes">
-      <section aria-label="Expected projection">
+      <section aria-label={t("legacy.expectedProjection")}>
         <h4>Expected</h4>
         <code>{finding.expected_hash ?? "not provided"}</code>
       </section>
-      <section aria-label="Observed projection">
+      <section aria-label={t("legacy.observedProjection")}>
         <h4>Observed</h4>
         <code>{finding.observed_hash ?? "not provided"}</code>
       </section>
@@ -45,21 +47,23 @@ function triageLabelText(needsTriage: boolean): string {
 }
 
 function FindingMeta({ finding }: Props) {
+  const t = useT();
   return (
     <dl className="obs-recon-meta">
       <MetaRow label="Plane" value={finding.plane} />
       <MetaRow label="Plan" value={finding.plan_id} />
-      <MetaRow label="Task code" value={finding.task_code ?? "—"} />
-      <MetaRow label="Task URN" value={finding.task_urn ?? "—"} />
+      <MetaRow label={t("legacy.taskCode")} value={finding.task_code ?? "—"} />
+      <MetaRow label={t("legacy.taskUrn")} value={finding.task_urn ?? "—"} />
       <MetaRow label="Source" value={finding.source ?? "—"} />
       <MetaRow label="Authority" value={finding.authority} />
-      <MetaRow label="Safe action" value={finding.safe_action} />
-      <MetaRow label="Needs triage" value={triageLabelText(finding.needs_triage)} />
+      <MetaRow label={t("legacy.safeAction")} value={finding.safe_action} />
+      <MetaRow label={t("legacy.needsTriage")} value={triageLabelText(finding.needs_triage)} />
     </dl>
   );
 }
 
 function FindingHead({ finding }: Props) {
+  const t = useT();
   const triageVariant = finding.needs_triage ? "warning" : "default";
   const triageLabel = finding.needs_triage ? "needs triage" : "no triage";
   return (

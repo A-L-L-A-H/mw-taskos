@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import type {
   AiProviderStatus,
   ObservatoryPlanSnapshot,
@@ -57,6 +58,7 @@ export function RiotTopHud(props: {
   readonly sseState: SseState;
   readonly combo: number;
 }) {
+  const t = useT();
   const { snapshot, activePlan, graph, aiStatus, sseState, combo } = props;
   const done = graph.bossDone;
   const total = graph.bossTotal;
@@ -78,9 +80,9 @@ export function RiotTopHud(props: {
     <div className="riot-hud-top">
       <div className="riot-hud-brand">
         <div className="riot-hud-brand-row">
-          <span className="riot-on-air">ON AIR</span>
+          <span className="riot-on-air">{t("legacy.onAir")}</span>
           <span className="riot-brand-title">TASKOS // 24 CRAYON</span>
-          <span className="riot-brand-sub">PAMERAN KELAS RIOT</span>
+          <span className="riot-brand-sub">{t("legacy.pameranKelasRiot")}</span>
         </div>
         <div className="riot-chip-row">
           <span className="riot-chip riot-chip-lime">
@@ -121,7 +123,7 @@ export function RiotTopHud(props: {
 
       <div className="riot-hud-stat">
         <div className="riot-hud-stat-head">
-          <span className="riot-stat-label">CRAYON AKTIF</span>
+          <span className="riot-stat-label">{t("legacy.crayonAktif")}</span>
           <span className="riot-stat-value" style={{ color: "#00f0ff" }}>
             {graph.squadLive}/{Math.max(1, graph.squadTotal)}
           </span>
@@ -142,7 +144,7 @@ export function RiotTopHud(props: {
 
       <div className="riot-hud-stat">
         <div className="riot-hud-stat-head">
-          <span className="riot-stat-label">MESIN KELAS</span>
+          <span className="riot-stat-label">{t("legacy.mesinKelas")}</span>
           <span className="riot-stat-value" style={{ color: "#7cff4d" }}>
             {onlineServices}/{Math.max(1, services.length)} SVC
           </span>
@@ -161,7 +163,7 @@ export function RiotTopHud(props: {
         </div>
       </div>
 
-      <div className="riot-combo-badge" title="Click CLASH!! or beams to raise combo">
+      <div className="riot-combo-badge" title={t("legacy.clickClashOrBeamsToRaise")}>
         <span className="riot-combo-num">x{combo}</span>
         <span className="riot-combo-sub">COMBO</span>
       </div>
@@ -170,6 +172,7 @@ export function RiotTopHud(props: {
 }
 
 export function RiotToolbar(props: RiotHudProps) {
+  const t = useT();
   const {
     backdrop,
     layout,
@@ -190,7 +193,7 @@ export function RiotToolbar(props: RiotHudProps) {
   } = props;
 
   return (
-    <div className="riot-toolbar" role="toolbar" aria-label="Activity View controls">
+    <div className="riot-toolbar" role="toolbar" aria-label={t("legacy.activityViewControls")}>
       <div className="riot-btn-group">
         {BACKDROPS.map((item) => (
           <button
@@ -258,7 +261,7 @@ export function RiotToolbar(props: RiotHudProps) {
           type="button"
           className="riot-btn riot-btn-clash"
           onClick={onClash}
-          title="Bunyikan bel pameran All-Out Attack!"
+          title={t("legacy.bunyikanBelPameranAllOutAttack")}
         >
           CLASH!!
         </button>

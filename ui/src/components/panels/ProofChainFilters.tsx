@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { SelectField } from "@moonwitness/ui/components/select-field";
 import { ALL_PLANS, ALL_TASKS } from "../proof-chain-helpers";
@@ -27,6 +28,7 @@ export function ProofChainFilters({
   onPlanChange,
   onTaskChange,
 }: Props) {
+  const t = useT();
   return (
     <div className="obs-proof-filters">
       <label className="obs-mono" htmlFor="proof-plan">Plan</label>
@@ -45,7 +47,7 @@ export function ProofChainFilters({
         disabled={planFilter === ALL_PLANS}
         onChange={(event) => onTaskChange(event.target.value)}
       >
-        <option value={ALL_TASKS}>All tasks</option>
+        <option value={ALL_TASKS}>{t("legacy.allTasks")}</option>
         {taskCodes.map((code) => <option key={code} value={code}>{code}</option>)}
       </SelectField>
       {planFilter !== ALL_PLANS && hasData && (

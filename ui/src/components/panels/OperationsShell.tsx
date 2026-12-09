@@ -10,6 +10,7 @@ import { ReapButton, ReleaseDialog } from "./OperationsDialogs";
 import type { ActiveLeaseRow } from "../../types";
 import type { LeaseFilters } from "../operations-helpers";
 import type { OperationsData } from "./OperationsData";
+import { useT } from "../../i18n";
 
 interface Props {
   readonly data: OperationsData;
@@ -32,6 +33,7 @@ export function OperationsShell({
   onRelease,
   onClose,
 }: Props) {
+  const t = useT();
   const [handoffTarget, setHandoffTarget] = useState<ActiveLeaseRow | null>(null);
   const [toSessionId, setToSessionId] = useState("");
   const [handoffReason, setHandoffReason] = useState("");
@@ -53,8 +55,8 @@ export function OperationsShell({
   return (
     <div className="obs-operations-view" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <Panel
-        title={`Pinjam Crayon & Detak Jantung (${annotated.length} izin, ${heartbeats.length} absen)`}
-        description={`Waktu snapshot ${generatedAt}. Crayon ngantuk artinya izin pegang file sudah lewat batas waktu.`}
+        title={t("operations.title", { leases: annotated.length, heartbeats: heartbeats.length })}
+        description={t("operations.description", { time: generatedAt })}
         surface="default"
         frame="scuffed"
         actions={
@@ -93,7 +95,7 @@ export function OperationsShell({
               Handoff {handoffTarget.taskUrn} (from {handoffTarget.sessionId})
             </span>
             <Input
-              placeholder="Target session ID..."
+              placeholder={t("legacy.targetSessionId")}
               value={toSessionId}
               onChange={(e) => setToSessionId(e.target.value)}
               style={{ width: "12rem" }}
@@ -104,9 +106,7 @@ export function OperationsShell({
               onChange={(e) => setHandoffReason(e.target.value)}
               style={{ width: "13rem" }}
             />
-            <Button size="xs" variant="default" type="submit">
-              Confirm Handoff
-            </Button>
+            <Button size="xs" variant="default" type="submit">{t("legacy.confirmHandoff")}</Button>
             <Button size="xs" variant="outline" type="button" onClick={() => setHandoffTarget(null)}>
               Cancel
             </Button>
@@ -130,7 +130,7 @@ export function OperationsShell({
 
       <Panel
         title={`Detected agent processes (${agents.length}) and ecosystem (${ecosystem.length})`}
-        description="Runtime detection from the live workspace. Counts come from the snapshot."
+        description={t("legacy.runtimeDetectionFromTheLiveWorkspace")}
         surface="default"
         frame="line"
       >

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import { KanbanBoard } from "@moonwitness/ui/components/kanban-board";
 import type { KanbanColumn } from "@moonwitness/ui/components/kanban-board";
@@ -39,6 +40,7 @@ export function OperationsPanelBody({
   onHandoff,
   onStaleCard,
 }: Props) {
+  const t = useT();
   const columns: KanbanColumn[] = buildLeaseColumns({
     active,
     stale,
@@ -51,8 +53,8 @@ export function OperationsPanelBody({
   if (noData) {
     return (
       <EmptyState
-        title="No lease or heartbeat data"
-        description="The daemon has not recorded any active lease or heartbeat for this workspace."
+        title={t("legacy.noLeaseOrHeartbeatData")}
+        description={t("legacy.theDaemonHasNotRecordedAny")}
         headingLevel={3}
       />
     );
@@ -68,7 +70,7 @@ export function OperationsPanelBody({
       <KanbanBoard
         columns={columns}
         onCardAction={handleCardAction}
-        aria-label="Lease and heartbeat lanes"
+        aria-label={t("legacy.leaseAndHeartbeatLanes")}
       />
       <OperationsLeaseTable rows={visibleLeases} onRelease={onRelease} onHandoff={onHandoff} />
     </>

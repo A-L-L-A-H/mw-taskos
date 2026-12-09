@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { ObservatorySnapshot } from "../../types";
 import { buildMangaFeedItems } from "./riot-graph";
 import type { RiotClashEntry } from "./riot-types";
+import { useT } from "../../i18n";
 
 export interface LiveMangaFeedProps {
   readonly snapshot: ObservatorySnapshot | null;
@@ -35,6 +36,7 @@ export function LiveMangaFeed({
   onClearNodeFilter,
   onInspectTaskCode,
 }: LiveMangaFeedProps) {
+  const t = useT();
   const [search, setSearch] = useState("");
   const [kindIdx, setKindIdx] = useState(0);
   const filterKind = FILTER_CYCLE[kindIdx % FILTER_CYCLE.length] ?? "all";
@@ -50,12 +52,12 @@ export function LiveMangaFeed({
     (snapshot?.swarm.members ?? []).filter((m) => m.state !== "killed").length;
 
   return (
-    <aside className="riot-feed-panel" aria-label="Live Manga Feed">
+    <aside className="riot-feed-panel" aria-label={t("legacy.liveMangaFeed")}>
       <div className="riot-feed-header">
-        <img src={avatarUrl} alt="Bu Guru Crayon" className="riot-feed-avatar" />
+        <img src={avatarUrl} alt={t("riot.feedAvatarAlt")} className="riot-feed-avatar" />
         <div>
-          <div className="riot-feed-title">CORETAN LIVE KELAS</div>
-          <div className="riot-feed-sub">{activeStageCount} crayon lagi aktif</div>
+          <div className="riot-feed-title">{t("riot.feedTitle")}</div>
+          <div className="riot-feed-sub">{t("riot.crayonsActive", { count: activeStageCount })}</div>
         </div>
       </div>
 
@@ -65,15 +67,15 @@ export function LiveMangaFeed({
           className="riot-feed-input"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Cari celotehan / aktivitas..."
-          aria-label="Cari celotehan atau aktivitas kelas"
+          placeholder={t("legacy.cariCelotehanAktivitas")}
+          aria-label={t("legacy.cariCelotehanAtauAktivitasKelas")}
         />
         <button
           type="button"
           className="riot-btn"
           data-active={filterKind !== "all"}
           onClick={() => setKindIdx((i) => (i + 1) % FILTER_CYCLE.length)}
-          title="Cycle feed category"
+          title={t("legacy.cycleFeedCategory")}
         >
           {filterKind.toUpperCase()}
         </button>
@@ -115,7 +117,7 @@ export function LiveMangaFeed({
               color: "#94a3b8",
             }}
           >
-            Kelas lagi hening. Pencet CLASH!! atau hapus filter ya.
+            {t("riot.classQuiet")}
           </div>
         ) : (
           items.map((item) => (

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import { Panel } from "@moonwitness/ui/components/panel";
@@ -19,6 +20,7 @@ interface MagpieJobDetail extends MagpieJobSummary {
 }
 
 export function SwarmJobsPanel() {
+  const t = useT();
   const [jobs, setJobs] = useState<MagpieJobSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<MagpieJobDetail | null>(null);
@@ -100,13 +102,11 @@ export function SwarmJobsPanel() {
   return (
     <Panel
       title={`Magpie Background Jobs (${jobs.length})`}
-      description="Autonomous Magpie worker and subswarm jobs running under Observatory telemetry."
+      description={t("legacy.autonomousMagpieWorkerAndSubswarmJobs")}
       surface="default"
       frame="line"
       actions={
-        <Button size="xs" variant="outline" onClick={() => void loadJobs()}>
-          Refresh Jobs
-        </Button>
+        <Button size="xs" variant="outline" onClick={() => void loadJobs()}>{t("legacy.refreshJobs")}</Button>
       }
     >
       {error && (
@@ -116,7 +116,7 @@ export function SwarmJobsPanel() {
       )}
 
       {jobs.length === 0 ? (
-        <div className="obs-mesh-empty">No async Magpie jobs started in this Observatory process.</div>
+        <div className="obs-mesh-empty">{t("legacy.noAsyncMagpieJobsStartedIn")}</div>
       ) : (
         <div className="obs-jobs-list">
           {jobs.map((job) => (

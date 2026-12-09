@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@moonwitness/ui/components/badge";
 import type { ObservatoryPlanSnapshot, WorkspaceRegistryEntry } from "../types";
+import { useT } from "../i18n";
 import { ALL_VALUE, TAB_LABELS, type LegacyTabId, type TabId } from "./observatory-shell/constants";
 
 export interface CommandPaletteProps {
@@ -59,6 +60,7 @@ export function CommandPalette(props: CommandPaletteProps) {
     onToggleFocusMode,
   } = props;
 
+  const t = useT();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -87,40 +89,40 @@ export function CommandPalette(props: CommandPaletteProps) {
       {
         id: "action:scan-os",
         category: "Action",
-        title: "Absen Kelas & Crayon OS (Scan OS)",
-        subtitle: "Cari semua folder project, buku .plan, dan kotak crayon IDE/agen",
-        searchText: "action scan os workspaces discover coding agents absen kelas",
+        title: t("header.scanOs"),
+        subtitle: t("palette.scanOs.subtitle"),
+        searchText: "action scan os workspaces discover coding agents",
         run: onScanOs,
       },
       {
         id: "action:reindex",
         category: "Action",
-        title: "Rapihin Index Buku & Peta Garis (Reindex)",
-        subtitle: "Susun ulang indeks SQLite dan jalur Peta Garis WorkGraph",
-        searchText: "action reindex plans knowledge graph rebuild sqlite rapihin",
+        title: t("header.reindex"),
+        subtitle: t("palette.reindex.subtitle"),
+        searchText: "action reindex plans knowledge graph rebuild sqlite",
         run: onReindex,
       },
       {
         id: "action:reap",
         category: "Action",
-        title: "Sapu Crayon Nganggur (Reap Expired Leases)",
-        subtitle: "Ambil alih lagi halaman yang ditinggal agen ketiduran",
-        searchText: "action reap expired leases recover stale tasks sapu",
+        title: t("leases.reap"),
+        subtitle: t("nav.operations.desc"),
+        searchText: "action reap expired leases recover stale tasks",
         run: onReap,
       },
       {
         id: "action:focus",
         category: "Action",
-        title: focusMode ? "Keluar Mode Fokus (Exit Focus)" : "Masuk Mode Fokus (Focus Mode)",
-        subtitle: "Lipat hiasan atas biar khusyuk mewarnai satu halaman penuh",
+        title: focusMode ? t("tour.finish") : t("header.appearance"),
+        subtitle: t("nav.flow.desc"),
         searchText: "action focus mode toggle zen header",
         run: onToggleFocusMode,
       },
       {
         id: "action:all-workspaces",
         category: "Action",
-        title: "Show All Workspaces",
-        subtitle: "Clear workspace filter",
+        title: t("header.allWorkspaces", { count: workspaces.length }),
+        subtitle: t("common.reset"),
         searchText: "action reset all workspaces filter",
         run: () => onSelectWorkspace(ALL_VALUE),
       },
@@ -131,7 +133,7 @@ export function CommandPalette(props: CommandPaletteProps) {
         id: `tab:${tabId}`,
         category: "Tab",
         title: label,
-        subtitle: tabId === activeTab ? `${tabId} · active` : `Switch to #${tabId}`,
+        subtitle: tabId === activeTab ? `${tabId} · ${t("common.status")}` : `#${tabId}`,
         badge: tabId === activeTab ? "Active" : undefined,
         searchText: `tab ${tabId} ${label}`.toLowerCase(),
         run: () => onSelectTab(tabId),
@@ -179,6 +181,7 @@ export function CommandPalette(props: CommandPaletteProps) {
     onReindex,
     onReap,
     onToggleFocusMode,
+    t,
   ]);
 
   const filtered = useMemo(() => {
@@ -212,7 +215,7 @@ export function CommandPalette(props: CommandPaletteProps) {
         className="obs-palette-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label="Observatory Command Palette"
+        aria-label={t("header.commandPalette")}
       >
         <div className="obs-palette-header">
           <input
@@ -239,15 +242,15 @@ export function CommandPalette(props: CommandPaletteProps) {
                 onOpenChange(false);
               }
             }}
-            placeholder="Lompat ke tab, kode tugas, kelas, atau aksi..."
-            aria-label="Search commands, tabs, tasks, and workspaces"
+            placeholder={t("palette.placeholder")}
+            aria-label={t("palette.placeholder")}
           />
           <span className="obs-palette-kbd">ESC</span>
         </div>
 
-        <div className="obs-palette-list" role="listbox" aria-label="Command results">
+        <div className="obs-palette-list" role="listbox" aria-label={t("palette.group.navigate")}>
           {filtered.length === 0 ? (
-            <div className="obs-palette-empty">Gak ada tab, tugas, kelas, atau aksi yang cocok.</div>
+            <div className="obs-palette-empty">{t("palette.empty")}</div>
           ) : (
             filtered.map((entry, idx) => (
               <button
@@ -274,8 +277,8 @@ export function CommandPalette(props: CommandPaletteProps) {
         </div>
 
         <div className="obs-palette-footer">
-          <span>↑↓ Navigate · ↵ Run · Esc Close</span>
-          <span>{filtered.length} results</span>
+          <span>{t("palette.hint")}</span>
+          <span>{filtered.length}</span>
         </div>
       </div>
     </div>

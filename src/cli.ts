@@ -127,13 +127,15 @@ const BOOLEAN_FLAGS = new Set([
   "no-open",
   "no-start",
   "uninstall",
-  "force",
   "allow-external",
   "allow-remote",
   "insecure-host",
   "behind-tls",
   // NOTE: "verify" intentionally NOT boolean — `task add --verify <cmd>` takes a
   // value; `income ledger --verify` still works as truthy string. See allah-income-conflict-v1.
+  // NOTE: "force" intentionally NOT boolean — `lease reap --force <task-urn>` takes
+  // the target URN. A bare `--force` (no value) is rejected by cmdLease, never bound
+  // as a SQLite parameter (see allah-lease-force-bind-v1).
 ]);
 
 function parseArgs(argv: readonly string[]): ParsedArgs {

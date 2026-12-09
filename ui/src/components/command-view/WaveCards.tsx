@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { Button } from "@moonwitness/ui/components/button";
 import { Panel } from "@moonwitness/ui/components/panel";
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function WaveCards({ plan, steps, selectedWave, onSelect }: Props) {
+  const t = useT();
   const description = `Ready frontier: ${plan.frontier.join(", ") || "none"}${
     selectedWave !== "all" ? ` · Filtered: ${selectedWave}` : ""
   }`;
@@ -24,9 +26,7 @@ export function WaveCards({ plan, steps, selectedWave, onSelect }: Props) {
       frame="scuffed"
       actions={
         selectedWave !== "all" ? (
-          <Button size="xs" variant="outline" onClick={() => onSelect("all")}>
-            All Waves
-          </Button>
+          <Button size="xs" variant="outline" onClick={() => onSelect("all")}>{t("legacy.allWaves")}</Button>
         ) : null
       }
     >
@@ -69,7 +69,7 @@ export function WaveCards({ plan, steps, selectedWave, onSelect }: Props) {
                   {qStatus}
                 </Badge>
               </div>
-              {active && <Badge variant="cyan" size="sm">ACTIVE FILTER</Badge>}
+              {active && <Badge variant="cyan" size="sm">{t("legacy.activeFilter")}</Badge>}
             </button>
           );
         })}

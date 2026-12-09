@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { Button } from "@moonwitness/ui/components/button";
 import { normalizeRiskBadgeVariant, normalizeTaskBadgeVariant } from "../../lib/statusSemantics";
@@ -74,6 +75,7 @@ export const BADGE_STYLE = {
 } as const;
 
 export function TableCellValue({ row, column }: { row: WorkGraphTableRow; column: string }) {
+  const t = useT();
   if (column === "state") {
     return <Badge variant={stateBadgeVariant(row.state)} size="sm">{row.state}</Badge>;
   }
@@ -91,11 +93,10 @@ export function TableCellValue({ row, column }: { row: WorkGraphTableRow; column
 }
 
 export function EmptyPlanPanel() {
+  const t = useT();
   return (
     <div className="obs-workgraph-view">
-      <div className="obs-empty-state" style={{ textAlign: "center", padding: "3rem" }}>
-        No plan selected
-      </div>
+      <div className="obs-empty-state" style={{ textAlign: "center", padding: "3rem" }}>{t("legacy.noPlanSelected")}</div>
     </div>
   );
 }

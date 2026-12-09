@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Button } from "@moonwitness/ui/components/button";
 import { ConfirmDialog } from "@moonwitness/ui/components/confirm-dialog";
 import type { ActiveLeaseRow } from "../../types";
@@ -12,14 +13,13 @@ export function ReapButton({
   readonly onReapAll: () => void;
   readonly onReapOne: () => void;
 }) {
+  const t = useT();
   const handleClick = () => {
     if (staleCount === 1) onReapOne();
     else onReapAll();
   };
   return (
-    <Button size="sm" variant="outline" disabled={staleCount === 0} onClick={handleClick}>
-      Reap expired
-    </Button>
+    <Button size="sm" variant="outline" disabled={staleCount === 0} onClick={handleClick}>{t("legacy.reapExpired")}</Button>
   );
 }
 
@@ -33,6 +33,7 @@ export function ReleaseDialog({
   readonly onClose: () => void;
   readonly onConfirm: (urn: string) => void;
 }) {
+  const t = useT();
   const description = lease
     ? `Release the lease held by ${lease.agentRuntime} for ${leaseTaskCode(lease.taskUrn)}?`
     : "";
@@ -40,7 +41,7 @@ export function ReleaseDialog({
     <ConfirmDialog
       open={lease !== null}
       onOpenChange={(open) => { if (!open) onClose(); }}
-      title="Release lease"
+      title={t("legacy.releaseLease")}
       description={description}
       consequence="The task returns to the ready frontier and another agent may claim it."
       confirmLabel="Release lease"

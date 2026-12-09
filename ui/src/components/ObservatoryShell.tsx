@@ -41,6 +41,7 @@ import {
   resolveTabAlias,
 } from "./observatory-shell/constants";
 import { CommandPalette } from "./CommandPalette";
+import { useI18n } from "../i18n";
 import { TaskDrawer } from "./command-view/TaskDrawer";
 import { ToastStack } from "./observatory-shell/ToastStack";
 import { HeaderControls } from "./observatory-shell/HeaderControls";
@@ -204,6 +205,7 @@ export function ObservatoryShell(props: {
     onRefreshRegistry,
   } = props;
 
+  const { t } = useI18n();
   const plans = snapshot?.plans ?? [];
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [showWelcome, setShowWelcome] = useState(() => {
@@ -314,9 +316,7 @@ export function ObservatoryShell(props: {
 
   return (
     <div className="obs-shell" data-focus-mode={focusMode ? "on" : "off"}>
-      <a href="#obs-main-content" className="obs-skip-link" style={{ position: "absolute", left: "-9999px" }}>
-        Skip to main content
-      </a>
+      <a href="#obs-main-content" className="obs-skip-link" style={{ position: "absolute", left: "-9999px" }}>{t("legacy.skipToMainContent")}</a>
       <ToastStack toasts={toasts} onDismiss={onDismissToast} />
 
       <ErrorState
@@ -336,7 +336,7 @@ export function ObservatoryShell(props: {
       <div className="obs-focus-toggle obs-top-utility">
         <div className="obs-top-utility-brand">
           <CrayonMark size={18} />
-          <span className="obs-top-on-air">ON AIR</span>
+          <span className="obs-top-on-air">{t("legacy.onAir")}</span>
           <span>TASKOS // 24 CRAYON</span>
           <span style={{ color: "var(--riot-cyan)" }}>
             {plans.length} Buku · {workspaces.length} Kelas · {activeSwarmMembers} Swarm
@@ -355,17 +355,17 @@ export function ObservatoryShell(props: {
             size="sm"
             variant="outline"
             onClick={() => setPaletteOpen(true)}
-            title="Buka Command Palette (Ctrl+K / Cmd+K)"
+            title={t("header.commandPalette")}
           >
-            ⌘K Palette
+            ⌘K {t("header.paletteButton")}
           </Button>
           <Button
             size="sm"
             variant="outline"
             onClick={() => onTabChange("riot")}
-            title="Buka Riot Stage di Flow Studio"
+            title={t("header.riotStage")}
           >
-            Riot Stage
+            {t("header.riotStage")}
           </Button>
         </div>
       </div>
@@ -384,7 +384,7 @@ export function ObservatoryShell(props: {
           <div className="obs-page-header-wrap">
             <div className="obs-brand-strip">
               {doodlebook ? (
-                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }} title="DOODLEBOOK Skin Active">
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }} title={t("legacy.doodlebookSkinActive")}>
                   <img
                     src={doodlebookLogoUrl}
                     alt="DOODLEBOOK"
@@ -411,12 +411,12 @@ export function ObservatoryShell(props: {
               ) : (
                 <img
                   src={mode === "light" ? crayonLockupLightUrl : crayonLockupDarkUrl}
-                  alt="TaskOS Buku Gambar 24 Crayon"
+                  alt={t("legacy.taskosBukuGambar24Crayon")}
                   className="obs-lockup-banner"
                 />
               )}
               <span className="obs-subtitle">
-                {snapshot?.repoRoot ?? "lagi ngabsen kelas..."} ·{" "}
+                {snapshot?.repoRoot ?? t("operations.scanning")} ·{" "}
                 {snapshot?.generatedAt ? snapshot.generatedAt.slice(11, 19) + "Z" : ""}
               </span>
             </div>
@@ -468,7 +468,7 @@ export function ObservatoryShell(props: {
 
       {snapshot && plans.length === 0 && (
         <section
-          aria-label="Empty Plan State"
+          aria-label={t("legacy.emptyPlanState")}
           style={{
             marginBottom: "1rem",
             padding: "1.1rem 1.25rem",
@@ -486,7 +486,7 @@ export function ObservatoryShell(props: {
           <div style={{ display: "flex", alignItems: "center", gap: "1rem", flex: "1 1 28rem" }}>
             <img
               src={emptySketchbookUrl}
-              alt="Buku Gambar Masih Putih Bersih"
+              alt={t("empty.title")}
               style={{
                 width: "84px",
                 height: "84px",
@@ -498,11 +498,10 @@ export function ObservatoryShell(props: {
             />
             <div>
               <div style={{ fontWeight: 700, fontSize: "0.95rem", marginBottom: "0.25rem" }}>
-                Halaman buku gambarmu masih putih bersih nih, Guru!
+                {t("empty.title")}
               </div>
               <div style={{ fontSize: "0.85rem", opacity: 0.88, marginBottom: "0.5rem" }}>
-                Kotak crayon 24 warna sudah siap di meja, masa anak-anak kelas disuruh bengong doang? Yuk bikin halaman
-                rencana pertama biar mereka mulai mewarnai di dalam garis:
+                {t("empty.body")}
               </div>
               <code
                 style={{
@@ -520,7 +519,7 @@ export function ObservatoryShell(props: {
             </div>
           </div>
           <Button size="sm" variant="default" onClick={handleCopyInitCmd}>
-            {copiedInitCmd ? "Tersalin! Paste di terminal" : "Copy Command Init"}
+            {copiedInitCmd ? t("empty.copied") : t("empty.copyCommand")}
           </Button>
         </section>
       )}
@@ -555,7 +554,7 @@ export function ObservatoryShell(props: {
       <main id="obs-main-content">
         {snapshot === null && (
           <div style={{ marginBottom: "1rem" }}>
-            <SkeletonRows rows={4} label="Membuka buku gambar..." />
+            <SkeletonRows rows={4} label={t("legacy.membukaBukuGambar")} />
           </div>
         )}
         <Tabs value={tab} onValueChange={(val) => onTabChange(resolveTabAlias(val))} className="obs-tabs-container">

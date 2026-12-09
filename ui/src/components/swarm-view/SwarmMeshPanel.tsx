@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import { Input } from "@moonwitness/ui/components/input";
@@ -28,6 +29,7 @@ interface MeshMessageRow {
 }
 
 export function SwarmMeshPanel() {
+  const t = useT();
   const [presence, setPresence] = useState<MeshPresenceRow[]>([]);
   const [messages, setMessages] = useState<MeshMessageRow[]>([]);
   const [head, setHead] = useState(0);
@@ -100,7 +102,7 @@ export function SwarmMeshPanel() {
   return (
     <Panel
       title={`Global Cross-Project Mesh (${presence.length} sessions · head #${head})`}
-      description="Live presence, active file locks, and cross-repository @mention channels across all coding agents."
+      description={t("legacy.livePresenceActiveFileLocksAnd")}
       surface="default"
       frame="line"
       actions={
@@ -117,7 +119,7 @@ export function SwarmMeshPanel() {
 
       <div className="obs-mesh-sessions">
         {presence.length === 0 ? (
-          <div className="obs-mesh-empty">No active cross-project sessions announced yet.</div>
+          <div className="obs-mesh-empty">{t("legacy.noActiveCrossProjectSessionsAnnounced")}</div>
         ) : (
           presence.map((p) => (
             <div key={p.sessionId} className="obs-mesh-session-card" data-status={p.status}>
@@ -142,30 +144,28 @@ export function SwarmMeshPanel() {
           placeholder="Channel"
           value={channel}
           onChange={(e) => setChannel(e.target.value)}
-          aria-label="Mesh channel"
+          aria-label={t("legacy.meshChannel")}
         />
         <Input
           style={{ maxWidth: "8.5rem" }}
           placeholder="Agent"
           value={fromAgent}
           onChange={(e) => setFromAgent(e.target.value)}
-          aria-label="Mesh sender agent"
+          aria-label={t("legacy.meshSenderAgent")}
         />
         <Input
           style={{ flex: 1, minWidth: "12rem" }}
-          placeholder="Broadcast to Global Mesh (e.g. @builder check api route)..."
+          placeholder={t("legacy.broadcastToGlobalMeshEG")}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          aria-label="Mesh message text"
+          aria-label={t("legacy.meshMessageText")}
         />
-        <Button size="sm" variant="default" type="submit" disabled={posting || !text.trim()}>
-          Send Mesh
-        </Button>
+        <Button size="sm" variant="default" type="submit" disabled={posting || !text.trim()}>{t("legacy.sendMesh")}</Button>
       </form>
 
       <div className="obs-mesh-feed">
         {messages.length === 0 ? (
-          <div className="obs-mesh-empty">No Global Mesh messages yet.</div>
+          <div className="obs-mesh-empty">{t("legacy.noGlobalMeshMessagesYet")}</div>
         ) : (
           messages.map((m) => (
             <div key={m.seq} className="obs-mesh-message">

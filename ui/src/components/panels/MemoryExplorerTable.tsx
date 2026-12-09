@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import { ErrorState } from "@moonwitness/ui/components/error-state";
@@ -30,11 +31,12 @@ function MatchCard({ episode }: { readonly episode: PitfallEpisode }) {
 }
 
 export function MemoryMatches({ detail, loading, error }: Props) {
+  const t = useT();
   if (loading) {
-    return <p className="obs-card-meta" role="status">Loading pitfall matches...</p>;
+    return <p className="obs-card-meta" role="status">{t("legacy.loadingPitfallMatches")}</p>;
   }
   if (error) {
-    return <ErrorState title="Pitfall detail failed" description={error} headingLevel={3} />;
+    return <ErrorState title={t("legacy.pitfallDetailFailed")} description={error} headingLevel={3} />;
   }
   if (!detail) return null;
   return (
@@ -42,8 +44,8 @@ export function MemoryMatches({ detail, loading, error }: Props) {
       <h3>Related pitfalls ({detail.count})</h3>
       {detail.episodes.length === 0 ? (
         <EmptyState
-          title="No matching pitfalls"
-          description="This episode has no related failure entries for the selected path or task."
+          title={t("legacy.noMatchingPitfalls")}
+          description={t("legacy.thisEpisodeHasNoRelatedFailure")}
           headingLevel={4}
         />
       ) : (

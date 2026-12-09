@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useMemo, useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import { Panel } from "@moonwitness/ui/components/panel";
@@ -25,6 +26,7 @@ interface Props {
 }
 
 export function SwarmView({ swarm, plan, onRefresh }: Props) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [actionResult, setActionResult] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -45,13 +47,18 @@ export function SwarmView({ swarm, plan, onRefresh }: Props) {
       });
       const text = await response.text();
       if (!response.ok) {
-        setActionError(`${label} failed: ${readErrorMessage(text, response.status)}`);
+        setActionError(t("swarm.actionFailed", { label, error: readErrorMessage(text, response.status) }));
         return;
       }
-      setActionResult(`${label} succeeded.`);
+      setActionResult(t("swarm.actionSucceeded", { label }));
       onRefresh();
     } catch (error) {
-      setActionError(`${label} failed: ${error instanceof Error ? error.message : "network error"}`);
+      setActionError(
+        t("swarm.actionFailed", {
+          label,
+          error: error instanceof Error ? error.message : t("swarm.networkError"),
+        }),
+      );
     } finally {
       setBusy(false);
     }
@@ -61,13 +68,17 @@ export function SwarmView({ swarm, plan, onRefresh }: Props) {
     void postAction("Kill worker", "/api/swarm/kill", { name });
   };
 
-  const description = `Kelas: ${swarm.session?.swarm_id ?? "default"} · Papan #${swarm.head
-    } · Thread: ${swarm.threads.length} · Bengong: ${swarm.stalledMembers.length}`;
+  const description = t("swarm.headerDescription", {
+    swarmId: swarm.session?.swarm_id ?? "default",
+    head: swarm.head,
+    threads: swarm.threads.length,
+    stalled: swarm.stalledMembers.length,
+  });
 
   return (
     <div className="obs-swarm-view" style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
       <Panel
-        title={swarm.session?.title ?? "Kelas Swarm 24 Crayon"}
+        title={swarm.session?.title ?? t("swarm.defaultTitle")}
         description={description}
         surface="default"
         frame="scuffed"
@@ -78,9 +89,7 @@ export function SwarmView({ swarm, plan, onRefresh }: Props) {
               variant="outline"
               disabled={busy}
               onClick={() => void postAction("Cek crayon bengong", "/api/swarm/monitor")}
-            >
-              Cek Anak Bengong
-            </Button>
+            >{t("legacy.cekAnakBengong")}</Button>
             {!swarm.session && plan && (
               <Button
                 size="xs"
@@ -90,9 +99,7 @@ export function SwarmView({ swarm, plan, onRefresh }: Props) {
                   title: plan.title,
                   planId: plan.planId,
                 })}
-              >
-                Init Plan Swarm
-              </Button>
+              >{t("legacy.initPlanSwarm")}</Button>
             )}
           </div>
         }
@@ -114,8 +121,8 @@ export function SwarmView({ swarm, plan, onRefresh }: Props) {
       <SwarmThreads swarm={swarm} />
 
       <Panel
-        title={`Swarm Blackboard (${swarm.messages.length} shown · head #${swarm.head})`}
-        description="Shared vendor-neutral blackboard across all CLIs and IDEs."
+        title={t("swarm.blackboardTitle", { count: swarm.messages.length, head: swarm.head })}
+        description={t("legacy.sharedVendorNeutralBlackboardAcrossAll")}
         surface="default"
         frame="line"
       >

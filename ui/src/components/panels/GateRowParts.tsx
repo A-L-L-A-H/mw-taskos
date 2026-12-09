@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
 import type { ObservatoryTaskRow } from "../../types";
@@ -42,17 +43,18 @@ export function GateRowFacts({ task }: { task: ObservatoryTaskRow }) {
 }
 
 function VerifyCommandsSection({ commands }: { commands: readonly VerifyCommand[] }) {
+  const t = useT();
   if (commands.length === 0) {
     return (
       <section>
-        <h4>Verify commands</h4>
+        <h4>{t("legacy.verifyCommands")}</h4>
         <p className="obs-card-meta">none</p>
       </section>
     );
   }
   return (
     <section>
-      <h4>Verify commands</h4>
+      <h4>{t("legacy.verifyCommands")}</h4>
       <ol>
         {commands.map((command) => (
           <li key={command.cmd}>
@@ -95,14 +97,15 @@ function dashIfUndefined(value: number | undefined): string {
 }
 
 export function GateRowLists({ task }: { task: ObservatoryTaskRow }) {
+  const t = useT();
   return (
     <div className="obs-gate-lists">
-      <PathList title="Owner files" values={task.ownerFiles} />
-      <PathList title="Owner globs" values={task.ownerGlobs} />
+      <PathList title={t("legacy.ownerFiles")} values={task.ownerFiles} />
+      <PathList title={t("legacy.ownerGlobs")} values={task.ownerGlobs} />
       <VerifyCommandsSection commands={task.verifyCommands} />
       <InvariantsSection invariants={task.invariants} />
-      <PathList title="Do not" values={task.doNot} />
-      <PathList title="Acceptance criteria" values={task.acceptanceCriteria} />
+      <PathList title={t("legacy.doNot")} values={task.doNot} />
+      <PathList title={t("legacy.acceptanceCriteria")} values={task.acceptanceCriteria} />
     </div>
   );
 }

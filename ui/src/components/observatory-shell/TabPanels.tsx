@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { Button } from "@moonwitness/ui/components/button";
@@ -191,6 +192,7 @@ function FlowStudioPanel({
   | "onInspectTaskCode"
   | "onInlineAction"
 >) {
+  const t = useT();
   const [submode, setSubmode] = useState<FlowSubmode>(() =>
     initialSubmode === "riot" || initialSubmode === "workgraph" ? initialSubmode : "live",
   );
@@ -203,16 +205,10 @@ function FlowStudioPanel({
 
   return (
     <TabsContent value="flow">
-      <div className="obs-submode-bar" role="group" aria-label="Flow Studio modes">
-        <Button size="xs" variant={submode === "live" ? "default" : "outline"} onClick={() => setSubmode("live")}>
-          Live Flow Canvas
-        </Button>
-        <Button size="xs" variant={submode === "riot" ? "default" : "outline"} onClick={() => setSubmode("riot")}>
-          Riot Stage
-        </Button>
-        <Button size="xs" variant={submode === "workgraph" ? "default" : "outline"} onClick={() => setSubmode("workgraph")}>
-          WorkGraph Map
-        </Button>
+      <div className="obs-submode-bar" role="group" aria-label={t("legacy.flowStudioModes")}>
+        <Button size="xs" variant={submode === "live" ? "default" : "outline"} onClick={() => setSubmode("live")}>{t("legacy.liveFlowCanvas")}</Button>
+        <Button size="xs" variant={submode === "riot" ? "default" : "outline"} onClick={() => setSubmode("riot")}>{t("legacy.riotStage")}</Button>
+        <Button size="xs" variant={submode === "workgraph" ? "default" : "outline"} onClick={() => setSubmode("workgraph")}>{t("legacy.workgraphMap")}</Button>
       </div>
 
       {submode === "live" && (
@@ -286,12 +282,13 @@ function WorkboardPanel({
   | "onReap"
   | "onInlineAction"
 >) {
+  const t = useT();
   const [submode, setSubmode] = useState<WorkboardSubmode>("kanban");
   const [selectedTask, setSelectedTask] = useState<ObservatoryTaskRow | null>(null);
 
   return (
     <TabsContent value="command">
-      <div className="obs-submode-bar" role="group" aria-label="Workboard views">
+      <div className="obs-submode-bar" role="group" aria-label={t("legacy.workboardViews")}>
         <Button size="xs" variant={submode === "kanban" ? "default" : "outline"} onClick={() => setSubmode("kanban")}>
           Kanban / Queue
         </Button>
@@ -359,17 +356,18 @@ function EscalationsPanel({
   readonly busy?: boolean;
   readonly onInlineAction?: (action: InlineFlowAction, target: InlineActionTarget) => void;
 }) {
+  const t = useT();
   return (
     <Panel
       title={`Escalations & Stalls (${escalations.length})`}
-      description="Live stalled members, human-tier escalations, and crash signals"
+      description={t("legacy.liveStalledMembersHumanTierEscalations")}
       surface="default"
       frame="scuffed"
     >
       {escalations.length === 0 ? (
         <EmptyState
-          title="No active escalations"
-          description="All swarm members and tasks are running without stalled or human-escalated alerts."
+          title={t("legacy.noActiveEscalations")}
+          description={t("legacy.allSwarmMembersAndTasksAre")}
           headingLevel={3}
         />
       ) : (
@@ -462,6 +460,7 @@ function FleetSwarmPanel({
   | "onProbeAi"
   | "onInlineAction"
 >) {
+  const t = useT();
   const [submode, setSubmode] = useState<SwarmSubmode>(() =>
     initialSubmode === "radar" || initialSubmode === "intel" || initialSubmode === "escalations"
       ? initialSubmode
@@ -482,15 +481,11 @@ function FleetSwarmPanel({
         <Button size="xs" variant={submode === "all" ? "default" : "outline"} onClick={() => setSubmode("all")}>
           All Fleet &amp; Swarm
         </Button>
-        <Button size="xs" variant={submode === "radar" ? "default" : "outline"} onClick={() => setSubmode("radar")}>
-          Agent Telemetry
-        </Button>
+        <Button size="xs" variant={submode === "radar" ? "default" : "outline"} onClick={() => setSubmode("radar")}>{t("legacy.agentTelemetry")}</Button>
         <Button size="xs" variant={submode === "escalations" ? "default" : "outline"} onClick={() => setSubmode("escalations")}>
           Escalations ({escalations.length})
         </Button>
-        <Button size="xs" variant={submode === "intel" ? "default" : "outline"} onClick={() => setSubmode("intel")}>
-          AI Advisor
-        </Button>
+        <Button size="xs" variant={submode === "intel" ? "default" : "outline"} onClick={() => setSubmode("intel")}>{t("legacy.aiAdvisor")}</Button>
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -536,6 +531,7 @@ function OperationsWatchdogPanel({
   onReap,
   onInlineAction,
 }: Pick<ViewProps, "snapshot" | "activePlan" | "initialSubmode" | "onReap" | "onInlineAction">) {
+  const t = useT();
   const [submode, setSubmode] = useState<OperationsSubmode>(() =>
     initialSubmode === "governance" ? "governance" : "all",
   );
@@ -583,6 +579,7 @@ function ReconciliationAndProofsPanel({
   ViewProps,
   "snapshot" | "activePlan" | "selectedPlan" | "ormSyncStatus" | "initialSubmode" | "onOrmSync"
 >) {
+  const t = useT();
   const [submode, setSubmode] = useState<ReconciliationSubmode>(() =>
     initialSubmode === "proofs" || initialSubmode === "timeline" || initialSubmode === "connect"
       ? initialSubmode
@@ -670,6 +667,7 @@ function WorkspacesAndBrainPanel({
   ViewProps,
   "snapshot" | "workspaces" | "selectedWorkspace" | "initialSubmode" | "onRefreshRegistry"
 >) {
+  const t = useT();
   const [submode, setSubmode] = useState<MemorySubmode>(() =>
     initialSubmode === "atlas" || initialSubmode === "memory" || initialSubmode === "settings"
       ? initialSubmode
@@ -720,6 +718,7 @@ function WorkspacesAndBrainPanel({
 }
 
 export function TabPanels({ views }: { views: ViewProps }) {
+  const t = useT();
   const {
     snapshot,
     workspaces,
@@ -753,7 +752,7 @@ export function TabPanels({ views }: { views: ViewProps }) {
   } = views;
 
   return (
-    <Suspense fallback={<SkeletonRows rows={4} label="Loading Observatory workspace..." />}>
+    <Suspense fallback={<SkeletonRows rows={4} label={t("legacy.loadingObservatoryWorkspace")} />}>
       <FlowStudioPanel
         snapshot={snapshot}
         activePlan={activePlan}

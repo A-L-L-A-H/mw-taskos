@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import bgClassroomUrl from "@moonwitness/assets/illustrations/crayon-pack/backgrounds/bg-crayon-classroom.webp";
 import bgSketchbookUrl from "@moonwitness/assets/illustrations/crayon-pack/backgrounds/bg-crayon-sketchbook.webp";
@@ -80,6 +81,7 @@ export function RiotStageView({
   onNavigateTab,
   onInspectTaskCode,
 }: RiotStageViewProps) {
+  const t = useT();
   const [backdrop, setBackdrop] = useState<RiotBackdrop>("classroom");
   const [layout, setLayout] = useState<RiotLayoutMode>("war");
   const [riotFx, setRiotFx] = useState(true);
@@ -307,7 +309,7 @@ const snapshotAgeMs = lastSnapshotTime ? Date.now() - Date.parse(lastSnapshotTim
   return (
     <section
       className={expanded ? "riot-stage-root riot-stage-expanded" : "riot-stage-root"}
-      aria-label="MoonWitness Riot Observatory"
+      aria-label={t("legacy.moonwitnessRiotObservatory")}
     >
       <RiotTopHud
         snapshot={snapshot}

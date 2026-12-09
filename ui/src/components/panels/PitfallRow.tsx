@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { Button } from "@moonwitness/ui/components/button";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
@@ -41,13 +42,14 @@ function PitfallPaths({ episode }: { episode: EpisodeMetadata }) {
 }
 
 export function PitfallRow({ episode, onInspect }: Props) {
+  const t = useT();
   return (
     <article className="obs-pitfall-row">
       <PitfallHead episode={episode} />
       <p className="obs-card-title">{episode.summaryRedacted}</p>
       <p className="obs-card-meta">{pitfallMeta(episode)}</p>
       <PitfallPaths episode={episode} />
-      <Button size="xs" variant="outline" onClick={() => onInspect(episode)}>Inspect pitfall</Button>
+      <Button size="xs" variant="outline" onClick={() => onInspect(episode)}>{t("legacy.inspectPitfall")}</Button>
     </article>
   );
 }

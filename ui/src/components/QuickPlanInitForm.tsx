@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import { Input } from "@moonwitness/ui/components/input";
 import { CrayonNibIcon } from "./CrayonIcons";
+import { useT } from "../i18n";
 import { taskOsFetch } from "../app-actions";
 
 interface Props {
@@ -9,8 +10,9 @@ interface Props {
 }
 
 export function QuickPlanInitForm({ onCreated }: Props) {
-  const [planId, setPlanId] = useState("misi-pertama");
-  const [title, setTitle] = useState("Gambar Pertama");
+  const t = useT();
+  const [planId, setPlanId] = useState("first-page");
+  const [title, setTitle] = useState("First Page");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -20,7 +22,7 @@ export function QuickPlanInitForm({ onCreated }: Props) {
     const cleanId = planId.trim();
     const cleanTitle = title.trim();
     if (!cleanId || !cleanTitle) {
-      setError("Isi ID buku dan judul dulu ya, Guru.");
+      setError(t("settings.whatsapp.invalid"));
       return;
     }
     setBusy(true);
@@ -34,13 +36,13 @@ export function QuickPlanInitForm({ onCreated }: Props) {
       });
       const data = (await res.json()) as { ok?: boolean; error?: string; planId?: string };
       if (!res.ok) {
-        setError(data.error === "PLAN_ALREADY_EXISTS" ? `Buku '${cleanId}' sudah ada!` : `Gagal (${data.error ?? res.status})`);
+        setError(t("error.http", { status: data.error ?? res.status }));
         return;
       }
-      setSuccess(`Halaman baru '${cleanId}' resmi dibuka!`);
+      setSuccess(t("app.saved"));
       onCreated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal membuka halaman baru");
+      setError(err instanceof Error ? err.message : t("error.unknown"));
     } finally {
       setBusy(false);
     }
@@ -50,18 +52,18 @@ export function QuickPlanInitForm({ onCreated }: Props) {
     <form
       onSubmit={(e) => void handleSubmit(e)}
       style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem", alignItems: "center", marginTop: "0.6rem" }}
-      aria-label="Buat halaman buku gambar baru"
+      aria-label={t("empty.newPage")}
     >
       <Input
-        aria-label="ID Buku Gambar"
-        placeholder="id-buku (misal: misi-pertama)"
+        aria-label={t("common.plan")}
+        placeholder="plan-id"
         value={planId}
         onChange={(e) => setPlanId(e.target.value)}
         style={{ width: "12rem" }}
       />
       <Input
-        aria-label="Judul Buku Gambar"
-        placeholder="Judul rencana"
+        aria-label={t("common.plan")}
+        placeholder={t("common.plan")}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         style={{ width: "14rem" }}
@@ -74,7 +76,7 @@ export function QuickPlanInitForm({ onCreated }: Props) {
         style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
       >
         <CrayonNibIcon size={14} />
-        {busy ? "Membuka..." : "Buka Halaman Baru"}
+        {busy ? t("empty.creating") : t("empty.newPage")}
       </Button>
       {error && <span role="alert" className="obs-card-meta" style={{ color: "var(--riot-magenta)" }}>{error}</span>}
       {success && <span role="status" className="obs-card-meta" style={{ color: "var(--riot-lime)" }}>{success}</span>}

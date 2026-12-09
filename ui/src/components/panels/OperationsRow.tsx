@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Button } from "@moonwitness/ui/components/button";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
 import {
@@ -90,6 +91,7 @@ interface LeaseTableProps {
 }
 
 export function OperationsLeaseTable({ rows, onRelease, onHandoff }: LeaseTableProps) {
+  const t = useT();
   return (
     <div style={{ marginTop: "1rem" }}>
       <Table scrollLabel="Filtered lease table" density="compact">
@@ -97,7 +99,7 @@ export function OperationsLeaseTable({ rows, onRelease, onHandoff }: LeaseTableP
           <TableRow>
             <TableHeader>Task</TableHeader>
             <TableHeader>Runtime</TableHeader>
-            <TableHeader>Model tier</TableHeader>
+            <TableHeader>{t("legacy.modelTier")}</TableHeader>
             <TableHeader>Acquired</TableHeader>
             <TableHeader>Expires</TableHeader>
             <TableHeader>Status</TableHeader>
@@ -127,7 +129,7 @@ export function OperationsLeaseTable({ rows, onRelease, onHandoff }: LeaseTableP
           ))}
           {rows.length === 0 && (
             <TableRow>
-              <TableCell colSpan={7}>No leases match the current filters.</TableCell>
+              <TableCell colSpan={7}>{t("legacy.noLeasesMatchTheCurrentFilters")}</TableCell>
             </TableRow>
           )}
         </TableBody>

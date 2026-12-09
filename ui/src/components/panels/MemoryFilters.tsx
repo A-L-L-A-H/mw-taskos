@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Input } from "@moonwitness/ui/components/input";
 import { SelectField } from "@moonwitness/ui/components/select-field";
 
@@ -18,6 +19,7 @@ export function MemoryFilters({
   onKindChange,
   onQueryChange,
 }: Props) {
+  const t = useT();
   return (
     <div className="obs-memory-filters">
       <label className="obs-mono" htmlFor="memory-kind">Kind</label>
@@ -26,7 +28,7 @@ export function MemoryFilters({
         value={kindFilter}
         onChange={(event) => onKindChange(event.target.value)}
       >
-        <option value="__all__">All kinds</option>
+        <option value="__all__">{t("legacy.allKinds")}</option>
         {kinds.map((kind) => <option key={kind} value={kind}>{kind}</option>)}
       </SelectField>
       <label className="obs-mono" htmlFor="memory-path">Path / task / pattern</label>
@@ -41,7 +43,7 @@ export function MemoryFilters({
         value={paths.find((path) => path === pathQuery) ?? ""}
         onChange={(event) => onQueryChange(event.target.value)}
       >
-        <option value="">All paths</option>
+        <option value="">{t("legacy.allPaths")}</option>
         {paths.map((path) => <option key={path} value={path}>{path}</option>)}
       </select>
     </div>

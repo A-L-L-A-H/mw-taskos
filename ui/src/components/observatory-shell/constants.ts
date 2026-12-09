@@ -1,3 +1,5 @@
+import type { MessageKey } from "../../i18n/en.js";
+
 export type TabId =
   | "flow"
   | "command"
@@ -30,6 +32,9 @@ export interface WorkspaceNavDef {
   readonly label: string;
   readonly shortLabel: string;
   readonly description: string;
+  /** i18n message keys (typed at the call site). */
+  readonly labelKey: MessageKey;
+  readonly descriptionKey: MessageKey;
 }
 
 export const WORKSPACE_TABS: readonly WorkspaceNavDef[] = [
@@ -38,49 +43,62 @@ export const WORKSPACE_TABS: readonly WorkspaceNavDef[] = [
     label: "Flow Studio",
     shortLabel: "Flow Studio",
     description: "Interactive Live Flow canvas, Riot Stage & WorkGraph Map",
+    labelKey: "nav.flow",
+    descriptionKey: "nav.flow.desc",
   },
   {
     id: "command",
     label: "Workboard",
     shortLabel: "Workboard",
     description: "Virtualized Workboard, Kanban lanes & TaskDrawer",
+    labelKey: "nav.command",
+    descriptionKey: "nav.command.desc",
   },
   {
     id: "swarm",
     label: "Fleet & Swarm",
     shortLabel: "Fleet & Swarm",
     description: "AgentTelemetryBoard, Swarm tree, Mesh & Escalations",
+    labelKey: "nav.swarm",
+    descriptionKey: "nav.swarm.desc",
   },
   {
     id: "operations",
     label: "Leases & Watchdog",
     shortLabel: "Leases & Watchdog",
     description: "Active/stale/dead leases, PolicyWatchdogPanel, Governance & Reap/Handoff",
+    labelKey: "nav.operations",
+    descriptionKey: "nav.operations.desc",
   },
   {
     id: "reconciliation",
     label: "Proofs & Sync",
     shortLabel: "Proofs & Sync",
     description: "ProofChain, Timeline, ORM Sync & Reconciliation",
+    labelKey: "nav.reconciliation",
+    descriptionKey: "nav.reconciliation.desc",
   },
   {
     id: "memory",
     label: "Workspaces & Brain",
     shortLabel: "Workspaces & Brain",
     description: "WorkspaceAtlas, MemoryExplorer & Settings",
+    labelKey: "nav.memory",
+    descriptionKey: "nav.memory.desc",
   },
 ];
 
 interface TabGroup {
   readonly id: string;
   readonly label: string;
+  readonly labelKey: MessageKey;
   readonly tabs: readonly TabId[];
 }
 
 export const TAB_GROUPS: readonly TabGroup[] = [
-  { id: "build", label: "Observe & Plan", tabs: ["flow", "command"] },
-  { id: "fleet", label: "Fleet & Leases", tabs: ["swarm", "operations"] },
-  { id: "verify", label: "Verify & Brain", tabs: ["reconciliation", "memory"] },
+  { id: "build", label: "Observe & Plan", labelKey: "nav.group.observe", tabs: ["flow", "command"] },
+  { id: "fleet", label: "Fleet & Leases", labelKey: "nav.group.fleet", tabs: ["swarm", "operations"] },
+  { id: "verify", label: "Verify & Brain", labelKey: "nav.group.verify", tabs: ["reconciliation", "memory"] },
 ];
 
 export const TAB_LABELS: Record<TabId, string> = {

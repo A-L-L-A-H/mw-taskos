@@ -1,4 +1,4 @@
-import type { ObservatorySnapshot } from "../types";
+import type { ObservatorySnapshot } from "../types.js";
 
 export interface FocusTile {
   readonly label: string;
@@ -19,7 +19,7 @@ function nextActionTile(snapshot: ObservatorySnapshot | null): FocusTile {
     value: next?.label ?? "idle",
     detail: next?.reason ?? "no action",
     accent: "yellow",
-    attention: next?.kind !== "idle",
+    attention: Boolean(next && next.kind !== "idle"),
   };
 }
 

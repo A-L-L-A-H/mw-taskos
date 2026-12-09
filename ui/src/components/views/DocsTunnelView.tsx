@@ -3,6 +3,7 @@ import { Badge } from "@moonwitness/ui/components/badge";
 import { Button } from "@moonwitness/ui/components/button";
 import { Panel } from "@moonwitness/ui/components/panel";
 import { taskOsFetch } from "../../app-actions";
+import { useT } from "../../i18n";
 
 interface DocItem {
   readonly path: string;
@@ -34,6 +35,7 @@ interface TunnelStatusPayload {
 }
 
 export function DocsTunnelView() {
+  const t = useT();
   const [docs, setDocs] = useState<readonly DocItem[]>([]);
   const [filter, setFilter] = useState("");
   const [selectedPath, setSelectedPath] = useState<string>("");
@@ -58,7 +60,7 @@ export function DocsTunnelView() {
         setDocContent(data.content);
       } else {
         setDocTitle(path);
-        setDocContent(`Gagal memuat dokumen: ${data.error ?? "unknown error"}`);
+        setDocContent(t("docs.loadError", { error: data.error ?? "unknown error" }));
       }
     } catch (err) {
       setDocTitle(path);
@@ -66,7 +68,7 @@ export function DocsTunnelView() {
     } finally {
       setDocLoading(false);
     }
-  }, []);
+  }, [t]);
 
   const refreshTunnel = useCallback(async () => {
     try {
@@ -109,11 +111,11 @@ export function DocsTunnelView() {
       });
       const data = (await res.json()) as { ok?: boolean; urls?: string[]; error?: string; message?: string };
       if (data.ok) {
-        setTunnelMsg(`Aktif: ${(data.urls ?? []).join(" · ")}`);
+        setTunnelMsg(t("docs.tunnelActive", { urls: (data.urls ?? []).join(" · ") }));
         setDomainInput("");
         await refreshTunnel();
       } else {
-        setTunnelMsg(`Gagal: ${data.message ?? data.error ?? "unknown"}`);
+        setTunnelMsg(t("docs.tunnelFailed", { error: data.message ?? data.error ?? "unknown" }));
       }
     } catch (err) {
       setTunnelMsg(`Error: ${(err as Error).message}`);
@@ -133,10 +135,10 @@ export function DocsTunnelView() {
       });
       const data = (await res.json()) as { ok?: boolean; removed?: string[]; error?: string };
       if (data.ok) {
-        setTunnelMsg(`Dihapus: ${(data.removed ?? []).join(", ") || "tidak ada"}`);
+        setTunnelMsg(t("docs.removed", { list: (data.removed ?? []).join(", ") || t("docs.nothingRemoved") }));
         await refreshTunnel();
       } else {
-        setTunnelMsg(`Gagal: ${data.error ?? "unknown"}`);
+        setTunnelMsg(t("docs.tunnelFailed", { error: data.error ?? "unknown" }));
       }
     } finally {
       setTunnelBusy(false);
@@ -151,7 +153,7 @@ export function DocsTunnelView() {
 
   return (
     <div style={{ display: "grid", gap: "1rem" }}>
-      <Panel title="Kontrol Cloudflare Tunnel (*.a-l-l-a-h.com)">
+      <Panel title={t("legacy.kontrolCloudflareTunnelALL")}>
         <div style={{ display: "grid", gap: "0.75rem" }}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
             <Badge>{tunnel ? tunnel.autoPattern : "https://<port>-rz.a-l-l-a-h.com"}</Badge>
@@ -163,7 +165,7 @@ export function DocsTunnelView() {
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
             <input
-              aria-label="Port lokal"
+              aria-label={t("legacy.portLokal")}
               type="number"
               value={portInput}
               onChange={(e) => setPortInput(e.target.value)}
@@ -171,16 +173,14 @@ export function DocsTunnelView() {
               style={{ padding: "0.4rem 0.6rem", width: "120px" }}
             />
             <input
-              aria-label="Subdomain opsional"
+              aria-label={t("legacy.subdomainOpsional")}
               type="text"
               value={domainInput}
               onChange={(e) => setDomainInput(e.target.value)}
-              placeholder="Domain opsional (kosong = random)"
+              placeholder={t("legacy.domainOpsionalKosongRandom")}
               style={{ padding: "0.4rem 0.6rem", minWidth: "240px", flex: 1 }}
             />
-            <Button size="sm" onClick={() => void handleExpose()} disabled={tunnelBusy}>
-              Expose Port
-            </Button>
+            <Button size="sm" onClick={() => void handleExpose()} disabled={tunnelBusy}>{t("legacy.exposePort")}</Button>
           </div>
 
           {tunnelMsg ? <div style={{ fontSize: "0.85rem" }}>{tunnelMsg}</div> : null}
@@ -213,28 +213,28 @@ export function DocsTunnelView() {
                     {r.url} → 127.0.0.1:{r.port}
                   </a>
                   <Button size="sm" variant="secondary" onClick={() => void handleUnexpose(r.label)} disabled={tunnelBusy}>
-                    Hapus
+                    {t("docs.delete")}
                   </Button>
                 </div>
               ))}
             </div>
           ) : (
             <div style={{ fontSize: "0.8rem", opacity: 0.75 }}>
-              Belum ada custom/random alias. Port pada rentang dev tetap otomatis aktif lewat pola wildcard.
+              {t("docs.aliasEmpty")}
             </div>
           )}
         </div>
       </Panel>
 
-      <Panel title="Catatan BuGuru — Dokumentasi TaskOS">
+      <Panel title={t("legacy.catatanBuguruDokumentasiTaskos")}>
         <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 280px) 1fr", gap: "1rem" }}>
           <div style={{ display: "grid", gap: "0.4rem", alignContent: "start" }}>
             <input
-              aria-label="Cari dokumentasi"
+              aria-label={t("docs.searchLabel")}
               type="search"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              placeholder="Cari catatan / docs..."
+              placeholder={t("docs.searchPlaceholder")}
               style={{ padding: "0.4rem 0.6rem", width: "100%" }}
             />
             <div style={{ display: "grid", gap: "0.25rem", maxHeight: "520px", overflowY: "auto" }}>

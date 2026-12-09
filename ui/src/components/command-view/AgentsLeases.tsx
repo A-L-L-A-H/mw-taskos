@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { Button } from "@moonwitness/ui/components/button";
 import type { ActiveLeaseRow, DetectedProcessAgent, HeartbeatRow } from "../../types";
@@ -11,10 +12,11 @@ interface Props {
 }
 
 function DetectedAgents({ agents }: { agents: readonly DetectedProcessAgent[] }) {
+  const t = useT();
   return (
     <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>
       {agents.length === 0 ? (
-        <span className="obs-card-meta">No external agent CLI processes currently active</span>
+        <span className="obs-card-meta">{t("legacy.noExternalAgentCliProcessesCurrently")}</span>
       ) : (
         agents.map((agent) => (
           <Badge key={agent.id} variant="cyan">{agent.name} ({agent.processCount})</Badge>
@@ -44,6 +46,7 @@ function LeaseRow({ lease, onReap }: { lease: ActiveLeaseRow; onReap: (urn: stri
 }
 
 function HeartbeatRow({ beat }: { beat: HeartbeatRow }) {
+  const t = useT();
   const note = beat.note ? `- ${beat.note}` : "";
   return (
     <div className="obs-row">

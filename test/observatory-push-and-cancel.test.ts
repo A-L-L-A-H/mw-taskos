@@ -19,13 +19,19 @@ afterEach(async () => {
 
 describe("Observatory Push Target Routes & Job Cancel", () => {
   it("registers, lists, unregisters push targets and cancels running Magpie jobs", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "mw-obs-push-"));
+    const repoDir = mkdtempSync(join(tmpdir(), "mw-obs-push-repo-"));
+    const homeDir = mkdtempSync(join(tmpdir(), "mw-obs-push-home-"));
+    const prevHome = process.env.HOME;
+    const prevUserProfile = process.env.USERPROFILE;
+    process.env.HOME = homeDir;
+    process.env.USERPROFILE = homeDir;
+
     const store = new NodeSqliteBrainStore(":memory:");
     await store.ensureDb();
     initializeBrainSchema(store);
 
     const handle = await startObservatoryServer({
-      repoRoot: dir,
+      repoRoot: repoDir,
       store,
       port: 0,
       host: "127.0.0.1",
@@ -33,14 +39,20 @@ describe("Observatory Push Target Routes & Job Cancel", () => {
     });
     const testTargetId = `test-push-${Date.now().toString(36)}`;
     cleanups.push(async () => {
-      await fetch(`${handle.url}/api/mesh/push-unregister`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Origin: handle.url },
-        body: JSON.stringify({ targetId: testTargetId }),
-      }).catch(() => {});
-      await handle.close();
-      store.close();
-      rmSync(dir, { recursive: true, force: true });
+      try {
+        await fetch(`${handle.url}/api/mesh/push-unregister`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Origin: handle.url },
+          body: JSON.stringify({ targetId: testTargetId }),
+        }).catch(() => {});
+        await handle.close();
+        store.close();
+        rmSync(repoDir, { recursive: true, force: true });
+        rmSync(homeDir, { recursive: true, force: true });
+      } finally {
+        process.env.HOME = prevHome;
+        process.env.USERPROFILE = prevUserProfile;
+      }
     });
 
     const regRes = await fetch(`${handle.url}/api/mesh/push-register`, {

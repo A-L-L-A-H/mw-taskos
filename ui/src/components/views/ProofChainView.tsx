@@ -5,6 +5,7 @@ import { ProofChainFilters } from "../panels/ProofChainFilters";
 import { ProofChainTable } from "../panels/ProofChainNode";
 import { ProofChainDetails } from "../panels/ProofChainDetail";
 import type { ObservatoryPlanSnapshot, ProofRow } from "../../types";
+import { useT } from "../../i18n";
 import "../../styles/proof-chain.css";
 
 interface Props {
@@ -14,14 +15,15 @@ interface Props {
 }
 
 export function ProofChainView({ proofs, plans, selectedPlan }: Props) {
+  const t = useT();
   const chain = useProofChain(proofs, plans, selectedPlan);
   const { data, error, rows } = chain;
 
   return (
     <div className="obs-proof-chain" style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
       <Panel
-        title={`Rantai Stempel Bintang 100 (${rows.length} tampil)`}
-        description="Detail bukti DAG-Merkle baca-saja dari /api/proofs. Pilih buku gambar untuk cek segel sah."
+        title={t("proofChain.title", { count: rows.length })}
+        description={t("proofs.chain.description")}
         surface="default"
         frame="scuffed"
       >
@@ -37,13 +39,13 @@ export function ProofChainView({ proofs, plans, selectedPlan }: Props) {
           onPlanChange={chain.setPlanFilter}
           onTaskChange={chain.setTaskFilter}
         />
-        {error && <ErrorState title="Gagal buka detail stempel" description={error} />}
+        {error && <ErrorState title={t("proofChain.error")} description={error} />}
         <ProofChainTable rows={rows} freshProofKeys={chain.freshProofKeys} />
       </Panel>
       {data && (
         <Panel
-          title="Isi Amplop Stempel"
-          description="Cuma field resmi yang boleh tampil. Data sensitif sudah disaring server sebelum sampai ke sini."
+          title={t("proofChain.envelopeTitle")}
+          description={t("proofs.chain.sensitive")}
           surface="default"
           frame="line"
         >

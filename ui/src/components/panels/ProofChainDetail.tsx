@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { CopyButton } from "@moonwitness/ui/components/copy-button";
 import type { ProofDetail, ProofsResponse } from "../proof-chain-helpers";
 
@@ -12,6 +13,7 @@ function ProofDetailCard({
   readonly proof: ProofDetail;
   readonly merkleRoot: string;
 }) {
+  const t = useT();
   return (
     <details key={proof.envelopeSha256}>
       <summary>
@@ -19,15 +21,15 @@ function ProofDetailCard({
         <span className="obs-proof-hash">{proof.envelopeSha256}</span>
       </summary>
       <dl className="obs-proof-detail-grid">
-        <dt>Envelope SHA-256</dt>
+        <dt>{t("legacy.envelopeSha256")}</dt>
         <dd className="obs-proof-hash">{proof.envelopeSha256}</dd>
         <dt>Merkle root (row)</dt>
         <dd className="obs-proof-hash">{proof.merkleRoot}</dd>
-        <dt>Chain merkle root</dt>
+        <dt>{t("legacy.chainMerkleRoot")}</dt>
         <dd className="obs-proof-hash">{merkleRoot}</dd>
-        <dt>Verify exit code</dt><dd>{proof.verifyExitCode}</dd>
-        <dt>Recorded at</dt><dd className="obs-mono">{proof.recordedAt}</dd>
-        <dt>Parent hashes</dt>
+        <dt>{t("legacy.verifyExitCode")}</dt><dd>{proof.verifyExitCode}</dd>
+        <dt>{t("legacy.recordedAt")}</dt><dd className="obs-mono">{proof.recordedAt}</dd>
+        <dt>{t("legacy.parentHashes")}</dt>
         <dd>
           {proof.parentProofHashes.length === 0 ? "none" : proof.parentProofHashes.map((hash) => (
             <div key={hash} className="obs-proof-hash">
@@ -35,7 +37,7 @@ function ProofDetailCard({
             </div>
           ))}
         </dd>
-        <dt>Redacted evidence</dt>
+        <dt>{t("legacy.redactedEvidence")}</dt>
         <dd><pre className="obs-pre obs-proof-evidence">{proof.evidence}</pre></dd>
       </dl>
     </details>

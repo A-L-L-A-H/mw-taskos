@@ -1,3 +1,4 @@
+import { useT } from "../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { DagNodeSnapshot, ObservatoryTaskRow } from "../types";
 import "../styles/workgraph.css";
@@ -65,6 +66,7 @@ export function WorkGraphMap({
   width = 1200,
   height = 800,
 }: Props) {
+  const t = useT();
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<{ x: number; y: number; originX: number; originY: number } | null>(null);
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
@@ -172,15 +174,13 @@ export function WorkGraphMap({
         )}
       </svg>
       <span className="obs-graph-zoom" aria-hidden="true">{Math.round(zoom * 100)}%</span>
-      <button type="button" className="obs-graph-reset" style={{ right: "178px" }} onClick={zoomOut} aria-label="Zoom out">
+      <button type="button" className="obs-graph-reset" style={{ right: "178px" }} onClick={zoomOut} aria-label={t("legacy.zoomOut")}>
         -
       </button>
-      <button type="button" className="obs-graph-reset" style={{ right: "148px" }} onClick={zoomIn} aria-label="Zoom in">
+      <button type="button" className="obs-graph-reset" style={{ right: "148px" }} onClick={zoomIn} aria-label={t("legacy.zoomIn")}>
         +
       </button>
-      <button type="button" className="obs-graph-reset" onClick={resetViewport}>
-        Reset view
-      </button>
+      <button type="button" className="obs-graph-reset" onClick={resetViewport}>{t("legacy.resetView")}</button>
       <MapLegend />
     </div>
   );

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { Button } from "@moonwitness/ui/components/button";
@@ -34,6 +35,7 @@ export function LiveFlowStudio({
   onAction,
   onSwitchToWorkboard,
 }: LiveFlowStudioProps) {
+  const t = useT();
   const [skin, setSkin] = useState<LiveFlowSkin>("studio");
   const [expandedWaves, setExpandedWaves] = useState<Set<string>>(() => new Set());
   const [localSelectedTask, setLocalSelectedTask] = useState<string | null>(selectedTaskCode ?? null);
@@ -228,24 +230,20 @@ export function LiveFlowStudio({
             <Button size="xs" variant="outline" onClick={() => handleZoomBy(0.85)}>
               Zoom −
             </Button>
-            <Button size="xs" variant="outline" onClick={handleResetView}>
-              Fit View
-            </Button>
+            <Button size="xs" variant="outline" onClick={handleResetView}>{t("legacy.fitView")}</Button>
             {onSwitchToWorkboard && (
               <Button
                 size="xs"
                 variant="outline"
                 onClick={onSwitchToWorkboard}
                 data-testid="live-flow-workboard-twin"
-              >
-                Accessible Workboard Twin
-              </Button>
+              >{t("legacy.accessibleWorkboardTwin")}</Button>
             )}
           </div>
         }
       >
         {/* Color + Shape Legend Bar */}
-        <div className="obs-live-flow-legend" aria-label="Agent liveness and DAG visual channels">
+        <div className="obs-live-flow-legend" aria-label={t("legacy.agentLivenessAndDagVisualChannels")}>
           {(["alive", "working", "stalled", "dead"] as const).map((state) => {
             const spec = getLivenessVisualSpec(state, skin);
             return (

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import { Input } from "@moonwitness/ui/components/input";
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function SwarmWorkerForm({ plan, busy, onAction }: Props) {
+  const t = useT();
   const [workerName, setWorkerName] = useState("");
   const [taskCode, setTaskCode] = useState("");
   const [runtime, setRuntime] = useState<string>("auto");
@@ -45,7 +47,7 @@ export function SwarmWorkerForm({ plan, busy, onAction }: Props) {
     >
       <Input
         style={{ width: "170px" }}
-        placeholder="Worker name..."
+        placeholder={t("legacy.workerName")}
         value={workerName}
         onChange={(e) => setWorkerName(e.target.value)}
       />

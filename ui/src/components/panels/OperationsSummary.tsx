@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import { StatusPill, type StatusPillVariant } from "@moonwitness/ui/components/status-pill";
@@ -66,11 +67,12 @@ function ProcessCard({ agent }: { readonly agent: DetectedProcessAgent }) {
 }
 
 export function OperationsAgentCards({ agents, ecosystem }: Props) {
+  const t = useT();
   if (agents.length === 0 && ecosystem.length === 0) {
     return (
       <EmptyState
-        title="No agents detected"
-        description="No local agent process or ecosystem entry is available."
+        title={t("legacy.noAgentsDetected")}
+        description={t("legacy.noLocalAgentProcessOrEcosystem")}
         headingLevel={3}
       />
     );

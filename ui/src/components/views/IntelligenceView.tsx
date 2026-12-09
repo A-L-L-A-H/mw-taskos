@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import { Input } from "@moonwitness/ui/components/input";
@@ -16,15 +17,14 @@ type AnalysisMode = "diagnose" | "dispatch" | "health" | "ask";
 type AnalysisRunner = (mode: AnalysisMode, prompt?: string) => Promise<void>;
 
 function StatusActions({ aiStatus, onProbeAi }: Pick<Props, "aiStatus" | "onProbeAi">) {
+  const t = useT();
   const isMagpie = aiStatus?.baseUrl?.includes("3425");
   const online = aiStatus?.online;
   const onlineLabel = online ? `ONLINE (${aiStatus.latencyMs}ms)` : "OFFLINE";
   return (
     <div style={{ display: "flex", gap: "0.45rem", alignItems: "center" }}>
       {isMagpie && (
-        <StatusPill variant="magpie" size="sm" pulse>
-          MAGPIE AI
-        </StatusPill>
+        <StatusPill variant="magpie" size="sm" pulse>{t("legacy.magpieAi")}</StatusPill>
       )}
       <StatusPill variant={online ? "online" : "offline-svc"} size="sm" pulse>
         {onlineLabel}
@@ -37,17 +37,14 @@ function StatusActions({ aiStatus, onProbeAi }: Pick<Props, "aiStatus" | "onProb
 }
 
 function AdvisorActions({ loading, run }: { loading: boolean; run: AnalysisRunner }) {
+  const t = useT();
   return (
     <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.85rem" }}>
       <Button size="sm" variant="default" disabled={loading} onClick={() => void run("diagnose")}>
         Diagnose Blockers & Stalls
       </Button>
-      <Button size="sm" variant="outline" disabled={loading} onClick={() => void run("dispatch")}>
-        Recommend Next Dispatch
-      </Button>
-      <Button size="sm" variant="outline" disabled={loading} onClick={() => void run("health")}>
-        Fleet Health Brief
-      </Button>
+      <Button size="sm" variant="outline" disabled={loading} onClick={() => void run("dispatch")}>{t("legacy.recommendNextDispatch")}</Button>
+      <Button size="sm" variant="outline" disabled={loading} onClick={() => void run("health")}>{t("legacy.fleetHealthBrief")}</Button>
     </div>
   );
 }
@@ -58,6 +55,7 @@ function AnalysisForm({ question, setQuestion, loading, run }: {
   loading: boolean;
   run: AnalysisRunner;
 }) {
+  const t = useT();
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (question.trim()) void run("ask", question.trim());
@@ -65,7 +63,7 @@ function AnalysisForm({ question, setQuestion, loading, run }: {
   return (
     <form style={{ display: "flex", gap: "0.5rem", alignItems: "center" }} onSubmit={submit}>
       <Input
-        placeholder="Ask WorkGraph Intelligence about tasks, agents, dirty repos, or risks..."
+        placeholder={t("legacy.askWorkgraphIntelligenceAboutTasksAgents")}
         value={question}
         onChange={(event) => setQuestion(event.target.value)}
       />
@@ -94,6 +92,7 @@ function AnalysisResultView({ result }: { result: AiAnalysisResult }) {
 }
 
 export function IntelligenceView({ aiStatus, activePlanId, onProbeAi }: Props) {
+  const t = useT();
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AiAnalysisResult | null>(null);
@@ -142,7 +141,7 @@ export function IntelligenceView({ aiStatus, activePlanId, onProbeAi }: Props) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <Panel
-        title="Asisten Buku Pintar Lokal (WorkGraph Advisor)"
+        title={t("legacy.asistenBukuPintarLokalWorkgraphAdvisor")}
         description={description}
         surface="default"
         frame="scuffed"

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import { Input } from "@moonwitness/ui/components/input";
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export function SwarmBlackboardForm({ busy, onAction }: Props) {
+  const t = useT();
   const [messageText, setMessageText] = useState("");
 
   return (
@@ -23,7 +25,7 @@ export function SwarmBlackboardForm({ busy, onAction }: Props) {
       }}
     >
       <Input
-        placeholder="Post message to swarm board (e.g. @all status check or @worker verify)..."
+        placeholder={t("legacy.postMessageToSwarmBoardE")}
         value={messageText}
         onChange={(e) => setMessageText(e.target.value)}
       />

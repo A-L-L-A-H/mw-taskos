@@ -215,7 +215,14 @@ export async function cmdLease(
 ): Promise<void> {
   const sub = args.positional[0] ?? "list";
   if (sub === "reap") {
-    const forceUrn = args.flags.force as string | undefined;
+    const rawForce = args.flags.force;
+    // `--force` takes a task URN. Reject a bare `--force` early: binding a boolean
+    // to the SQLite parameter would otherwise throw an opaque driver error.
+    if (rawForce !== undefined && typeof rawForce !== "string") {
+      process.stderr.write("error: --force requires a <task-urn> value (e.g. --force urn:mw:work:...)\n");
+      process.exit(1);
+    }
+    const forceUrn = rawForce as string | undefined;
     let reaped = await reapExpiredLeases(store);
     if (forceUrn) {
       store.transactionImmediate((tx) => {

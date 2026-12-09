@@ -11,6 +11,7 @@ import { ReconciliationSummary } from "../panels/ReconciliationSummary";
 import { ReconciliationTable } from "../panels/ReconciliationTable";
 import { ReconciliationDiff } from "../panels/ReconciliationDiff";
 import type { OrmSyncBadgeState, ReconciliationStatus } from "../../types";
+import { useT } from "../../i18n";
 
 interface Props {
   readonly planId?: string;
@@ -43,6 +44,7 @@ function OrmSyncToolbar({
   ormSyncStatus,
   onOrmSync,
 }: Props) {
+  const t = useT();
   const [busyMode, setBusyMode] = useState<"check" | "apply" | "pull" | null>(null);
   const [localResult, setLocalResult] = useState<string | null>(null);
 
@@ -79,8 +81,8 @@ function OrmSyncToolbar({
 
   return (
     <Panel
-      title="ORM Sync & Board Bridge"
-      description="Check ORM diff, push canonical plan payload, or pull human board edits into Brain SQLite."
+      title={t("reconciliation.ormTitle")}
+      description={t("reconciliation.ormDescription")}
       surface="default"
       frame="line"
       actions={
@@ -91,7 +93,7 @@ function OrmSyncToolbar({
             disabled={busyMode !== null || !planId}
             onClick={() => void runMode("check")}
           >
-            {busyMode === "check" ? "Checking..." : "Check ORM Diff"}
+            {busyMode === "check" ? t("reconciliation.checking") : t("reconciliation.check")}
           </Button>
           <Button
             size="xs"
@@ -99,7 +101,7 @@ function OrmSyncToolbar({
             disabled={busyMode !== null || !planId}
             onClick={() => void runMode("apply")}
           >
-            {busyMode === "apply" ? "Applying..." : "Apply ORM"}
+            {busyMode === "apply" ? t("reconciliation.applying") : t("reconciliation.apply")}
           </Button>
           <Button
             size="xs"
@@ -107,7 +109,7 @@ function OrmSyncToolbar({
             disabled={busyMode !== null || !planId}
             onClick={() => void runMode("pull")}
           >
-            {busyMode === "pull" ? "Pulling..." : "Pull Human Edits"}
+            {busyMode === "pull" ? t("reconciliation.pulling") : t("reconciliation.pull")}
           </Button>
           <a
             href={boardHref}
@@ -150,6 +152,7 @@ function OrmSyncToolbar({
 }
 
 export function ReconciliationView({ planId, ormSyncStatus, onOrmSync }: Props) {
+  const t = useT();
   const rec = useReconciliation(planId);
 
   return (
@@ -164,8 +167,8 @@ export function ReconciliationView({ planId, ormSyncStatus, onOrmSync }: Props) 
           <ReconciliationSummary report={rec.report} statuses={statuses} />
 
           <Panel
-            title={`Temuan Cek Ulang (${rec.visible.length}/${rec.findings.length})`}
-            description={`Target buku: ${rec.report.targets.join(", ")}`}
+            title={t("reconciliation.findingsTitle", { visible: rec.visible.length, total: rec.findings.length })}
+            description={t("reconciliation.targets", { targets: rec.report.targets.join(", ") })}
             surface="default"
           >
             <ReconciliationFilters
@@ -181,8 +184,8 @@ export function ReconciliationView({ planId, ormSyncStatus, onOrmSync }: Props) 
 
             {rec.visible.length === 0 ? (
               <EmptyState
-                title="Gak ada temuan yang cocok sama filter"
-                description="Coba ubah filter status, plane, atau kode tugas."
+                title={t("reconciliation.emptyTitle")}
+                description={t("reconciliation.emptyBody")}
                 headingLevel={3}
               />
             ) : (
