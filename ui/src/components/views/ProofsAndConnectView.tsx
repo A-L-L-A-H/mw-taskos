@@ -3,6 +3,7 @@ import { CopyButton } from "@moonwitness/ui/components/copy-button";
 import { Panel } from "@moonwitness/ui/components/panel";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
 import type { EpisodeRow, ProofRow } from "../../types";
+import { useT } from "../../i18n";
 
 interface Props {
   readonly proofs: readonly ProofRow[];
@@ -12,15 +13,16 @@ interface Props {
 }
 
 function ProofList({ proofs }: Pick<Props, "proofs">) {
+  const t = useT();
   return (
     <Panel
-      title={`Stempel Bintang 100 (${proofs.length})`}
-      description="Catatan kelulusan kriptografis DAG-Merkle"
+      title={t("proofs.stampsTitle", { count: proofs.length })}
+      description={t("proofs.stampsDescription")}
       surface="default"
     >
       <div className="obs-list">
         {proofs.length === 0 ? (
-          <span className="obs-card-meta">Belum ada amplop stempel yang disegel.</span>
+          <span className="obs-card-meta">{t("proofs.emptyEnvelopes")}</span>
         ) : (
           proofs.map((proof) => (
             <div key={proof.envelope_sha256} className="obs-row">
@@ -43,15 +45,16 @@ function ProofList({ proofs }: Pick<Props, "proofs">) {
 }
 
 function EpisodeList({ episodes }: Pick<Props, "episodes">) {
+  const t = useT();
   return (
     <Panel
-      title={`Laci Pelajaran & Jebakan (${episodes.length})`}
-      description="Catatan salah coret & cara benerinnya di SQLite Brain"
+      title={t("proofs.lessonsTitle", { count: episodes.length })}
+      description={t("proofs.lessonsDescription")}
       surface="default"
     >
       <div className="obs-list">
         {episodes.length === 0 ? (
-          <span className="obs-card-meta">Belum ada catatan pelajaran yang tersimpan.</span>
+          <span className="obs-card-meta">{t("proofs.emptyLessons")}</span>
         ) : (
           episodes.map((episode, idx) => (
             <div key={`${episode.recorded_at}-${idx}`} className="obs-row">
@@ -105,6 +108,7 @@ function buildSwarmCmd(repoRoot: string): string {
 }
 
 export function ProofsAndConnectView({ proofs, episodes, repoRoot, serverUrl }: Props) {
+  const t = useT();
   const mcpSnippet = buildMcpSnippet(repoRoot);
   const swarmCmd = buildSwarmCmd(repoRoot);
   const setupCmd = "plan-taskos setup\nplan-taskos service status\nplan-taskos service print-systemd";
@@ -116,24 +120,21 @@ export function ProofsAndConnectView({ proofs, episodes, repoRoot, serverUrl }: 
         <EpisodeList episodes={episodes} />
       </div>
       <Panel
-        title="Colokan Swarm, Buku Skill & Sambung 24 Agen (Lintas Vendor)"
-        description={
-          "Otomatis ngenalin agen (~/.agents, ~/.gemini, ~/.claude, ~/.codex, " +
-          "~/.kiro, ~/.xkcode, ~/.qoder, dll) lewat `plan-taskos setup`"
-        }
+        title={t("proofs.connectTitle")}
+        description={t("proofs.connectDescription")}
         surface="default"
         frame="scuffed"
       >
         <div className="obs-grid-2">
           <ConfigBlock
-            title="Config MCP Standar (Cocok Semua IDE/Agen)"
+            title={t("proofs.mcpTitle")}
             value={mcpSnippet}
-            label="Salin MCP"
+            label={t("proofs.mcpCopy")}
           />
           <ConfigBlock
-            title={`Perintah Kelas Swarm & Setup (${serverUrl})`}
+            title={t("proofs.swarmTitle", { url: serverUrl })}
             value={swarmCmd}
-            label="Salin Swarm"
+            label={t("proofs.swarmCopy")}
           />
         </div>
         <pre className="obs-pre">{setupCmd}</pre>

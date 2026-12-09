@@ -156,6 +156,22 @@ export const MCP_TOOLS: readonly McpToolSchema[] = [
     },
   },
   {
+    name: "plan_resolve",
+    description:
+      "Apply policy-bounded conflict resolution to a plan. Dry-run by default; apply requires allow-write.",
+    requiresWrite: true,
+    inputSchema: {
+      type: "object",
+      properties: {
+        plan_id: { type: "string" },
+        targets: { type: "array", items: { type: "string" } },
+        policy: { type: "string", description: "Path to a ResolutionPolicy JSON file" },
+        apply: { type: "boolean", description: "Write repairs (requires allow-write)" },
+      },
+      required: ["plan_id"],
+    },
+  },
+  {
     name: "plan_graph",
     description:
       "Export a bounded knowledge-graph subgraph (nodes + edges) as JSON. Defaults to 100 nodes / 200 edges max; supports kind, wave_id, status, and summary_only.",
@@ -601,6 +617,25 @@ export const TOOL_HANDLERS: Readonly<Record<string, ToolHandler>> = {
     const target = String(args.target ?? "");
     if (!target) throw new Error("plan_impact requires 'target'");
     return queryBlastRadiusImpact(ctx.store, target);
+  },
+
+  async plan_resolve(args, ctx) {
+    const planId = String(args.plan_id ?? "");
+    if (!planId) throw new Error("plan_resolve requires 'plan_id'");
+    const { loadResolutionPolicy, parseResolutionPolicy, resolveFindings } =
+      await import("../reconciliation/resolver.js");
+    let policy = await loadResolutionPolicy(ctx.repoRoot, planId);
+    if (typeof args.policy === "string" && args.policy) {
+      const { readFile } = await import("node:fs/promises");
+      const { resolve } = await import("node:path");
+      policy = parseResolutionPolicy(JSON.parse(await readFile(resolve(ctx.repoRoot, args.policy), "utf8")));
+    }
+    const apply = args.apply === true;
+    if (apply && !ctx.allowWrite) throw new Error("plan_resolve --apply requires allow-write");
+    const report = await reconcilePlan(ctx.repoRoot, planId, {
+      targets: Array.isArray(args.targets) ? args.targets.map(String) : undefined,
+    });
+    return resolveFindings(planId, report.findings, policy, { dryRun: !apply });
   },
 
   async plan_reconcile(args, ctx) {

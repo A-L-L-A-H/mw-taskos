@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W1/W1-03",
+  "code": "W1-03",
+  "parent_proof_hashes": [
+    "68773c4b2aaa07761359ee2ea363d3fde473644a9ed2515366c22704514144fc",
+    "edf82566ce51ee620e4f6fa2a113939915a2ac5057fb494517e7e753cacaff9a"
+  ],
+  "commands": [
+    {
+      "cmd": "bun run typecheck",
+      "exit_code": 0,
+      "duration_ms": 5125,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n"
+    }
+  ],
+  "diff_files": [
+    ".plan/allah-income-conflict-v1/waves/W1.json",
+    ".plan/allah-income-conflict-v1/evidence/W1-06.proof.json",
+    ".plan/allah-income-conflict-v1/evidence/W1-07.proof.json"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "New file src/adapters/github/resolve.ts exports applyGitHubConflict (consolidate duplicate markers, preserves Catatan maintainer block) and applyGitHubNeedsTriage (reopen or escalate per policy)",
+      "satisfied": true
+    },
+    {
+      "criterion": "Bounded by MAX_APPLY_BATCH=5 from types.ts",
+      "satisfied": true
+    },
+    {
+      "criterion": "Returns ApplyReport with applied/skipped/conflicts/errors",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "standard",
+  "agent_runtime": "claude-code",
+  "verified_at": "2026-12-07T17:11:11.534Z",
+  "envelope_sha256": "0d0b7d3cf5bdaee91860754a1c593c32503ede77f7d940d8926bc72809308306"
+}

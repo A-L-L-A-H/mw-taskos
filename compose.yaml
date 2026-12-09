@@ -1,0 +1,231 @@
+name: mw-taskos
+
+services:
+  # Shared PostgreSQL 17 for n8n + Forgejo (TaskOS Brain sudah sqlite/Turso lokal; lihat NOTE)
+  postgres:
+    image: postgres:17-alpine
+    container_name: mw-taskos-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    networks:
+      - mw-taskos-network
+    security_opt:
+      - no-new-privileges:true
+
+  # n8n workflow automation — DB bersama di Postgres
+  n8n:
+    image: n8nio/n8n:2.50.8
+    container_name: mw-taskos-n8n
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=postgres
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_DATABASE=n8n
+      - DB_POSTGRESDB_USER=postgres
+      - DB_POSTGRESDB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_POSTGRESDB_SCHEMA=public
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=${N8N_WEBHOOK_URL:-http://localhost:5678/}
+      - GENERIC_TIMEZONE=${TZ:-Asia/Jakarta}
+      - TZ=${TZ:-Asia/Jakarta}
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+    volumes:
+      - n8n-data:/home/node/.n8n
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5678/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - mw-taskos-network
+    security_opt:
+      - no-new-privileges:true
+
+  # Forgejo git + CI — DB bersama di Postgres
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:17.0.2
+    container_name: mw-taskos-forgejo
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+      - FORGEJO__database__DB_TYPE=postgres
+      - FORGEJO__database__HOST=postgres:5432
+      - FORGEJO__database__NAME=forgejo
+      - FORGEJO__database__USER=postgres
+      - FORGEJO__database__PASSWD=${POSTGRES_PASSWORD}
+      - FORGEJO__database__SSL_MODE=disable
+      - FORGEJO__server__ROOT_URL=${FORGEJO_ROOT_URL:-http://localhost:3000/}
+      - FORGEJO__server__DOMAIN=localhost
+      - FORGEJO__server__SSH_PORT=2222
+      - FORGEJO__server__DISABLE_SSH=false
+      - FORGEJO__server__LFS_START_SERVER=true
+      - FORGEJO__server__LFS_JWT_SECRET=${FORGEJO_LFS_JWT_SECRET}
+      - FORGEJO__security__SECRET_KEY=${FORGEJO_SECRET_KEY}
+      - FORGEJO__security__INTERNAL_TOKEN=${FORGEJO_INTERNAL_TOKEN}
+      - FORGEJO__security__INSTALL_LOCK=true
+      - FORGEJO__service__DISABLE_REGISTRATION=false
+      - FORGEJO__service__REQUIRE_SIGNIN_VIEW=false
+      # Storage: pakai S3 gateway rclone-s3 (union Google Drive). LFS/attachment LFS
+      # file besar -> drive; git objects tetap lokal di /data (git tidak bisa di S3).
+      - FORGEJO__lfs__STORAGE_TYPE=s3
+      - FORGEJO__lfs__S3_ENDPOINT=${S3_ENDPOINT:-http://rclone-s3:9000}
+      - FORGEJO__lfs__S3_BUCKET=forgejo-lfs
+      - FORGEJO__lfs__S3_ACCESS_KEY_ID=${RCLONE_S3_ACCESS_KEY}
+      - FORGEJO__lfs__S3_SECRET_ACCESS_KEY=${RCLONE_S3_SECRET_KEY}
+      - FORGEJO__lfs__S3_BUCKET_LOOKUP_TYPE=path
+      - FORGEJO__lfs__S3_SSL=false
+    ports:
+      - "${FORGEJO_HTTP_PORT:-3000}:3000"
+      - "${FORGEJO_SSH_PORT:-2222}:22"
+    volumes:
+      - forgejo-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:3000/api/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - mw-taskos-network
+    security_opt:
+      - no-new-privileges:true
+
+  # Runner CI Forgejo — butuh docker socket untuk job container (rootless image).
+  act-runner:
+    image: codeberg.org/forgejo/act_runner:0.2.7
+    container_name: mw-taskos-act-runner
+    restart: unless-stopped
+    depends_on:
+      forgejo:
+        condition: service_healthy
+    environment:
+      - GITEA_INSTANCE_URL=${FORGEJO_ROOT_URL:-http://forgejo:3000/}
+      - GITEA_RUNNER_REGISTRATION_TOKEN=${ACT_RUNNER_TOKEN}
+      - GITEA_RUNNER_NAME=mw-taskos-runner
+      - GITEA_RUNNER_LABELS=docker:docker://catthehacker/ubuntu:act-latest
+      - CONFIG_FILE=/data/config.yaml
+    volumes:
+      - act-runner-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+      - act-runner-tmp:/tmp
+    networks:
+      - mw-taskos-network
+    security_opt:
+      - no-new-privileges:true
+
+  # rclone S3 gateway: union beberapa Google Drive -> endpoint S3-compatible lokal
+  # Setup sekali: `docker compose run --rm rclone-s3 config` lalu isi rclone-config
+  # remote `gdrive-union` (union dua+ remote drive: gdrive1, gdrive2, ...).
+  rclone-s3:
+    image: rclone/rclone:v1.76-stable
+    container_name: mw-taskos-rclone-s3
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mkdir -p /data && \
+        exec rclone serve s3 \
+          --auth-key "$${RCLONE_S3_ACCESS_KEY},$${RCLONE_S3_SECRET_KEY}" \
+          --addr :9000 \
+          --force-path-style \
+          --vfs-cache-mode writes \
+          --dir-cache-time 72h \
+          --poll-interval 1m \
+          --drive-chunk-size 64M \
+          --drive-pacer-min-sleep 10ms \
+          --drive-pacer-burst 1000 \
+          gdrive-union:/taskos
+    environment:
+      - RCLONE_CONFIG=/config/rclone/rclone.conf
+      - RCLONE_S3_ACCESS_KEY=${RCLONE_S3_ACCESS_KEY}
+      - RCLONE_S3_SECRET_KEY=${RCLONE_S3_SECRET_KEY}
+    volumes:
+      - rclone-config:/config/rclone
+      - rclone-cache:/data
+    ports:
+      - "${RCLONE_S3_PORT:-9000}:9000"
+    networks:
+      - mw-taskos-network
+    security_opt:
+      - no-new-privileges:true
+
+  # TaskOS Observatory — Brain tetap sqlite/Turso lokal, tidak di container ini.
+  observatory:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    image: ghcr.io/a-l-l-a-h/mw-taskos:latest
+    container_name: mw-taskos-observatory
+    restart: unless-stopped
+    ports:
+      - "${PORT:-4550}:4550"
+    environment:
+      - NODE_ENV=production
+      - PORT=4550
+      - HOST=0.0.0.0
+      - TURSO_DB_URL=${TURSO_DB_URL:-}
+      - TURSO_AUTH_TOKEN=${TURSO_AUTH_TOKEN:-}
+      - TASKOS_HOME=/workspace/.plan-taskos
+    volumes:
+      - taskos-workspace:/workspace
+      - ./.plan:/workspace/.plan:rw
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4550/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - mw-taskos-network
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  postgres-data:
+    driver: local
+  n8n-data:
+    driver: local
+  forgejo-data:
+    driver: local
+  act-runner-data:
+    driver: local
+  act-runner-tmp:
+    driver: local
+  rclone-config:
+    driver: local
+  rclone-cache:
+    driver: local
+  taskos-workspace:
+    driver: local
+
+networks:
+  mw-taskos-network:
+    driver: bridge
+
+# NOTE (TaskOS Brain di shared Postgres): mode brain saat ini hanya
+# sqlite | memory | d1 | turso (src/brain/storage-types.ts) — belum ada
+# driver postgres native. Opsional jalan: TURSO_DB_URL=libsql://<host>:5432
+# dengan server libSQL passthrough (turso core) di atas Postgres. Ditunggu task
+# adapter terpisah; T01 ini hanya menyediakan instance + kredensialnya.

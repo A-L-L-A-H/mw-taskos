@@ -1,4 +1,5 @@
 import { TabsList, TabsTrigger } from "@moonwitness/ui/components/tabs";
+import { useT } from "../../i18n";
 import { WORKSPACE_TABS } from "./constants";
 
 export function TabNav({
@@ -10,8 +11,9 @@ export function TabNav({
   readonly activeLeases?: number;
   readonly escalationCount?: number;
 }) {
+  const t = useT();
   return (
-    <TabsList className="obs-tabs obs-tabs-6" aria-label="Observatory workspaces">
+    <TabsList className="obs-tabs obs-tabs-6" aria-label={t("nav.workspacesLabel")}>
       {WORKSPACE_TABS.map((ws) => {
         let suffix = "";
         if (ws.id === "swarm") {
@@ -22,8 +24,8 @@ export function TabNav({
           suffix = ` (${activeLeases})`;
         }
         return (
-          <TabsTrigger key={ws.id} value={ws.id} title={ws.description}>
-            {ws.label}
+          <TabsTrigger key={ws.id} value={ws.id} title={t(ws.descriptionKey)}>
+            {t(ws.labelKey)}
             {suffix}
           </TabsTrigger>
         );

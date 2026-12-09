@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { Button } from "@moonwitness/ui/components/button";
 import type { ObservatoryTaskRow } from "../../types";
@@ -17,13 +18,14 @@ interface Props {
 }
 
 function TaskPills({ node }: { node: ObservatoryTaskRow }) {
+  const t = useT();
   return (
     <div style={ROW_STYLE}>
       <span className="obs-card-meta">State:</span>
       <Badge variant={taskStatusVariant(node.status)} size="sm">
         {node.status.toUpperCase()}
       </Badge>
-      {node.onCriticalPath && <Badge variant="warning" size="sm">Critical Path</Badge>}
+      {node.onCriticalPath && <Badge variant="warning" size="sm">{t("legacy.criticalPath")}</Badge>}
       <Badge variant="magenta" size="sm">{node.tier}</Badge>
       {node.ready && <Badge variant="cyan" size="sm">READY</Badge>}
       {node.attempts > 0 && <Badge variant="warning" size="sm">try:{node.attempts}</Badge>}
@@ -57,6 +59,7 @@ function ValueBadges({
 }
 
 export function WorkGraphNodeDrawer({ node, onClose }: Props) {
+  const t = useT();
   const verifyCommands = (node.verifyCommands ?? []).map((vc) => vc.cmd);
   const invariants = (node.invariants ?? []).map((inv) => inv.rule);
   return (
@@ -83,10 +86,10 @@ export function WorkGraphNodeDrawer({ node, onClose }: Props) {
       </div>
       <div className="obs-card-meta" style={{ marginBottom: "0.35rem" }}>{node.urn}</div>
       <TaskPills node={node} />
-      <ValueBadges label="Depends on" values={node.dependsOn} empty="Root Task" />
-      <ValueBadges label="Verify commands" values={verifyCommands} empty="—" />
+      <ValueBadges label={t("legacy.dependsOn")} values={node.dependsOn} empty="Root Task" />
+      <ValueBadges label={t("legacy.verifyCommands")} values={verifyCommands} empty="—" />
       <ValueBadges label="Invariants" values={invariants} empty="—" />
-      <ValueBadges label="Owner files" values={node.ownerFiles} empty="glob-owned" />
+      <ValueBadges label={t("legacy.ownerFiles")} values={node.ownerFiles} empty="glob-owned" />
     </div>
   );
 }

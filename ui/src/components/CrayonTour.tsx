@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import mascotBuGuruUrl from "@moonwitness/assets/illustrations/crayon-pack/characters/mascot-bu-guru.webp";
+import { useT } from "../i18n";
 import type { LegacyTabId } from "./observatory-shell/constants";
 
 interface CrayonTourProps {
@@ -10,27 +11,10 @@ interface CrayonTourProps {
   readonly onDismiss: () => void;
 }
 
-const TOUR_STEPS = [
-  {
-    badge: "LANGKAH 1 / 3 · KENALAN DULU",
-    title: "Halo Wali Kelas! Selamat datang di Buku Gambar 24 Crayon",
-    body:
-      "Kotak crayon kamu sekarang isinya sampai 24 coding agent & IDE (Qoder, WorkBuddy, Magpie, Claude, Codex, Gemini, dll). " +
-      "TaskOS memastikan setiap crayon mewarnai DI DALAM GARIS (strict write-ownership) biar gak ada drama rebutan kertas atau file ketimpa!",
-  },
-  {
-    badge: "LANGKAH 2 / 3 · ACTIVITY VIEW",
-    title: "Cek Activity View & Tombol CLASH!!",
-    body:
-      "Di tab Activity View, kamu bisa lihat agen-agen beraksi kayak komik Persona-5 lengkap dengan HP Boss Kertas Raksasa, " +
-      "peta buku, dan Coretan Live Kelas. Pencet tombol CLASH!! kapan saja buat tes tampilan!",
-  },
-  {
-    badge: "LANGKAH 3 / 3 · ATURAN BINTANG 100",
-    title: "Claim -> Warnai -> Cek Bu Guru -> Stempel Sah",
-    body:
-      "Mulai halaman pertama pakai `plan-taskos init`, bagi tugas lewat Meja Kerja (Flow Board), lalu verifikasi buktinya sebelum disegel Stempel Bintang 100. Gak ada laporan halu!",
-  },
+const TOUR_STEP_KEYS = [
+  { badge: "tour.step1.badge", title: "tour.step1.title", body: "tour.step1.body" },
+  { badge: "tour.step2.badge", title: "tour.step2.title", body: "tour.step2.body" },
+  { badge: "tour.step3.badge", title: "tour.step3.title", body: "tour.step3.body" },
 ] as const;
 
 export function CrayonTour({
@@ -39,13 +23,14 @@ export function CrayonTour({
   onOpenTab,
   onDismiss,
 }: CrayonTourProps) {
+  const t = useT();
   const [step, setStep] = useState(0);
-  const current = TOUR_STEPS[step] ?? TOUR_STEPS[0];
-  const isLast = step === TOUR_STEPS.length - 1;
+  const current = TOUR_STEP_KEYS[step] ?? TOUR_STEP_KEYS[0];
+  const isLast = step === TOUR_STEP_KEYS.length - 1;
 
   return (
     <section
-      aria-label="First-Run Crayon Tour"
+      aria-label={t("tour.step", { current: step + 1, total: TOUR_STEP_KEYS.length })}
       style={{
         margin: "0.75rem 0 1rem",
         padding: "1rem 1.25rem",
@@ -64,7 +49,7 @@ export function CrayonTour({
       <div style={{ display: "flex", alignItems: "center", gap: "1rem", flex: "1 1 28rem" }}>
         <img
           src={mascotBuGuruUrl}
-          alt="Bu Guru Crayon Mascot"
+          alt={t("app.name")}
           style={{
             width: "68px",
             height: "68px",
@@ -85,7 +70,7 @@ export function CrayonTour({
               fontWeight: 700,
             }}
           >
-            {current.badge} · {workspaceCount} KELAS · {activeSwarmMembers} CRAYON AKTIF
+            {t(current.badge)} · {t("metrics.agents")} {activeSwarmMembers}
           </div>
           <div
             style={{
@@ -99,16 +84,16 @@ export function CrayonTour({
               marginBottom: "0.3rem",
             }}
           >
-            {current.title}
+            {t(current.title)}
           </div>
-          <div style={{ fontSize: "var(--riot-font-size-base, 0.875rem)", lineHeight: 1.5 }}>{current.body}</div>
+          <div style={{ fontSize: "var(--riot-font-size-base, 0.875rem)", lineHeight: 1.5 }}>{t(current.body)}</div>
         </div>
       </div>
 
       <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
         {step > 0 && (
           <Button size="sm" variant="outline" onClick={() => setStep((s) => Math.max(0, s - 1))}>
-            Mundur
+            {t("tour.prev")}
           </Button>
         )}
         <Button
@@ -119,19 +104,19 @@ export function CrayonTour({
             onDismiss();
           }}
         >
-          Buka Activity View
+          {t("nav.flow")}
         </Button>
         {!isLast ? (
-          <Button size="sm" variant="default" onClick={() => setStep((s) => Math.min(TOUR_STEPS.length - 1, s + 1))}>
-            Lanjut -&gt;
+          <Button size="sm" variant="default" onClick={() => setStep((s) => Math.min(TOUR_STEP_KEYS.length - 1, s + 1))}>
+            {t("tour.next")} -&gt;
           </Button>
         ) : (
           <Button size="sm" variant="default" onClick={onDismiss}>
-            Siap, Bu Guru! (Mulai)
+            {t("tour.start")}
           </Button>
         )}
         <Button size="sm" variant="outline" onClick={onDismiss}>
-          Lewati
+          {t("tour.skip")}
         </Button>
       </div>
     </section>

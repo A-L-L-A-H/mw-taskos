@@ -348,6 +348,11 @@
       {
         "name": "google.sheets.append_row",
         "description": "Append a row to a Google Sheet via Sheets API v4"
+      },
+      {
+        "name": "plan_resolve",
+        "description": "Apply policy-bounded conflict resolution to a plan. Dry-run by default; apply requires allow-write.",
+        "requiresAllowWrite": true
       }
     ]
   }

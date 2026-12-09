@@ -12,6 +12,7 @@ import type {
 import type { InlineActionTarget, InlineFlowAction } from "../../app-actions";
 import { AgentTelemetryBoard } from "../panels/AgentTelemetryBoard";
 import { ServiceHealthChart } from "../panels/ServiceHealthChart";
+import { useT } from "../../i18n";
 
 interface Props {
   readonly services: readonly DiscoveredService[];
@@ -49,11 +50,12 @@ function ServiceRow({ service }: { service: DiscoveredService }) {
 }
 
 function ServicePanel({ services }: Pick<Props, "services">) {
+  const t = useT();
   const onlineCount = services.filter((service) => service.online).length;
   return (
     <Panel
       title={`Radar Mesin Lokal (${onlineCount}/${services.length} nyala)`}
-      description="Absen otomatis 127.0.0.1 ke RockSoul, MoonWitness daemon, Ollama, dan Verdaccio"
+      description={t("legacy.absenOtomatis127001")}
       surface="default"
       frame="scuffed"
     >
@@ -80,11 +82,12 @@ function RepoRow({ repo }: { repo: WorkspaceRepoState }) {
 }
 
 function RepoPanel({ repos }: Pick<Props, "repos">) {
+  const t = useT();
   const dirtyRepos = repos.filter((repo) => repo.dirtyCount > 0).length;
   return (
     <Panel
-      title={`Radar Meja Git (${repos.length} kelas, ${dirtyRepos} lagi dicoret)`}
-      description="Pantau cabang Git & perubahan belum di-commit di semua repo yang ketemu"
+      title={t("radar.title", { repos: repos.length, dirty: dirtyRepos })}
+      description={t("radar.description")}
       surface="default"
       frame="line"
     >

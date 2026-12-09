@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Badge } from "@moonwitness/ui/components/badge";
 import { Button } from "@moonwitness/ui/components/button";
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
@@ -128,9 +129,10 @@ export function buildMemberColumns(
 }
 
 export function SwarmEmptyMembers() {
+  const t = useT();
   return (
     <EmptyState
-      title="No swarm members registered"
+      title={t("legacy.noSwarmMembersRegistered")}
       description={"Run `plan-taskos swarm title '...'` or add a worker above."}
       headingLevel={3}
     />
@@ -148,6 +150,7 @@ export function WorkerCard({
   busy: boolean;
   onKill: () => void;
 }) {
+  const t = useT();
   return (
     <div className="obs-card" data-freshness={freshnessOf(member.last_active_at)}>
       <div
@@ -234,10 +237,11 @@ export function BoardContent({
   columns: readonly KanbanColumn[];
   onKill: (name: string) => void;
 }) {
+  const t = useT();
   if (swarm.members.length === 0) return <SwarmEmptyMembers />;
   return (
     <>
-      <KanbanBoard columns={columns} aria-label="Swarm worker lanes" />
+      <KanbanBoard columns={columns} aria-label={t("legacy.swarmWorkerLanes")} />
       <WorkerGrid swarm={swarm} stalled={stalled} busy={busy} onKill={onKill} />
     </>
   );
@@ -250,11 +254,12 @@ export function LogConsolePanel({
   swarm: SwarmSnapshot;
   entries: readonly LogConsoleEntry[];
 }) {
+  const t = useT();
   return (
     <LogConsole
       entries={entries}
-      title="Blackboard entries"
-      description="Recent swarm messages from the live snapshot."
+      title={t("legacy.blackboardEntries")}
+      description={t("legacy.recentSwarmMessagesFromTheLive")}
       emptyMessage="Board is empty."
     />
   );

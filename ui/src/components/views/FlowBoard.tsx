@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useMemo, useState } from "react";
 import { Button } from "@moonwitness/ui/components/button";
 import kidYellowUrl from "@moonwitness/assets/illustrations/crayon-pack/characters/kid-crayon-yellow.webp";
@@ -61,6 +62,7 @@ function FlowCard({ laneId, task, changed, blocked, onSelect }: {
   readonly blocked: boolean;
   readonly onSelect?: (task: ObservatoryTaskRow) => void;
 }) {
+  const t = useT();
   const isGithub = task.source === "github";
   const preview = previewText(task);
   return (
@@ -117,7 +119,7 @@ function FlowCard({ laneId, task, changed, blocked, onSelect }: {
             rel="noreferrer"
             className="obs-gh-link"
             onClick={(e) => e.stopPropagation()}
-            title="Buka issue di GitHub"
+            title={t("legacy.bukaIssueDiGithub")}
           >
             Issue ↗
           </a>
@@ -132,10 +134,11 @@ function LaneBody({ lane, changedTaskCodes, onSelectTask }: {
   readonly changedTaskCodes?: ReadonlySet<string>;
   readonly onSelectTask?: (task: ObservatoryTaskRow) => void;
 }) {
+  const t = useT();
   if (lane.tasks.length === 0) {
     return (
       <div className="obs-flow-empty-box">
-        <img src={stickerDalamGarisUrl} alt="Rapi dalam garis" />
+        <img src={stickerDalamGarisUrl} alt={t("legacy.rapiDalamGaris")} />
         <p className="obs-flow-empty">Kosong kinclong — mewarnai rapi</p>
       </div>
     );
@@ -171,6 +174,7 @@ function Lane({ lane, changedTaskCodes, onSelectTask }: {
   readonly changedTaskCodes?: ReadonlySet<string>;
   readonly onSelectTask?: (task: ObservatoryTaskRow) => void;
 }) {
+  const t = useT();
   const id = lane.id;
   const title = lane.title;
   const count = lane.tasks.length;
@@ -211,6 +215,7 @@ export function FlowBoard({
   changedTaskCodes,
   onSelectTask,
 }: FlowBoardProps) {
+  const t = useT();
   const [search, setSearch] = useState("");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
 
@@ -250,9 +255,9 @@ export function FlowBoard({
 
   return (
     <div className="obs-flow-wrap">
-      <section className="obs-chalkboard-banner" aria-label="Papan Tulis & Cloud Sync">
+      <section className="obs-chalkboard-banner" aria-label={t("legacy.papanTulisCloudSync")}>
         <div className="obs-chalkboard-hero">
-          <img src={mascotBuGuruUrl} alt="Bu Guru TaskOS" className="obs-chalkboard-avatar" />
+          <img src={mascotBuGuruUrl} alt={t("legacy.buGuruTaskos")} className="obs-chalkboard-avatar" />
           <div>
             <h2 className="obs-chalkboard-title">
               Papan Tulis &amp; Buku Gambar ({mode === "federated" ? "Mode Gabungan Host + GitHub" : "Workspace Aktif"})
@@ -287,13 +292,13 @@ export function FlowBoard({
         </div>
       </section>
 
-      <div className="obs-filter-bar" aria-label="Filter Papan Tulis">
+      <div className="obs-filter-bar" aria-label={t("legacy.filterPapanTulis")}>
         <div className="obs-filter-group">
           <input
             type="search"
             className="obs-search-input"
-            aria-label="Cari task atau issue"
-            placeholder="Cari kode, judul, repo, #issue..."
+            aria-label={t("legacy.cariTaskAtauIssue")}
+            placeholder={t("legacy.cariKodeJudulRepoIssue")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -334,15 +339,13 @@ export function FlowBoard({
         </div>
 
         {availableGithubAccounts.length > 0 && onSelectGithubAccount && (
-          <div className="obs-filter-group" aria-label="Filter Akun GitHub">
+          <div className="obs-filter-group" aria-label={t("legacy.filterAkunGithub")}>
             <button
               type="button"
               className="obs-chip"
               data-active={selectedGithubAccount === ALL_VALUE ? "true" : "false"}
               onClick={() => onSelectGithubAccount(ALL_VALUE)}
-            >
-              Semua Akun
-            </button>
+            >{t("legacy.semuaAkun")}</button>
             {availableGithubAccounts.map((acc) => (
               <button
                 key={acc}
@@ -359,7 +362,7 @@ export function FlowBoard({
       </div>
 
       {plans.length > 1 && onSelectPlan && (
-        <div className="obs-book-shelf" aria-label="Rak Buku Gambar">
+        <div className="obs-book-shelf" aria-label={t("legacy.rakBukuGambar")}>
           <button
             type="button"
             className="obs-book-pill"
@@ -367,7 +370,7 @@ export function FlowBoard({
             onClick={() => onSelectPlan(ALL_VALUE)}
           >
             <span className="obs-book-pill-head">
-              <span>SEMUA BUKU</span>
+              <span>{t("legacy.semuaBuku")}</span>
               <span>{plans.length} buku</span>
             </span>
             <span className="obs-book-pill-title">Gabungan Semua Kelas &amp; GitHub</span>
@@ -401,7 +404,7 @@ export function FlowBoard({
         </div>
       )}
 
-      <div className="obs-flow-board" role="list" aria-label="Task flow board">
+      <div className="obs-flow-board" role="list" aria-label={t("legacy.taskFlowBoard")}>
         {lanes.map((lane) => (
           <Lane
             key={lane.id}

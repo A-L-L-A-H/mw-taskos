@@ -19,7 +19,9 @@ describe("LiveTicker", () => {
 
   it("tags each item with its event kind", () => {
     expect(source).toContain("data-kind={event.kind}");
-    expect(source).toContain('aria-label="Live activity"');
+    expect(source).toContain('aria-label={t("legacy.liveActivity")}');
+    const enCatalogue = readFileSync(join(root, "ui/src/i18n/en.ts"), "utf8");
+    expect(enCatalogue).toContain('"legacy.liveActivity": "Live activity"');
   });
 
   it("declares the enter animation and honours reduced motion", () => {

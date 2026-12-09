@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W1/W1-01",
+  "code": "W1-01",
+  "parent_proof_hashes": [
+    "68773c4b2aaa07761359ee2ea363d3fde473644a9ed2515366c22704514144fc"
+  ],
+  "commands": [
+    {
+      "cmd": "bun run typecheck",
+      "exit_code": 0,
+      "duration_ms": 7135,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n"
+    }
+  ],
+  "diff_files": [
+    ".plan/memory/episodes.jsonl"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "resolveFindings(findings, policy, repoRoot) returns ResolutionProof[] with before/after hashes, strategy fired, proof_envelope linkage",
+      "satisfied": true
+    },
+    {
+      "criterion": "Covers 6 conflict classes: gitSpecToProjection (markdown/taskos_v2/swarm), ormChanged (CAS POST /plan-sync), ormStatusDrift (brain-only refresh), githubConflict (duplicate marker consolidate), githubNeedsTriage (closed issue drift → reopen/escalate), unauthorizedPlane (escalate only)",
+      "satisfied": true
+    },
+    {
+      "criterion": "Dry-run returns proofs with status=skipped; --apply writes via adapters and emits proof_envelope",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "deep",
+  "agent_runtime": "cli",
+  "verified_at": "2026-12-07T16:57:22.896Z",
+  "envelope_sha256": "edf82566ce51ee620e4f6fa2a113939915a2ac5057fb494517e7e753cacaff9a"
+}

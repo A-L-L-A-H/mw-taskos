@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W1/W1-05",
+  "code": "W1-05",
+  "parent_proof_hashes": [
+    "08c598da5864558a7bc5955d9ae48eb67f38c283ab81d2a4f0b3d8efa2aa2188"
+  ],
+  "commands": [
+    {
+      "cmd": "bun run typecheck",
+      "exit_code": 0,
+      "duration_ms": 8384,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n"
+    }
+  ],
+  "diff_files": [
+    ".plan/allah-income-conflict-v1/waves/W1.json",
+    ".plan/memory/episodes.jsonl",
+    ".plan/allah-income-conflict-v1/evidence/W1-01.proof.json"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "resolveCiState(repoRoot, sha, slug?) calls gh api repos/<slug>/commits/<sha>/check-runs",
+      "satisfied": true
+    },
+    {
+      "criterion": "Returns 'green' | 'red' | 'pending' | 'unavailable'; fail-closed: unavailable ≠ green",
+      "satisfied": true
+    },
+    {
+      "criterion": "Injectable runner for tests (no network in unit tests)",
+      "satisfied": true
+    },
+    {
+      "criterion": "Derives owner/repo from git remote get-url origin unless --slug passed",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "standard",
+  "agent_runtime": "cli",
+  "verified_at": "2026-12-07T16:57:32.466Z",
+  "envelope_sha256": "adb5ef85d2b1c8185576ca6676891a5ab6e8a7d6b7e57987a19e3efb396fa27d"
+}

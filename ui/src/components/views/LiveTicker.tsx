@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import type { ObservatoryTimelineEvent } from "../../types";
 import "../../styles/live-ticker.css";
 
@@ -28,16 +29,17 @@ function formatTickerLabel(label: string): string {
 }
 
 export function LiveTicker({ events, max, onSelectTaskCode }: LiveTickerProps) {
+  const t = useT();
   const limit = max ?? DEFAULT_MAX;
   const visible = latestEvents(events, limit);
 
   return (
-    <ol className="obs-ticker" aria-live="polite" aria-label="Live activity">
+    <ol className="obs-ticker" aria-live="polite" aria-label={t("legacy.liveActivity")}>
       <li className="obs-ticker-label" aria-hidden="true">
         Live
       </li>
       {visible.length === 0 ? (
-        <li className="obs-ticker-item obs-ticker-empty">Waiting for the next event</li>
+        <li className="obs-ticker-item obs-ticker-empty">{t("legacy.waitingForTheNextEvent")}</li>
       ) : (
         visible.map((event) => (
           <li className="obs-ticker-item" key={event.id} data-kind={event.kind}>

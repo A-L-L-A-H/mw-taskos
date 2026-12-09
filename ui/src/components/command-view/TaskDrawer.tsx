@@ -3,6 +3,7 @@ import { Badge } from "@moonwitness/ui/components/badge";
 import { Button } from "@moonwitness/ui/components/button";
 import { Input } from "@moonwitness/ui/components/input";
 import type { InlineActionTarget, InlineFlowAction } from "../../app-actions";
+import { useT } from "../../i18n";
 import type { ActiveLeaseRow, ObservatoryTaskRow, SwarmMemberRow } from "../../types";
 
 interface Props {
@@ -24,6 +25,7 @@ export function TaskDrawer({
   onClose,
   onJumpToWorkGraph,
 }: Props) {
+  const t = useT();
   const isGithub = task.source === "github";
   const [handoffTarget, setHandoffTarget] = useState("");
   const activeLease = leases.find((l) => l.taskUrn === task.urn);
@@ -65,7 +67,7 @@ export function TaskDrawer({
               className="obs-gh-link"
               style={{ marginLeft: 0, padding: "0.24rem 0.5rem" }}
             >
-              Buka Issue di GitHub ↗
+              {t("workboard.openIssue")}
             </a>
           ) : null}
           {onJumpToWorkGraph ? (
@@ -74,7 +76,7 @@ export function TaskDrawer({
             </Button>
           ) : null}
           <Button size="xs" variant="outline" onClick={onClose}>
-            Tutup
+            {t("app.close")}
           </Button>
         </div>
       </div>
@@ -95,7 +97,7 @@ export function TaskDrawer({
         </Badge>
         {task.workspaceName && (
           <Badge variant="default" size="sm">
-            kelas: {task.workspaceName}
+            {t("taskDrawer.workspaceBadge", { name: task.workspaceName })}
           </Badge>
         )}
         {task.githubAccount && (
@@ -105,12 +107,12 @@ export function TaskDrawer({
         )}
         {task.hasConflict && (
           <Badge variant="warning" size="sm">
-            Konflik: {task.conflictKinds?.join(", ") || "metadata_mismatch"}
+            {t("taskDrawer.conflictBadge", { kinds: task.conflictKinds?.join(", ") || "metadata_mismatch" })}
           </Badge>
         )}
         {(task.duplicateCount ?? 0) > 1 && (
           <Badge variant="default" size="sm">
-            duplikat URN: {task.duplicateCount} sumber
+            {t("taskDrawer.duplicateBadge", { count: task.duplicateCount ?? 0 })}
           </Badge>
         )}
       </div>
@@ -119,7 +121,7 @@ export function TaskDrawer({
         <div
           className="obs-drawer-actions"
           role="group"
-          aria-label="Task inline controls"
+          aria-label={t("legacy.taskInlineControls")}
           style={{
             display: "flex",
             gap: "0.4rem",
@@ -181,8 +183,8 @@ export function TaskDrawer({
               <Input
                 value={handoffTarget}
                 onChange={(e) => setHandoffTarget(e.target.value)}
-                placeholder="Target session ID..."
-                aria-label="Handoff target session ID"
+                placeholder={t("legacy.targetSessionId")}
+                aria-label={t("legacy.handoffTargetSessionId")}
                 style={{ width: "11rem", height: "1.7rem", fontSize: "0.75rem" }}
               />
               <Button
@@ -211,9 +213,7 @@ export function TaskDrawer({
                     taskCode: task.code,
                   })
                 }
-              >
-                Reap Lease
-              </Button>
+              >{t("legacy.reapLease")}</Button>
             </>
           )}
         </div>
@@ -222,7 +222,7 @@ export function TaskDrawer({
       {task.acceptanceCriteria.length > 0 && (
         <div style={{ marginBottom: "0.55rem" }}>
           <div className="obs-card-meta" style={{ fontWeight: 700, marginBottom: "0.2rem" }}>
-            Kriteria / Label:
+            {t("taskDrawer.criteriaLabel")}
           </div>
           <ul style={{ margin: 0, paddingLeft: "1.15rem", fontSize: "0.78rem", lineHeight: 1.45 }}>
             {task.acceptanceCriteria.map((item, idx) => (
@@ -235,18 +235,16 @@ export function TaskDrawer({
       {task.verifyCommands.length > 0 && (
         <div style={{ marginBottom: "0.55rem" }}>
           <div className="obs-card-meta" style={{ fontWeight: 700, marginBottom: "0.2rem" }}>
-            Perintah Verifikasi:
+            {t("taskDrawer.verifyLabel")}
           </div>
           <pre className="obs-pre">{task.verifyCommands.map((v) => v.cmd).join("\n")}</pre>
         </div>
       )}
 
       <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", marginBottom: "0.45rem" }}>
-        <span className="obs-card-meta">Depends on:</span>
+        <span className="obs-card-meta">{t("taskDrawer.dependsOnLabel")}</span>
         {task.dependsOn.length === 0 ? (
-          <Badge variant="cyan" size="sm">
-            Root Task
-          </Badge>
+          <Badge variant="cyan" size="sm">{t("legacy.rootTask")}</Badge>
         ) : (
           task.dependsOn.map((dep) => (
             <Badge key={dep} variant="default" size="sm">

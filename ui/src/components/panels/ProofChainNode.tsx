@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { CopyButton } from "@moonwitness/ui/components/copy-button";
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
@@ -29,6 +30,7 @@ function ProofChainNode({
   readonly proof: ProofRowView | ProofDetail;
   readonly fresh: boolean;
 }) {
+  const t = useT();
   const fullHash = proof.envelopeSha256;
   const verification = verifyLabel(proof.verifyExitCode);
   return (
@@ -46,18 +48,19 @@ function ProofChainNode({
       </TableCell>
       <TableCell className="obs-mono">{proof.recordedAt.slice(0, 19)}Z</TableCell>
       <TableCell>
-        <CopyButton value={fullHash} label="Copy hash" size="xs" />
+        <CopyButton value={fullHash} label={t("legacy.copyHash")} size="xs" />
       </TableCell>
     </TableRow>
   );
 }
 
 export function ProofChainTable({ rows, freshProofKeys }: Props) {
+  const t = useT();
   if (rows.length === 0) {
     return (
       <EmptyState
-        title="No proofs match the filters"
-        description="A proof is sealed only after a task passes its verify gate."
+        title={t("legacy.noProofsMatchTheFilters")}
+        description={t("legacy.aProofIsSealedOnlyAfter")}
         headingLevel={3}
       />
     );
@@ -67,7 +70,7 @@ export function ProofChainTable({ rows, freshProofKeys }: Props) {
       <TableHead>
         <TableRow>
           <TableHeader>Task</TableHeader>
-          <TableHeader>Envelope hash</TableHeader>
+          <TableHeader>{t("legacy.envelopeHash")}</TableHeader>
           <TableHeader>Verify</TableHeader>
           <TableHeader>Recorded</TableHeader>
           <TableHeader>Copy</TableHeader>

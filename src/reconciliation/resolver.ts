@@ -12,7 +12,9 @@
 
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
+import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
+import { canonicalJson, sha256Hex } from "../core/redaction.js";
 import type { ReconciliationFinding, ReconciliationReport } from "./index.js";
 import type { ProofEnvelope } from "../core/types.js";
 
@@ -303,6 +305,229 @@ export interface ResolutionReport {
   };
   /** True when nothing was escalated and nothing errored. */
   readonly clean: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Resolution engine
+// ---------------------------------------------------------------------------
+
+export interface ResolveFindingsOptions {
+  /** When true, no repair is written — proofs report `skipped` instead. */
+  readonly dryRun?: boolean;
+  /**
+   * Applied when a `gitSpecToProjection` strategy actually re-renders a
+   * projection. Omitted means dry-run or an escalation path.
+   */
+  readonly apply?: (proof: ResolutionProof, finding: ReconciliationFinding) => Promise<ResolutionProof>;
+}
+
+function hashPlaneState(value: unknown): string {
+  return sha256Hex(canonicalJson(value));
+}
+
+function classifyStrategy(finding: ReconciliationFinding, policy: ResolutionPolicy): string | null {
+  // Cross-plane authority violation: escalation-only, any plane.
+  if (finding.status === "unauthorized") return "unauthorizedPlane";
+
+  switch (finding.plane) {
+    case "markdown":
+    case "taskos_v2":
+    case "swarm":
+      return policy.strategies.gitSpecToProjection.planes.includes(
+        finding.plane as RefreshablePlane
+      ) && policy.strategies.gitSpecToProjection.enabled
+        ? `gitSpecToProjection:${finding.plane}`
+        : null;
+    case "orm": {
+      if (finding.status === "conflict") return "ormTombstone";
+      if (finding.status === "added") return "ormAdded";
+      if (finding.status === "stale") return "ormStatusDrift";
+      if (finding.status === "changed") return "ormChanged";
+      return null;
+    }
+    case "github": {
+      if (finding.status === "conflict") return "githubConflict";
+      if (finding.needs_triage) return "githubNeedsTriage";
+      return null;
+    }
+    default:
+      return finding.needs_triage ? "unauthorizedPlane" : null;
+  }
+}
+
+/**
+ * Apply the policy to reconciliation findings and emit one `ResolutionProof`
+ * per finding. Dry-run is the default: nothing is written and every proof
+ * reports `skipped` with `before_hash === after_hash`.
+ *
+ * Escalation-only strategies (tombstones, unknown projections, cross-plane
+ * violations) always emit `escalated` regardless of policy flags.
+ */
+export async function resolveFindings(
+  planId: string,
+  findings: readonly ReconciliationFinding[],
+  policy: ResolutionPolicy,
+  options: ResolveFindingsOptions = {}
+): Promise<ResolutionReport> {
+  const dryRun = options.dryRun ?? policy.defaults.dryRun;
+  const proofs: ResolutionProof[] = [];
+  const startedAt = new Date().toISOString();
+  let applied = 0;
+  let skipped = 0;
+  let escalated = 0;
+  let errors = 0;
+  let batch = 0;
+
+  for (const finding of findings) {
+    if (finding.status === "in_sync") {
+      skipped += 1;
+      proofs.push({
+        schema_version: RESOLUTION_POLICY_SCHEMA_VERSION,
+        finding,
+        strategy: "none",
+        status: "skipped",
+        before_hash: hashPlaneState(finding),
+        after_hash: hashPlaneState(finding),
+        message: "finding is in_sync; nothing to repair",
+      });
+      continue;
+    }
+
+    const strategy = classifyStrategy(finding, policy);
+    const before = hashPlaneState(finding.expected ?? finding.observed ?? null);
+
+    // Escalation-only classes: never repaired, never policy-toggleable.
+    if (strategy === "ormTombstone" || strategy === "ormAdded" || strategy === "unauthorizedPlane") {
+      escalated += 1;
+      proofs.push({
+        schema_version: RESOLUTION_POLICY_SCHEMA_VERSION,
+        finding,
+        strategy,
+        status: "escalated",
+        before_hash: before,
+        after_hash: before,
+        message: `${strategy} is escalation-only by policy; human triage required`,
+      });
+      continue;
+    }
+
+    if (!strategy) {
+      skipped += 1;
+      proofs.push({
+        schema_version: RESOLUTION_POLICY_SCHEMA_VERSION,
+        finding,
+        strategy: "none",
+        status: "skipped",
+        before_hash: before,
+        after_hash: before,
+        message: "no strategy enabled for this finding class",
+      });
+      continue;
+    }
+
+    if (dryRun) {
+      skipped += 1;
+      proofs.push({
+        schema_version: RESOLUTION_POLICY_SCHEMA_VERSION,
+        finding,
+        strategy,
+        status: "skipped",
+        before_hash: before,
+        after_hash: before,
+        message: `dry-run: repair "${strategy}" would run; pass --apply to write it`,
+      });
+      continue;
+    }
+
+    if (batch >= policy.defaults.maxBatch) {
+      skipped += 1;
+      proofs.push({
+        schema_version: RESOLUTION_POLICY_SCHEMA_VERSION,
+        finding,
+        strategy,
+        status: "skipped",
+        before_hash: before,
+        after_hash: before,
+        message: `maxBatch (${policy.defaults.maxBatch}) reached; rerun to continue`,
+      });
+      continue;
+    }
+
+    if (!options.apply) {
+      skipped += 1;
+      proofs.push({
+        schema_version: RESOLUTION_POLICY_SCHEMA_VERSION,
+        finding,
+        strategy,
+        status: "skipped",
+        before_hash: before,
+        after_hash: before,
+        message: "no apply handler wired for this strategy in this run",
+      });
+      continue;
+    }
+
+    try {
+      const proof = await options.apply(
+        {
+          schema_version: RESOLUTION_POLICY_SCHEMA_VERSION,
+          finding,
+          strategy,
+          status: "applied",
+          before_hash: before,
+          after_hash: before,
+          message: "",
+        },
+        finding
+      );
+      batch += 1;
+      if (proof.status === "applied") applied += 1;
+      else if (proof.status === "escalated") escalated += 1;
+      else skipped += 1;
+      proofs.push(proof);
+    } catch (error) {
+      errors += 1;
+      proofs.push({
+        schema_version: RESOLUTION_POLICY_SCHEMA_VERSION,
+        finding,
+        strategy,
+        status: "escalated",
+        before_hash: before,
+        after_hash: before,
+        message: `apply failed: ${(error as Error).message}`,
+      });
+    }
+  }
+
+  return {
+    schema_version: RESOLUTION_POLICY_SCHEMA_VERSION,
+    plan_id: planId,
+    generated_at: startedAt,
+    policy_hash: sha256Hex(canonicalJson(policy)),
+    dry_run: dryRun,
+    proofs: Object.freeze(proofs),
+    summary: { applied, skipped, escalated, errors },
+    clean: escalated === 0 && errors === 0,
+  };
+}
+
+/**
+ * True when the Git working tree has no unstaged or staged changes (I4 guard).
+ * A dirty tree refuses ORM writes that would clobber local work.
+ */
+export function isGitWorkingTreeClean(repoRoot: string): boolean {
+  try {
+    const out = execFileSync("git", ["-C", repoRoot, "status", "--porcelain"], {
+      encoding: "utf8",
+      timeout: 5_000,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return out.trim().length === 0;
+  } catch {
+    // Cannot determine cleanliness — treat as dirty to stay fail-closed.
+    return false;
+  }
 }
 
 export type { ReconciliationFinding, ReconciliationReport };

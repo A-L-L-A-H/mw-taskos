@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import type { OrmSyncBadgeState, WorkspaceRegistryEntry } from "./types";
 import { ALL_VALUE, type LegacyTabId, type TabId } from "./app-helpers";
+import { tr } from "./i18n";
 
 type Toast = (message: string, variant: "success" | "destructive" | "info" | "warning") => void;
 
@@ -83,9 +84,9 @@ export function useWorkspaceActions(
       if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       setSelectedPlan(ALL_VALUE);
       await common.loadSnapshot(value);
-      common.showToast("Workspace switched successfully", "success");
+      common.showToast(tr("action.workspaceSwitched"), "success");
     } catch (err) {
-      common.showToast(`Failed to switch workspace: ${errorText(err)}`, "destructive");
+      common.showToast(tr("action.workspaceSwitchFailed", { error: errorText(err) }), "destructive");
     } finally {
       common.setBusy(false);
     }
@@ -98,9 +99,9 @@ export function useWorkspaceActions(
       if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       const regData = (await response.json()) as { registry: { entries: WorkspaceRegistryEntry[] } };
       setWorkspaces(regData.registry.entries);
-      common.showToast("OS scan completed", "success");
+      common.showToast(tr("action.osScanCompleted"), "success");
     } catch (err) {
-      common.showToast(`Scan failed: ${errorText(err)}`, "destructive");
+      common.showToast(tr("action.scanFailed", { error: errorText(err) }), "destructive");
     } finally {
       common.setBusy(false);
     }
@@ -121,9 +122,9 @@ export function useTaskActions(
       const response = await taskOsFetch(`/api/plans/${encodeURIComponent(plan)}/reindex`, { method: "POST" });
       if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       await common.loadSnapshot();
-      common.showToast("Reindex completed", "success");
+      common.showToast(tr("action.reindexCompleted"), "success");
     } catch (err) {
-      common.showToast(`Reindex failed: ${errorText(err)}`, "destructive");
+      common.showToast(tr("action.reindexFailed", { error: errorText(err) }), "destructive");
     } finally {
       common.setBusy(false);
     }
@@ -142,7 +143,7 @@ export function useTaskActions(
       const message = taskUrn ? `Released lease for ${taskUrn}` : "Expired leases reaped";
       common.showToast(message, "success");
     } catch (err) {
-      common.showToast(`Reap failed: ${errorText(err)}`, "destructive");
+      common.showToast(tr("action.reapFailed", { error: errorText(err) }), "destructive");
     } finally {
       common.setBusy(false);
     }
@@ -160,9 +161,9 @@ export function useTaskActions(
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       await common.loadSnapshot();
-      common.showToast(`Killed @${clean}`, "success");
+      common.showToast(tr("action.killed", { name: clean }), "success");
     } catch (err) {
-      common.showToast(`Kill failed: ${errorText(err)}`, "destructive");
+      common.showToast(tr("action.killFailed", { error: errorText(err) }), "destructive");
     } finally {
       common.setBusy(false);
     }
@@ -192,9 +193,9 @@ export function useTaskActions(
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       await common.loadSnapshot();
-      common.showToast(`Restarted/spawned @${clean}`, "success");
+      common.showToast(tr("action.restarted", { name: clean }), "success");
     } catch (err) {
-      common.showToast(`Restart failed: ${errorText(err)}`, "destructive");
+      common.showToast(tr("action.restartFailed", { error: errorText(err) }), "destructive");
     } finally {
       common.setBusy(false);
     }
@@ -224,11 +225,15 @@ export function useTaskActions(
       const data = (await response.json()) as { previousTier?: string; nextTier?: string };
       await common.loadSnapshot();
       common.showToast(
-        `Escalated ${opts.memberName ?? opts.taskCode ?? opts.taskUrn ?? "target"} (${data.previousTier ?? ""}->${data.nextTier ?? "next"})`,
+        tr("action.escalated", {
+          target: opts.memberName ?? opts.taskCode ?? opts.taskUrn ?? "target",
+          from: data.previousTier ?? "",
+          to: data.nextTier ?? "next",
+        }),
         "warning",
       );
     } catch (err) {
-      common.showToast(`Escalate failed: ${errorText(err)}`, "destructive");
+      common.showToast(tr("action.escalateFailed", { error: errorText(err) }), "destructive");
     } finally {
       common.setBusy(false);
     }
@@ -252,9 +257,9 @@ export function useTaskActions(
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       await common.loadSnapshot();
-      common.showToast(`Handed off ${opts.taskUrn} -> ${opts.toSessionId}`, "success");
+      common.showToast(tr("action.handedOff", { task: opts.taskUrn, session: opts.toSessionId }), "success");
     } catch (err) {
-      common.showToast(`Handoff failed: ${errorText(err)}`, "destructive");
+      common.showToast(tr("action.handoffFailed", { error: errorText(err) }), "destructive");
     } finally {
       common.setBusy(false);
     }
@@ -287,7 +292,7 @@ export function useTaskActions(
           planId: targetPlan,
           message: msg,
         });
-        common.showToast(`ORM ${mode} failed: ${msg}`, "destructive");
+        common.showToast(tr("action.ormFailed", { mode, error: msg }), "destructive");
         return { ok: false, error: msg, data };
       }
       const changesCount = data.diff?.changes?.length ?? 0;
@@ -311,9 +316,9 @@ export function useTaskActions(
       common.showToast(
         mode === "check"
           ? clean
-            ? "ORM in sync"
-            : `ORM drift detected (${changesCount} changes)`
-          : `ORM ${mode} completed`,
+            ? tr("action.ormInSync")
+            : tr("action.ormDrift", { count: changesCount })
+          : tr("action.ormCompleted", { mode }),
         clean || mode !== "check" ? "success" : "warning",
       );
       return { ok: true, data };
@@ -326,7 +331,7 @@ export function useTaskActions(
         planId: targetPlan,
         message: msg,
       });
-      common.showToast(`ORM ${mode} failed: ${msg}`, "destructive");
+      common.showToast(tr("action.ormFailed", { mode, error: msg }), "destructive");
       return { ok: false, error: msg };
     } finally {
       common.setBusy(false);
@@ -341,9 +346,9 @@ export function useTaskActions(
         body: JSON.stringify({ event, source }),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      common.showToast(`Notified ${event}`, "info");
+      common.showToast(tr("action.notified", { event }), "info");
     } catch (err) {
-      common.showToast(`Notify failed: ${errorText(err)}`, "destructive");
+      common.showToast(tr("action.notifyFailed", { error: errorText(err) }), "destructive");
     }
   };
 
@@ -419,11 +424,11 @@ export function useDecisionActions(
   const handleInspect = useCallback(() => {
     if (nextAction?.target) {
       common.setTab(tabForTarget(nextAction.target, nextAction.kind));
-      common.showToast(`Navigated to ${nextAction.target}`, "info");
+      common.showToast(tr("action.navigatedTo", { target: nextAction.target }), "info");
     } else {
       const cmd = `plan-taskos inspect ${nextAction?.target ?? ""}`.trim();
       navigator.clipboard.writeText(cmd).then(() => {
-        common.showToast(`Copied to clipboard: ${cmd}`, "success");
+        common.showToast(tr("action.copiedCommand", { command: cmd }), "success");
       });
     }
   }, [nextAction, common, tabForTarget]);
@@ -431,18 +436,18 @@ export function useDecisionActions(
   const handleClaim = useCallback(() => {
     if (nextAction?.target) {
       common.setTab("operations");
-      common.showToast("Navigated to Operations for claim", "info");
+      common.showToast(tr("action.navigatedClaim"), "info");
     } else {
-      common.showToast("No task target for claim action", "warning");
+      common.showToast(tr("action.noClaimTarget"), "warning");
     }
   }, [nextAction, common]);
 
   const handleVerify = useCallback(() => {
     if (nextAction?.target) {
       common.setTab(tabForVerify(nextAction.target));
-      common.showToast("Navigated for verify", "info");
+      common.showToast(tr("action.navigatedVerify"), "info");
     } else {
-      common.showToast("No task target for verify action", "warning");
+      common.showToast(tr("action.noVerifyTarget"), "warning");
     }
   }, [nextAction, common, tabForVerify]);
 

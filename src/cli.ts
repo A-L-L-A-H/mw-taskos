@@ -86,7 +86,10 @@ import {
   cmdBlock,
   cmdSleep,
 } from "./cli-commands-exec.js";
-import { cmdServe, cmdMcp, cmdRegistry, cmdAsk, cmdSync, cmdReconcile, cmdIntake, cmdExportSwarm, openBrowserUrl } from "./cli-commands-serve.js";
+import { cmdServe, cmdMcp, cmdRegistry, cmdAsk, cmdSync, cmdReconcile, cmdResolve, cmdIntake, cmdExportSwarm, openBrowserUrl } from "./cli-commands-serve.js";
+import { cmdRelay } from "./cli-commands-relay.js";
+import { cmdTunnel } from "./cli-commands-tunnel.js";
+import { cmdIncome } from "./income/cli.js";
 import { cmdDoctor } from "./cli-commands-doctor.js";
 import { cmdNotify } from "./cli-commands-notify.js";
 import { runSyncCommand } from "./sync/index.js";
@@ -124,11 +127,15 @@ const BOOLEAN_FLAGS = new Set([
   "no-open",
   "no-start",
   "uninstall",
-  "force",
   "allow-external",
   "allow-remote",
   "insecure-host",
   "behind-tls",
+  // NOTE: "verify" intentionally NOT boolean — `task add --verify <cmd>` takes a
+  // value; `income ledger --verify` still works as truthy string. See allah-income-conflict-v1.
+  // NOTE: "force" intentionally NOT boolean — `lease reap --force <task-urn>` takes
+  // the target URN. A bare `--force` (no value) is rejected by cmdLease, never bound
+  // as a SQLite parameter (see allah-lease-force-bind-v1).
 ]);
 
 function parseArgs(argv: readonly string[]): ParsedArgs {
@@ -272,6 +279,11 @@ const COMMANDS: Record<string, (ctx: CommandCtx) => Promise<void>> = {
     await runSyncCommand({ repoRoot, positional: args.positional, flags: args.flags, json });
   },
   reconcile: ({ repoRoot, args, json }) => cmdReconcile(repoRoot, args, json),
+  resolve: ({ repoRoot, args, json }) => cmdResolve(repoRoot, args, json),
+  income: ({ repoRoot, args, json }) =>
+    withStore(repoRoot, async (s) => {
+      cmdIncome(repoRoot, { positional: args.positional, flags: args.flags }, s, json);
+    }),
   intake: ({ repoRoot, args, json }) => cmdIntake(repoRoot, args, json),
   "export-swarm": ({ repoRoot, args, json }) => cmdExportSwarm(repoRoot, args, json),
   swarm: ({ repoRoot, args, json }) => withStore(repoRoot, (s) => cmdSwarm(repoRoot, args, s, json)),
@@ -283,6 +295,8 @@ const COMMANDS: Record<string, (ctx: CommandCtx) => Promise<void>> = {
   serve: ({ explicitRepo, args, json }) => cmdServe(explicitRepo, args, json),
   setup: ({ explicitRepo, args, json }) => cmdSetup(explicitRepo, args, __filename, json),
   service: ({ explicitRepo, args, json }) => cmdService(explicitRepo, args, __filename, json),
+  relay: ({ repoRoot, args, json }) => cmdRelay(repoRoot, args, json),
+  tunnel: ({ repoRoot, args, json }) => cmdTunnel(repoRoot, args, json),
   registry: ({ args, json }) => cmdRegistry(args, json),
   ask: ({ explicitRepo, repoRoot, args, json }) =>
     cmdAsk(explicitRepo ? repoRoot : pickDefaultWorkspace(loadOrScanRegistry()), args, json),

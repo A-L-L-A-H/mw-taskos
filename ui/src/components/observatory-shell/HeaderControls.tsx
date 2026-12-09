@@ -2,7 +2,9 @@ import { AppearanceMenu } from "@moonwitness/ui/components/appearance-menu";
 import { Button } from "@moonwitness/ui/components/button";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
 import type { AiProviderStatus, WorkspaceRegistryEntry, ObservatoryPlanSnapshot } from "../../types";
+import { useI18n } from "../../i18n";
 import { ALL_VALUE, type SseState, type SkinDensity, type ThemeMode } from "./constants";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 
 interface Controls {
   readonly workspaces: readonly WorkspaceRegistryEntry[];
@@ -57,12 +59,6 @@ function connectionVariant(sseState: SseState) {
   return "offline";
 }
 
-function connectionLabel(sseState: SseState) {
-  if (sseState === "live") return "Tersambung";
-  if (sseState === "reconnecting") return "Nyambung Ulang";
-  return "Offline";
-}
-
 function allLabelText(allPlansAggregate: ObservatoryPlanSnapshot | undefined) {
   if (allPlansAggregate) {
     return `${allPlansAggregate.done}/${allPlansAggregate.total}`;
@@ -71,15 +67,22 @@ function allLabelText(allPlansAggregate: ObservatoryPlanSnapshot | undefined) {
 }
 
 function ConnectionRow({ sseState, aiStatus }: { sseState: SseState; aiStatus: AiProviderStatus | null }) {
+  const { t } = useI18n();
   const pulse = sseState === "live" || sseState === "reconnecting";
+  const label =
+    sseState === "live"
+      ? t("header.connection.live")
+      : sseState === "reconnecting"
+        ? t("header.connection.reconnecting")
+        : t("header.connection.offline");
   return (
     <div style={STATUS_STYLE}>
       <StatusPill variant={connectionVariant(sseState)} size="sm" pulse={pulse}>
-        {connectionLabel(sseState)}
+        {label}
       </StatusPill>
       {aiStatus?.baseUrl?.includes("3425") && (
         <StatusPill variant="magpie" size="sm" pulse aria-live="polite">
-          Asisten Lokal
+          {t("header.localAssistant")}
         </StatusPill>
       )}
     </div>
@@ -95,22 +98,23 @@ function WorkspaceSelect({
   readonly selectedWorkspace: string;
   readonly onChange: (value: string) => void;
 }) {
+  const { t } = useI18n();
   return (
     <>
       <label htmlFor="workspace-select" className="obs-mono" style={{ marginRight: "0.35rem" }}>
-        KELAS
+        {t("header.workspace")}
       </label>
       <select
         id="workspace-select"
-        aria-label="Workspace selector"
+        aria-label={t("header.workspace")}
         className="obs-select"
         value={selectedWorkspace}
         onChange={(e) => void onChange(e.target.value)}
       >
-        <option value={ALL_VALUE}>SEMUA KELAS ({workspaces.length})</option>
+        <option value={ALL_VALUE}>{t("header.allWorkspaces", { count: workspaces.length })}</option>
         {workspaces.map((w) => (
           <option key={w.path} value={w.path}>
-            {w.name} ({w.kind}{w.planIds.length ? ` · ${w.planIds.length} buku` : ""})
+            {w.name} ({w.kind}{w.planIds.length ? ` · ${w.planIds.length}` : ""})
           </option>
         ))}
       </select>
@@ -129,6 +133,7 @@ function PlanSelect({
   readonly allPlansAggregate: ObservatoryPlanSnapshot | undefined;
   readonly onChange: (value: string) => void;
 }) {
+  const { t } = useI18n();
   return (
     <>
       <label
@@ -136,16 +141,16 @@ function PlanSelect({
         className="obs-mono"
         style={{ marginLeft: "0.75rem", marginRight: "0.35rem" }}
       >
-        BUKU GAMBAR
+        {t("header.plan")}
       </label>
       <select
         id="plan-select"
-        aria-label="Plan selector"
+        aria-label={t("header.plan")}
         className="obs-select"
         value={selectedPlan}
         onChange={(e) => onChange(e.target.value)}
       >
-        <option value={ALL_VALUE}>SEMUA BUKU ({allLabelText(allPlansAggregate)})</option>
+        <option value={ALL_VALUE}>{t("header.allPlans")} ({allLabelText(allPlansAggregate)})</option>
         {plans.map((p) => (
           <option key={p.planId} value={p.planId}>
             {p.planId} ({p.done}/{p.total})
@@ -180,11 +185,12 @@ export function HeaderControls({ controls, actions }: Props) {
     onDoodlebookChange,
   } = actions;
 
+  const { t } = useI18n();
   const toggles = onDoodlebookChange
     ? [
         {
           id: "mw-obs-doodlebook-toggle",
-          label: "DOODLEBOOK Skin",
+          label: t("header.doodlebook"),
           checked: doodlebook,
           onChange: onDoodlebookChange,
         },
@@ -192,7 +198,7 @@ export function HeaderControls({ controls, actions }: Props) {
     : [];
 
   return (
-    <div className="obs-controls" role="group" aria-label="Observatory controls">
+    <div className="obs-controls" role="group" aria-label={t("header.appearance")}>
       <ConnectionRow sseState={sseState} aiStatus={aiStatus} />
       <WorkspaceSelect
         workspaces={workspaces}
@@ -206,10 +212,10 @@ export function HeaderControls({ controls, actions }: Props) {
         onChange={onPlanChange}
       />
       <Button size="sm" variant="outline" disabled={busy} onClick={() => void onScanOs()}>
-        Absen OS
+        {t("header.scanOs")}
       </Button>
       <Button size="sm" variant="default" disabled={busy} onClick={() => void onReindex()}>
-        Rapihin Index
+        {t("header.reindex")}
       </Button>
       <AppearanceMenu
         mode={mode}
@@ -218,6 +224,7 @@ export function HeaderControls({ controls, actions }: Props) {
         onDensityChange={onDensityChange}
         toggles={toggles}
       />
+      <LanguageSwitcher />
     </div>
   );
 }

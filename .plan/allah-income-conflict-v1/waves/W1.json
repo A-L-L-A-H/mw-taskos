@@ -10,24 +10,35 @@
       "kind": "task",
       "title": "ResolutionEngine: finding→repair + ResolutionProof emission",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "deep",
         "risk_tier": "R2",
         "attempts": 0
       },
       "governance": {
-        "owner_files": ["src/reconciliation/resolver.ts"],
+        "owner_files": [
+          "src/reconciliation/resolver.ts"
+        ],
         "owner_globs": [],
         "invariants": [],
-        "do_not": ["Auto-apply without --apply flag", "Auto-resolve tombstones"]
+        "do_not": [
+          "Auto-apply without --apply flag",
+          "Auto-resolve tombstones"
+        ]
       },
       "graph": {
-        "depends_on": ["W0-02"]
+        "depends_on": [
+          "W0-02"
+        ]
       },
       "knowledge": {
-        "spec_files": [".plan/allah-income-conflict-v1/specs/W1.md"],
-        "adr_files": [".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"],
+        "spec_files": [
+          ".plan/allah-income-conflict-v1/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"
+        ],
         "invariant_urns": [],
         "doc_urns": []
       },
@@ -45,7 +56,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W1-01"
+        "taskos_code": "W1-01",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W1-01.proof.json"
       }
     },
     {
@@ -54,24 +66,36 @@
       "kind": "task",
       "title": "ORM Repair: applyOrmRepairs(bundle, findings, options)",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "standard",
         "risk_tier": "R1",
         "attempts": 0
       },
       "governance": {
-        "owner_files": ["src/adapters/orm-http.adapter.ts"],
+        "owner_files": [
+          "src/adapters/orm-http.adapter.ts"
+        ],
         "owner_globs": [],
         "invariants": [],
-        "do_not": ["Auto-delete tombstones", "Write dirty Git tree (I4)"]
+        "do_not": [
+          "Auto-delete tombstones",
+          "Write dirty Git tree (I4)"
+        ]
       },
       "graph": {
-        "depends_on": ["W1-01", "W0-02"]
+        "depends_on": [
+          "W1-01",
+          "W0-02"
+        ]
       },
       "knowledge": {
-        "spec_files": [".plan/allah-income-conflict-v1/specs/W1.md"],
-        "adr_files": [".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"],
+        "spec_files": [
+          ".plan/allah-income-conflict-v1/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"
+        ],
         "invariant_urns": [],
         "doc_urns": []
       },
@@ -90,7 +114,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W1-02"
+        "taskos_code": "W1-02",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W1-02.proof.json"
       }
     },
     {
@@ -99,24 +124,36 @@
       "kind": "task",
       "title": "GitHub Repair: applyGitHubConflict + applyGitHubNeedsTriage",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "standard",
         "risk_tier": "R1",
         "attempts": 0
       },
       "governance": {
-        "owner_files": ["src/adapters/github/resolve.ts"],
+        "owner_files": [
+          "src/adapters/github/resolve.ts"
+        ],
         "owner_globs": [],
         "invariants": [],
-        "do_not": ["Lose human notes during conflict consolidation", "Exceed MAX_APPLY_BATCH=5"]
+        "do_not": [
+          "Lose human notes during conflict consolidation",
+          "Exceed MAX_APPLY_BATCH=5"
+        ]
       },
       "graph": {
-        "depends_on": ["W1-01", "W0-02"]
+        "depends_on": [
+          "W1-01",
+          "W0-02"
+        ]
       },
       "knowledge": {
-        "spec_files": [".plan/allah-income-conflict-v1/specs/W1.md"],
-        "adr_files": [".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"],
+        "spec_files": [
+          ".plan/allah-income-conflict-v1/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"
+        ],
         "invariant_urns": [],
         "doc_urns": []
       },
@@ -134,7 +171,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W1-03"
+        "taskos_code": "W1-03",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W1-03.proof.json"
       }
     },
     {
@@ -143,24 +181,36 @@
       "kind": "task",
       "title": "Markdown/TaskOS Refresh: implement applySync for 'refresh' safe_action",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "standard",
         "risk_tier": "R1",
         "attempts": 0
       },
       "governance": {
-        "owner_files": ["src/adapters/plan-md.adapter.ts", "src/adapters/taskos-v2.adapter.ts"],
+        "owner_files": [
+          "src/adapters/plan-md.adapter.ts",
+          "src/adapters/taskos-v2.adapter.ts"
+        ],
         "owner_globs": [],
         "invariants": [],
-        "do_not": ["Modify git_spec authority files"]
+        "do_not": [
+          "Modify git_spec authority files"
+        ]
       },
       "graph": {
-        "depends_on": ["W1-01", "W0-02"]
+        "depends_on": [
+          "W1-01",
+          "W0-02"
+        ]
       },
       "knowledge": {
-        "spec_files": [".plan/allah-income-conflict-v1/specs/W1.md"],
-        "adr_files": [".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"],
+        "spec_files": [
+          ".plan/allah-income-conflict-v1/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"
+        ],
         "invariant_urns": [],
         "doc_urns": []
       },
@@ -178,7 +228,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W1-04"
+        "taskos_code": "W1-04",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W1-04.proof.json"
       }
     },
     {
@@ -187,24 +238,35 @@
       "kind": "task",
       "title": "Income CI Gate: green check-runs for exact SHA",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "standard",
         "risk_tier": "R1",
         "attempts": 0
       },
       "governance": {
-        "owner_files": ["src/income/ci.ts"],
+        "owner_files": [
+          "src/income/ci.ts"
+        ],
         "owner_globs": [],
         "invariants": [],
-        "do_not": ["Treat unavailable as green", "Mutate any repo"]
+        "do_not": [
+          "Treat unavailable as green",
+          "Mutate any repo"
+        ]
       },
       "graph": {
-        "depends_on": ["W0-01"]
+        "depends_on": [
+          "W0-01"
+        ]
       },
       "knowledge": {
-        "spec_files": [".plan/allah-income-conflict-v1/specs/W1.md"],
-        "adr_files": [".plan/allah-income-conflict-v1/ADR-006-income-engine.md"],
+        "spec_files": [
+          ".plan/allah-income-conflict-v1/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/allah-income-conflict-v1/ADR-006-income-engine.md"
+        ],
         "invariant_urns": [],
         "doc_urns": []
       },
@@ -223,7 +285,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W1-05"
+        "taskos_code": "W1-05",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W1-05.proof.json"
       }
     },
     {
@@ -232,24 +295,37 @@
       "kind": "task",
       "title": "Income Atom Deploy + Merkle Craft Ledger",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "deep",
         "risk_tier": "R2",
         "attempts": 0
       },
       "governance": {
-        "owner_files": ["src/income/atoms.ts", "src/income/ledger.ts"],
+        "owner_files": [
+          "src/income/atoms.ts",
+          "src/income/ledger.ts"
+        ],
         "owner_globs": [],
         "invariants": [],
-        "do_not": ["Claim revenue or cost figures", "Reimplement RFC 6962 hashing"]
+        "do_not": [
+          "Claim revenue or cost figures",
+          "Reimplement RFC 6962 hashing"
+        ]
       },
       "graph": {
-        "depends_on": ["W1-05", "W0-01"]
+        "depends_on": [
+          "W1-05",
+          "W0-01"
+        ]
       },
       "knowledge": {
-        "spec_files": [".plan/allah-income-conflict-v1/specs/W1.md"],
-        "adr_files": [".plan/allah-income-conflict-v1/ADR-006-income-engine.md"],
+        "spec_files": [
+          ".plan/allah-income-conflict-v1/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/allah-income-conflict-v1/ADR-006-income-engine.md"
+        ],
         "invariant_urns": [],
         "doc_urns": []
       },
@@ -266,7 +342,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W1-06"
+        "taskos_code": "W1-06",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W1-06.proof.json"
       }
     },
     {
@@ -275,24 +352,37 @@
       "kind": "task",
       "title": "Decision Arbitrage + Witness Report",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "deep",
         "risk_tier": "R2",
         "attempts": 0
       },
       "governance": {
-        "owner_files": ["src/income/decisions.ts", "src/income/witness.ts"],
+        "owner_files": [
+          "src/income/decisions.ts",
+          "src/income/witness.ts"
+        ],
         "owner_globs": [],
         "invariants": [],
-        "do_not": ["Claim revenue or cost figures", "Write payment/customer data"]
+        "do_not": [
+          "Claim revenue or cost figures",
+          "Write payment/customer data"
+        ]
       },
       "graph": {
-        "depends_on": ["W1-06", "W0-01"]
+        "depends_on": [
+          "W1-06",
+          "W0-01"
+        ]
       },
       "knowledge": {
-        "spec_files": [".plan/allah-income-conflict-v1/specs/W1.md"],
-        "adr_files": [".plan/allah-income-conflict-v1/ADR-006-income-engine.md"],
+        "spec_files": [
+          ".plan/allah-income-conflict-v1/specs/W1.md"
+        ],
+        "adr_files": [
+          ".plan/allah-income-conflict-v1/ADR-006-income-engine.md"
+        ],
         "invariant_urns": [],
         "doc_urns": []
       },
@@ -309,7 +399,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W1-07"
+        "taskos_code": "W1-07",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W1-07.proof.json"
       }
     }
   ]

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { LineChart } from "@moonwitness/ui/components/chart";
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
 import { Panel } from "@moonwitness/ui/components/panel";
@@ -72,18 +73,19 @@ function SeriesSummary({ series }: { series: ServiceSeries }) {
 }
 
 export function ServiceHealthChart({ services, samples }: Props) {
+  const t = useT();
   const allPoints = [...samples].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
   if (allPoints.length === 0) {
     return (
       <Panel
-        title="Service health history"
-        description="Samples begin when the local daemon process starts. No persistent history is stored."
+        title={t("legacy.serviceHealthHistory")}
+        description={t("legacy.samplesBeginWhenTheLocalDaemon")}
         surface="default"
         frame="line"
       >
         <EmptyState
-          title="No service samples recorded"
-          description="The daemon has not collected a health sample since it started."
+          title={t("legacy.noServiceSamplesRecorded")}
+          description={t("legacy.theDaemonHasNotCollectedA")}
           headingLevel={3}
         />
       </Panel>
@@ -94,13 +96,13 @@ export function ServiceHealthChart({ services, samples }: Props) {
   return (
     <Panel
       title={`Service health history (${allPoints.length} samples)`}
-      description="Samples from the current daemon process only. Restarting the daemon starts a new ring buffer."
+      description={t("legacy.samplesFromTheCurrentDaemonProcess")}
       surface="default"
       frame="line"
     >
       <div className="obs-service-health-chart">
         <LineChart
-          title="Loopback service latency"
+          title={t("legacy.loopbackServiceLatency")}
           labels={sampleLabels(allPoints)}
           valueLabel="ms"
           renderValue={(value) => `${value} ms`}
@@ -110,7 +112,7 @@ export function ServiceHealthChart({ services, samples }: Props) {
         <SampleTable samples={allPoints} />
         <div className="obs-service-health-services">
           {series.length === 0 ? (
-            <p className="obs-card-meta">No service has an individual sample series yet.</p>
+            <p className="obs-card-meta">{t("legacy.noServiceHasAnIndividualSample")}</p>
           ) : (
             series.map((entry) => <SeriesSummary key={entry.service.id} series={entry} />)
           )}

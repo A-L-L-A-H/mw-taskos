@@ -46,6 +46,7 @@ Thumbs.db
 
 # TaskOS local runtime state
 .plan/.brain/
+.plan/memory/
 .plan/*/.leases.local.json
 
 .buyer-execution-hooks/
@@ -53,3 +54,27 @@ test-results/
 
 # Local audit artifacts (not committed)
 /.audit/
+
+# Local tool state: Coolify + per-plan local bundles
+.coolify/
+.plan/local/
+.plan/mw-*/
+.plan/mw-*/**
+.plan/mw-*.md
+.plan/*-local-*/
+.plan/*-local-*/**
+.plan/tunnel-docs-*/
+.plan/tunnel-docs-*/**
+.plan/tunnel-docs-*.md
+.plan/W*/
+
+# Debug/test artifacts
+ci-failed.txt
+t3.txt
+test*.out
+test*.txt
+typecheck*.out
+typecheck*.txt
+vitest*.txt
+vitest*.out
+Dockerfile.relay

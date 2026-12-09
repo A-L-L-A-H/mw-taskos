@@ -6,6 +6,7 @@ import { Panel } from "@moonwitness/ui/components/panel";
 import type { StatusBarStep } from "@moonwitness/ui/components/status-bar";
 import { Toolbar } from "@moonwitness/ui/components/toolbar";
 import type { InlineActionTarget, InlineFlowAction } from "../../app-actions";
+import { useT } from "../../i18n";
 import type {
   ActiveLeaseRow,
   DetectedProcessAgent,
@@ -45,6 +46,7 @@ export function CommandView({
   onReap,
   onAction,
 }: Props) {
+  const t = useT();
   const [filter, setFilter] = useState<string>("all");
   const [selectedWave, setSelectedWave] = useState<string>("all");
   const [selectedTask, setSelectedTask] = useState<ObservatoryTaskRow | null>(null);
@@ -62,11 +64,11 @@ export function CommandView({
 
   const activeFacets = useMemo<FilterFacet[]>(() => {
     const facets: FilterFacet[] = [];
-    if (selectedWave !== "all") facets.push({ id: "wave", label: "Wave", value: selectedWave });
-    if (filter !== "all") facets.push({ id: "status", label: "Status", value: filter });
-    if (query.trim()) facets.push({ id: "query", label: "Search", value: query.trim() });
+    if (selectedWave !== "all") facets.push({ id: "wave", label: t("common.wave"), value: selectedWave });
+    if (filter !== "all") facets.push({ id: "status", label: t("common.status"), value: filter });
+    if (query.trim()) facets.push({ id: "query", label: t("app.search"), value: query.trim() });
     return facets;
-  }, [selectedWave, filter, query]);
+  }, [selectedWave, filter, query, t]);
 
   const visibleTasks = useMemo(
     () => filterTasks(plan?.tasks ?? [], selectedWave, filter, query.trim().toLowerCase()),
@@ -92,8 +94,8 @@ export function CommandView({
 
       <div className="obs-grid-2">
         <Panel
-          title={`Peta Tugas & Garis (${visibleTasks.length})`}
-          description="Klik tugas mana saja buat intip dependensi, garis batas file, & URN"
+          title={t("command.tasksTitle", { count: visibleTasks.length })}
+          description={t("command.tasksDescription")}
           surface="default"
           frame="line"
         >
@@ -101,7 +103,7 @@ export function CommandView({
             className="obs-task-toolbar"
             filters={
               <Input
-                placeholder="Cari kode tugas, judul, atau file jatah..."
+                placeholder={t("workboard.searchPlaceholder")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -143,13 +145,13 @@ export function CommandView({
         </Panel>
 
         <Panel
-          title={`Crayon Aktif & Izin Garis (${leases.length} dipegang)`}
-          description="Agen yang lagi nyoret + kunci SQLite + detak jantung kelas"
+          title={t("command.activePanelTitle", { count: leases.length })}
+          description={t("command.fleetDescription")}
           surface="default"
           frame="line"
           actions={
             <Button size="xs" variant="outline" onClick={() => onReap()}>
-              Bangunin yang Ketiduran
+              {t("command.wakeSleepers")}
             </Button>
           }
         >

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { Input } from "@moonwitness/ui/components/input";
 import { SelectField } from "@moonwitness/ui/components/select-field";
 import type { ReconciliationStatus } from "../../types";
@@ -24,6 +25,7 @@ export function ReconciliationFilters({
   onPlaneChange,
   onTaskChange,
 }: Props) {
+  const t = useT();
   return (
     <div className="obs-recon-filters">
       <label className="obs-mono" htmlFor="recon-status">Status</label>
@@ -32,7 +34,7 @@ export function ReconciliationFilters({
         value={statusFilter}
         onChange={(event) => onStatusChange(event.target.value)}
       >
-        <option value={ALL}>All statuses</option>
+        <option value={ALL}>{t("legacy.allStatuses")}</option>
         {statuses.map((status) => <option key={status} value={status}>{status}</option>)}
       </SelectField>
       <label className="obs-mono" htmlFor="recon-plane">Plane</label>
@@ -41,7 +43,7 @@ export function ReconciliationFilters({
         value={planeFilter}
         onChange={(event) => onPlaneChange(event.target.value)}
       >
-        <option value={ALL}>All planes</option>
+        <option value={ALL}>{t("legacy.allPlanes")}</option>
         {planes.map((plane) => <option key={plane} value={plane}>{plane}</option>)}
       </SelectField>
       <label className="obs-mono" htmlFor="recon-task">Task</label>

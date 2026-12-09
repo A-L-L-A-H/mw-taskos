@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useCallback, useState } from "react";
 import type { ObservedAppState } from "./app-state-types";
 import type { OrmSyncBadgeState, SchedulerStatus } from "./types";
@@ -179,11 +180,14 @@ export function useAppState(): ObservedAppState {
       await loadSnapshot();
       await loadRegistryAndAi();
       showToast(
-        `Cloud Sync selesai: ${data.result?.syncedTasks ?? 0} task · ${data.result?.polledIssues ?? 0} GitHub issues`,
+        tr("action.cloudSyncDone", {
+          tasks: data.result?.syncedTasks ?? 0,
+          issues: data.result?.polledIssues ?? 0,
+        }),
         data.ok ? "success" : "warning",
       );
     } catch (err) {
-      showToast(`Cloud Sync gagal: ${err instanceof Error ? err.message : String(err)}`, "destructive");
+      showToast(tr("action.cloudSyncFailed", { error: err instanceof Error ? err.message : String(err) }), "destructive");
     } finally {
       setSchedulerBusy(false);
     }

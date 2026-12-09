@@ -4,6 +4,7 @@ import { Input } from "@moonwitness/ui/components/input";
 import { Panel } from "@moonwitness/ui/components/panel";
 import { SelectField } from "@moonwitness/ui/components/select-field";
 import type { ObservatoryPlanSnapshot, ObservatoryTaskRow } from "../../types";
+import { useT } from "../../i18n";
 import { GateRow } from "../panels/GateRow";
 import { PolicyWatchdogPanel } from "../panels/PolicyWatchdogPanel";
 import "../../styles/governance.css";
@@ -51,11 +52,12 @@ function selectTasks(
 }
 
 function TaskResults({ visible }: { visible: readonly ObservatoryTaskRow[] }) {
+  const t = useT();
   if (visible.length === 0) {
     return (
       <EmptyState
-        title="No tasks match the governance filters"
-        description="Select a plan with tasks or adjust the gate filter."
+        title={t("governance.emptyTitle")}
+        description={t("governance.emptyBody")}
         headingLevel={3}
       />
     );
@@ -73,21 +75,22 @@ function GovernanceFilters({ query, group, onQueryChange, onGroupChange }: {
   readonly onQueryChange: (value: string) => void;
   readonly onGroupChange: (value: "all" | GateGroup) => void;
 }) {
+  const t = useT();
   return (
     <div className="obs-governance-filters">
       <Input
-        placeholder="Filter by task code, title, or status..."
+        placeholder={t("governance.filterPlaceholder")}
         value={query}
         onChange={(e) => onQueryChange(e.target.value)}
         style={{ width: "min(100%, 22rem)" }}
       />
-      <label className="obs-mono" htmlFor="governance-gate">Gate</label>
+      <label className="obs-mono" htmlFor="governance-gate">{t("governance.gateLabel")}</label>
       <SelectField
         id="governance-gate"
         value={group}
         onChange={(e) => onGroupChange(e.target.value as "all" | GateGroup)}
       >
-        <option value="all">All gates</option>
+        <option value="all">{t("governance.allGates")}</option>
         {GATE_GROUPS.map((item) => <option key={item} value={item}>{item}</option>)}
       </SelectField>
     </div>
@@ -95,6 +98,7 @@ function GovernanceFilters({ query, group, onQueryChange, onGroupChange }: {
 }
 
 export function GovernanceView({ plan }: Props) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState<"all" | GateGroup>("all");
 
@@ -105,11 +109,8 @@ export function GovernanceView({ plan }: Props) {
     <div className="obs-governance" style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
       <PolicyWatchdogPanel />
       <Panel
-        title={`Papan Tata Tertib Kelas (${visible.length}/${tasks.length} tugas)`}
-        description={
-          "Aturan main baca-saja: garis batas file, perintah cek kerapian, pantangan, tahap kirim, " +
-          "dan daftar pemilik sah. Gak ada tombol curang."
-        }
+        title={t("governance.title", { visible: visible.length, total: tasks.length })}
+        description={t("governance.description")}
         surface="default"
         frame="scuffed"
       >
@@ -121,8 +122,8 @@ export function GovernanceView({ plan }: Props) {
         />
         {visible.length === 0 ? (
           <EmptyState
-            title="Gak ada tugas yang cocok sama filter tata tertib"
-            description="Pilih buku gambar yang ada tugasnya atau ubah filter gerbang."
+            title={t("governance.emptyTitle")}
+            description={t("governance.emptyBody")}
             headingLevel={3}
           />
         ) : (

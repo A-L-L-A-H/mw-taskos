@@ -6,6 +6,8 @@ import { Input } from "@moonwitness/ui/components/input";
 import { Panel } from "@moonwitness/ui/components/panel";
 import { StatusPill } from "@moonwitness/ui/components/status-pill";
 import { taskOsFetch, type InlineActionTarget, type InlineFlowAction } from "../../app-actions";
+import { useT } from "../../i18n";
+import type { MessageKey } from "../../i18n/en.js";
 import type { AgentEcosystemEntry, AgentSessionTelemetry, SwarmMemberRow } from "../../types";
 
 interface Props {
@@ -19,13 +21,13 @@ interface Props {
 
 type TelemetryFilter = "all" | "live" | "installed" | "ide" | "cli" | "orchestrator";
 
-const FILTER_OPTIONS: readonly { readonly id: TelemetryFilter; readonly label: string }[] = [
-  { id: "all", label: "Semua" },
-  { id: "live", label: "Lagi Mewarnai" },
-  { id: "installed", label: "Terpasang" },
-  { id: "ide", label: "IDE" },
-  { id: "cli", label: "CLI" },
-  { id: "orchestrator", label: "Orkestrator" },
+const FILTER_OPTIONS: readonly { readonly id: TelemetryFilter; readonly labelKey: MessageKey }[] = [
+  { id: "all", labelKey: "fleet.filterAll" },
+  { id: "live", labelKey: "fleet.filterLive" },
+  { id: "installed", labelKey: "fleet.filterInstalled" },
+  { id: "ide", labelKey: "fleet.filterIde" },
+  { id: "cli", labelKey: "fleet.filterCli" },
+  { id: "orchestrator", labelKey: "fleet.filterOrchestrator" },
 ];
 
 function formatRelativeTime(iso: string | undefined): string {
@@ -62,6 +64,7 @@ function HeroStrip({
   readonly ecosystem: readonly AgentEcosystemEntry[];
   readonly sessions: readonly AgentSessionTelemetry[];
 }) {
+  const t = useT();
   const liveAgents = ecosystem.filter((a) => a.running).length;
   const installedAgents = ecosystem.filter((a) => a.installed).length;
   const distinctModels = useMemo(() => {
@@ -80,37 +83,37 @@ function HeroStrip({
   }, [sessions, ecosystem]);
 
   return (
-    <div className="obs-telemetry-hero" role="region" aria-label="Coding agent telemetry summary">
+    <div className="obs-telemetry-hero" role="region" aria-label={t("legacy.codingAgentTelemetrySummary")}>
       <div className="obs-telemetry-kpi" data-tone={liveAgents > 0 ? "live" : "default"}>
-        <span className="obs-telemetry-kpi-label">Crayon Aktif</span>
+        <span className="obs-telemetry-kpi-label">{t("fleet.kpi.activeCrayons")}</span>
         <strong className="obs-telemetry-kpi-value">{liveAgents}</strong>
-        <span className="obs-telemetry-kpi-sub">lagi mewarnai sekarang</span>
+        <span className="obs-telemetry-kpi-sub">{t("fleet.kpi.drawingNow")}</span>
       </div>
       <div className="obs-telemetry-kpi" data-tone={sessions.length > 0 ? "accent" : "default"}>
-        <span className="obs-telemetry-kpi-label">Sesi Berjalan</span>
+        <span className="obs-telemetry-kpi-label">{t("fleet.kpi.runningSessions")}</span>
         <strong className="obs-telemetry-kpi-value">{sessions.length}</strong>
-        <span className="obs-telemetry-kpi-sub">proses + detak jantung + izin</span>
+        <span className="obs-telemetry-kpi-sub">{t("fleet.kpi.sessionSub")}</span>
       </div>
       <div className="obs-telemetry-kpi">
-        <span className="obs-telemetry-kpi-label">Otak / Model</span>
+        <span className="obs-telemetry-kpi-label">{t("fleet.kpi.models")}</span>
         <strong className="obs-telemetry-kpi-value">{distinctModels.length}</strong>
         <span className="obs-telemetry-kpi-sub" title={distinctModels.join(", ")}>
-          {distinctModels.slice(0, 2).join(", ") || "belum ada model"}
+          {distinctModels.slice(0, 2).join(", ") || t("fleet.kpi.noModel")}
         </span>
       </div>
       <div className="obs-telemetry-kpi">
-        <span className="obs-telemetry-kpi-label">Kelas / Repo</span>
+        <span className="obs-telemetry-kpi-label">{t("fleet.kpi.classes")}</span>
         <strong className="obs-telemetry-kpi-value">{distinctProjects.length}</strong>
         <span className="obs-telemetry-kpi-sub" title={distinctProjects.join(", ")}>
-          {distinctProjects.slice(0, 2).join(", ") || "kelas lagi santai"}
+          {distinctProjects.slice(0, 2).join(", ") || t("fleet.kpi.idle")}
         </span>
       </div>
       <div className="obs-telemetry-kpi">
-        <span className="obs-telemetry-kpi-label">Kotak 24 Crayon</span>
+        <span className="obs-telemetry-kpi-label">{t("fleet.kpi.crayonBox")}</span>
         <strong className="obs-telemetry-kpi-value">
           {installedAgents}/{ecosystem.length}
         </strong>
-        <span className="obs-telemetry-kpi-sub">alat terabsen di PC</span>
+        <span className="obs-telemetry-kpi-sub">{t("fleet.kpi.enrolled")}</span>
       </div>
     </div>
   );
@@ -129,6 +132,7 @@ function SessionCard({
   readonly onSelectProject?: (projectName: string) => void;
   readonly onAction?: (action: InlineFlowAction, target: InlineActionTarget) => void;
 }) {
+  const t = useT();
   const isLive = session.status === "working" || session.status === "active";
   const resolvedMemberName = swarmMember?.name ?? (session.sessionId.startsWith("swarm-") ? session.sessionId.slice(6) : undefined);
   const resolvedTaskCode = session.taskCode ?? (swarmMember?.task_code || undefined);
@@ -264,6 +268,7 @@ function SessionCard({
 }
 
 function AgentEcosystemCard({ agent }: { readonly agent: AgentEcosystemEntry }) {
+  const t = useT();
   const variant = agentVariant(agent);
   const label = agentLabel(agent);
   const sessionCount = agent.activeSessions?.length ?? 0;
@@ -324,6 +329,7 @@ export function AgentTelemetryBoard({
   onRefresh,
   onAction,
 }: Props) {
+  const t = useT();
   const [filter, setFilter] = useState<TelemetryFilter>("all");
   const [query, setQuery] = useState("");
   const [syncing, setSyncing] = useState(false);
@@ -390,7 +396,7 @@ export function AgentTelemetryBoard({
       <HeroStrip ecosystem={ecosystem} sessions={sessions} />
 
       <div className="obs-telemetry-toolbar">
-        <div className="obs-telemetry-filters" role="group" aria-label="Filter coding agents">
+        <div className="obs-telemetry-filters" role="group" aria-label={t("legacy.filterCodingAgents")}>
           {FILTER_OPTIONS.map((opt) => (
             <Button
               key={opt.id}
@@ -398,7 +404,7 @@ export function AgentTelemetryBoard({
               variant={filter === opt.id ? "default" : "outline"}
               onClick={() => setFilter(opt.id)}
             >
-              {opt.label}
+              {t(opt.labelKey)}
             </Button>
           ))}
         </div>
@@ -406,11 +412,11 @@ export function AgentTelemetryBoard({
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari crayon, model, kelas, sesi..."
-            aria-label="Search coding agents, models, projects, or sessions"
+            placeholder={t("fleet.searchPlaceholder")}
+            aria-label={t("fleet.liveFeed.searchLabel")}
           />
           <Button size="sm" variant="outline" disabled={syncing} onClick={() => void handleSyncAll()}>
-            {syncing ? "Lagi nyinkronin..." : "Bagi Buku & Skill"}
+            {syncing ? t("fleet.syncing") : t("fleet.shareSkills")}
           </Button>
         </div>
       </div>
@@ -422,15 +428,15 @@ export function AgentTelemetryBoard({
       )}
 
       <Panel
-        title={`Crayon yang Lagi Aktif (${filteredSessions.length})`}
-        description="Pantau agen mana yang lagi mewarnai, pakai model apa, dan pegang halaman mana"
+        title={t("fleet.activeCrayons", { count: filteredSessions.length })}
+        description={t("fleet.activeCrayonsDesc")}
         surface="default"
         frame="scuffed"
       >
         {filteredSessions.length === 0 ? (
           <EmptyState
-            title="Belum ada crayon yang nyoret"
-            description="Buka Qoder, WorkBuddy AI, Magpie, T3 Code, Claude, Codex, atau kirim heartbeat TaskOS biar kelihatan di sini."
+            title={t("fleet.emptyCrayons")}
+            description={t("fleet.emptyCrayonsHint")}
           />
         ) : (
           <div className="obs-session-grid">
@@ -456,13 +462,16 @@ export function AgentTelemetryBoard({
       </Panel>
 
       <Panel
-        title={`Daftar Kotak 24 Crayon (${filteredEcosystem.filter((a) => a.installed).length}/${filteredEcosystem.length} ketemu)`}
-        description="Semua IDE, CLI & orkestrator di PC kamu yang otomatis terabsen ke WorkGraph + Swarm"
+        title={t("fleet.crayonBoxTitle", {
+          found: filteredEcosystem.filter((a) => a.installed).length,
+          total: filteredEcosystem.length,
+        })}
+        description={t("fleet.sessionsDesc")}
         surface="default"
         frame="line"
       >
         {filteredEcosystem.length === 0 ? (
-          <EmptyState title="Gak ada crayon yang cocok" description="Coba ganti tombol filter atau kata pencariannya." />
+          <EmptyState title={t("fleet.emptySessions")} description={t("fleet.emptySessionsHint")} />
         ) : (
           <div className="obs-grid-3">
             {filteredEcosystem.map((agent) => (

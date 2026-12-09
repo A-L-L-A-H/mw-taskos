@@ -842,3 +842,29 @@ body,
     width: 100%;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Language switcher — aligns with the shell select rhythm.
+ * ------------------------------------------------------------------------- */
+.obs-lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.obs-lang-switcher .obs-lang-label {
+  white-space: nowrap;
+  color: var(--riot-fg-soft);
+}
+
+.obs-lang-switcher .obs-select {
+  min-width: 7.5rem;
+  max-width: 12rem;
+}
+
+@media (max-width: 720px) {
+  .obs-lang-switcher .obs-lang-label {
+    display: none;
+  }
+}

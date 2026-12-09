@@ -339,13 +339,20 @@ describe("W5.02 Observatory IA Consolidation & UI Contracts", () => {
     expect(drawer).toContain("Restart / Spawn");
     expect(drawer).toContain("Escalate");
     expect(drawer).toContain("Handoff");
-    expect(drawer).toContain("Reap Lease");
+    expect(drawer).toContain("legacy.reapLease");
 
     const rec = readFileSync(join(ROOT, "ui/src/components/views/ReconciliationView.tsx"), "utf8");
-    expect(rec).toContain("Check ORM Diff");
-    expect(rec).toContain("Apply ORM");
-    expect(rec).toContain("Pull Human Edits");
+    expect(rec).toContain("reconciliation.check");
+    expect(rec).toContain("reconciliation.apply");
+    expect(rec).toContain("reconciliation.pull");
     expect(rec).toContain("/board/projects?plan=");
+
+    // Labels live in the catalogue now; keep the English contract explicit.
+    const enCatalogue = readFileSync(join(ROOT, "ui/src/i18n/en.ts"), "utf8");
+    expect(enCatalogue).toContain('"legacy.reapLease": "Reap Lease"');
+    expect(enCatalogue).toContain('"reconciliation.check": "Check ORM Diff"');
+    expect(enCatalogue).toContain('"reconciliation.apply": "Apply ORM"');
+    expect(enCatalogue).toContain('"reconciliation.pull": "Pull Human Edits"');
   });
 
   it("pre-declares the regeneratorRuntime global before importing p5 so the strict CSP never sees Function()", () => {

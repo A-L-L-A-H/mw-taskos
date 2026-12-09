@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0.0",
+  "task_urn": "urn:mw:work:local/repo:allah-income-conflict-v1:W1/W1-07",
+  "code": "W1-07",
+  "parent_proof_hashes": [
+    "08c598da5864558a7bc5955d9ae48eb67f38c283ab81d2a4f0b3d8efa2aa2188",
+    "ab4b0793843b42f8429bd9d7c28fc09fc2e073381d0468456b6c9ebcdb402c9b"
+  ],
+  "commands": [
+    {
+      "cmd": "bun run typecheck",
+      "exit_code": 0,
+      "duration_ms": 9632,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redacted_excerpt": "\n"
+    }
+  ],
+  "diff_files": [
+    ".plan/allah-income-conflict-v1/waves/W1.json",
+    ".plan/allah-income-conflict-v1/evidence/W1-06.proof.json"
+  ],
+  "owner_files_verified": true,
+  "acceptance_criteria_state": [
+    {
+      "criterion": "recordDecision/listDecisions/recheckDecisionPremises: stores chosen/alternatives/rationale/premises; recheck flips premise_status='changed' and status='needs_review' on file hash/task mismatch",
+      "satisfied": true
+    },
+    {
+      "criterion": "buildWitnessReport: atoms shipped in window, union artifacts, ledger root+validity, proof count+duration_ms, explicit revenue.measured=false/cost.measured=false, deterministic report_id=sha256Hex(canonicalJson(payload))",
+      "satisfied": true
+    }
+  ],
+  "commit_sha": null,
+  "model_tier": "deep",
+  "agent_runtime": "claude-code",
+  "verified_at": "2026-12-07T17:10:31.635Z",
+  "envelope_sha256": "81b512506d8fcfe620ec92d9ab4379d6c0ec2c396147411a1ebde3d8fab3bca3"
+}

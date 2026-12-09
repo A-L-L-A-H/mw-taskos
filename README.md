@@ -205,13 +205,13 @@ Global flags: `--json`, `--plan <id>`, `--repo <path>`, `--check`, `--apply`.
 
 ---
 
-## 🔌 MCP Server (41 tools)
+## 🔌 MCP Server (42 tools)
 
 `plan-taskos mcp` menjalankan stdio JSON-RPC server. Default read-only; tambahkan `--allow-write` untuk operasi mutasi.
 
 | Grup | Tools |
 |---|---|
-| **Plan** (17) | `plan_list` · `plan_query` · `plan_dag` · `plan_next` · `plan_recall` · `plan_impact` · `plan_graph` · `plan_reconcile` · `plan_lint_fix` · `agent_fleet` · `plan_claim` · `plan_verify` · `plan_complete` · `plan_fail` · `plan_escalate` · `plan_sleep` · `plan_sync` |
+| **Plan** (18) | `plan_list` · `plan_query` · `plan_dag` · `plan_next` · `plan_recall` · `plan_impact` · `plan_graph` · `plan_reconcile` · `plan_resolve` · `plan_lint_fix` · `agent_fleet` · `plan_claim` · `plan_verify` · `plan_complete` · `plan_fail` · `plan_escalate` · `plan_sleep` · `plan_sync` |
 | **Swarm** (10) | `swarm_status` · `swarm_read` · `swarm_title` · `swarm_add` · `swarm_post` · `swarm_wait` · `swarm_model` · `swarm_thread` · `swarm_monitor` · `swarm_kill` |
 | **Mesh** (7) | `mesh_announce` · `mesh_who` · `mesh_post` · `mesh_read` · `mesh_wait` · `mesh_push_register` · `mesh_push_list` |
 | **Magpie** (7) | `swarm_agent_run` · `swarm_subswarm` · `swarm_audit_diff` · `swarm_job_status` · `swarm_job_wait` · `swarm_job_cancel` · `swarm_models` |
@@ -351,7 +351,7 @@ Jujur, tanpa bungkus kado:
 |---|---|
 | Test suite | ✅ Vitest suite dikonfigurasi di `test/vitest.config.ts` (jalankan `bun run test`) |
 | Observatory UI | ✅ 6 workspace, FlowBoard + p5.js Live Flow Studio, 3 tema, responsif 1920 → 375 |
-| MCP server | ✅ 41 tool (17 plan + 10 swarm + 7 mesh + 7 Magpie) + 31 Rocksoul (total 72 stdio/HTTP) |
+| MCP server | ✅ 42 tool (18 plan + 10 swarm + 7 mesh + 7 Magpie) + 31 Rocksoul (total 73 stdio/HTTP) |
 | Storage adapter | ✅ SQLite (default), D1, Turso |
 | npm publish | ⚠️ Siap untuk publish (`publishConfig.access=public`, `prepublishOnly` tersedia) namun **belum dirilis** ke npm registry (`E404` pada `npx @moonwitness/plan-taskos`). Instal dari source atau gunakan single binary sampai publish pertama selesai. Lihat [Known gaps](#-status--known-gaps). |
 | `package.json` version | ✅ `1.3.0` (selaras dengan release manifest, `src/core/version.ts`, dan tag `v1.3.0`) |

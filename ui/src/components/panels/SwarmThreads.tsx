@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { useMemo } from "react";
 import { Accordion } from "@moonwitness/ui/components/accordion";
 import { EmptyState } from "@moonwitness/ui/components/empty-state";
@@ -11,13 +12,14 @@ interface Props {
 }
 
 export function SwarmThreads({ swarm }: Props) {
+  const t = useT();
   const views = useMemo(() => buildThreadViews(swarm), [swarm]);
   const stalled = new Set(swarm.stalledMembers);
 
   if (swarm.threads.length === 0) {
     return (
       <EmptyState
-        title="No swarm threads registered"
+        title={t("legacy.noSwarmThreadsRegistered")}
         description={
           "Threads appear when `plan-taskos swarm thread` is used. " +
           "Members and blackboard messages remain visible in Swarm View."
@@ -28,7 +30,7 @@ export function SwarmThreads({ swarm }: Props) {
   }
 
   return (
-    <section className="obs-swarm-threads" aria-label="Swarm threads">
+    <section className="obs-swarm-threads" aria-label={t("legacy.swarmThreads")}>
       <div className="obs-card-meta" style={{ marginBottom: "0.75rem" }}>
         {views.length} thread{views.length === 1 ? "" : "s"} · {swarm.members.length} member
         {swarm.members.length === 1 ? "" : "s"} · head #{swarm.head}

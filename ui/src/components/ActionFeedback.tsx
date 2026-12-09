@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@moonwitness/ui/components/alert";
 import { Button } from "@moonwitness/ui/components/button";
+import { useI18n, useT } from "../i18n";
 import {
   BoundaryRuleIcon,
   ChalkboardIcon,
@@ -25,11 +26,12 @@ export function ActionFeedback({
   actionLabel,
   onAction,
 }: ActionFeedbackProps) {
+  const t = useT();
   if (!isOpen) return null;
 
   return (
     <Alert variant={variant} onDismiss={onClose}>
-      <AlertTitle>Action Feedback</AlertTitle>
+      <AlertTitle>{t("app.name")}</AlertTitle>
       <AlertDescription>{message}</AlertDescription>
       {actionLabel && onAction ? (
         <Button size="sm" variant="outline" onClick={onAction}>
@@ -51,10 +53,11 @@ interface ToastContainerProps {
 }
 
 export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
+  const t = useT();
   if (toasts.length === 0) return null;
 
   return (
-    <div className="obs-toast-container" role="region" aria-live="polite" aria-label="Notifications">
+    <div className="obs-toast-container" role="region" aria-live="polite" aria-label={t("settings.notifications.title")}>
       {toasts.map((toast) => (
         <Alert
           key={toast.id}
@@ -88,6 +91,7 @@ export function NextActionBar({
   onVerify,
   onRecover,
 }: NextActionBarProps) {
+  const t = useT();
   if (!nextAction) return null;
 
   const isRecover = nextAction.kind === "recover";
@@ -96,9 +100,9 @@ export function NextActionBar({
   const isVerify = nextAction.kind === "verify";
 
   return (
-    <section className="obs-next-action-bar" aria-label="Next executable action">
+    <section className="obs-next-action-bar" aria-label={t("feedback.nextSteps")}>
       <div className="obs-next-action-content">
-        <span className="obs-eyebrow">LANGKAH BERIKUTNYA</span>
+        <span className="obs-eyebrow">{t("feedback.nextSteps")}</span>
         <strong>{nextAction.label}</strong>
         <span className="obs-card-meta">{nextAction.reason}</span>
       </div>
@@ -108,11 +112,11 @@ export function NextActionBar({
             variant="destructive"
             size="sm"
             onClick={onRecover}
-            aria-label={`Recover: ${nextAction.reason}`}
+            aria-label={`${t("leases.reap")}: ${nextAction.reason}`}
             style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
           >
             <ChalkboardIcon size={14} />
-            Bangunin Agen
+            {t("leases.reap")}
           </Button>
         )}
         {isInspect && (
@@ -120,11 +124,11 @@ export function NextActionBar({
             variant="default"
             size="sm"
             onClick={onInspect}
-            aria-label={`Inspect: ${nextAction.reason}`}
+            aria-label={`${t("common.details")}: ${nextAction.reason}`}
             style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
           >
             <BoundaryRuleIcon size={14} />
-            Intip Tugas
+            {t("common.details")}
           </Button>
         )}
         {isClaim && (
@@ -132,11 +136,11 @@ export function NextActionBar({
             variant="default"
             size="sm"
             onClick={onClaim}
-            aria-label={`Claim: ${nextAction.reason}`}
+            aria-label={`${t("common.task")}: ${nextAction.reason}`}
             style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
           >
             <CrayonNibIcon size={14} />
-            Bagikan Crayon
+            {t("workboard.newPage")}
           </Button>
         )}
         {isVerify && (
@@ -144,11 +148,11 @@ export function NextActionBar({
             variant="outline"
             size="sm"
             onClick={onVerify}
-            aria-label={`Verify: ${nextAction.reason}`}
+            aria-label={`${t("common.proof")}: ${nextAction.reason}`}
             style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
           >
             <StarStampIcon size={14} />
-            Cek Garis Batas
+            {t("common.proof")}
           </Button>
         )}
         {!isRecover && !isInspect && !isClaim && !isVerify && (
@@ -170,6 +174,7 @@ export function FetchStatus({
   lastSnapshotTime,
   onRetry,
 }: FetchStatusProps) {
+  const t = useT();
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 5000);
@@ -189,14 +194,14 @@ export function FetchStatus({
         {isStale && "⚠"}
       </span>
       <span className="obs-fetch-status-text">
-        {sseState === "connecting" && "Lagi nyambung ke Papan Piket..."}
-        {sseState === "reconnecting" && "Sinyal kelas putus. Lagi nyambung ulang..."}
-        {sseState === "offline" && "Offline. Gambar terakhir mungkin belum update."}
-        {isStale && sseState === "live" && "Datanya agak lawas (lebih dari 30 detik)."}
+        {sseState === "connecting" && t("app.loading")}
+        {sseState === "reconnecting" && t("feedback.reconnecting")}
+        {sseState === "offline" && t("header.connection.offline")}
+        {isStale && sseState === "live" && t("feedback.reconnecting")}
       </span>
       {(sseState === "offline" || sseState === "reconnecting" || isStale) && (
-        <Button size="xs" variant="outline" onClick={onRetry} aria-label="Retry connection">
-          Coba Lagi
+        <Button size="xs" variant="outline" onClick={onRetry} aria-label={t("app.retry")}>
+          {t("app.retry")}
         </Button>
       )}
     </div>
@@ -239,9 +244,16 @@ export function ErrorState({
   onRetryRegistry,
   onRetryAi,
 }: ErrorStateProps) {
+  const t = useT();
   const errorEntries = Object.entries(errors).filter(([, err]) => err != null) as [keyof GlobalErrorState, Error][];
 
   if (errorEntries.length === 0) return null;
+
+  const errorKeyMap = {
+    snapshot: "feedback.error.snapshot",
+    registry: "feedback.error.registry",
+    ai: "feedback.error.ai",
+  } as const;
 
   return (
     <div className="obs-error-state" role="alert" aria-live="assertive">
@@ -253,13 +265,13 @@ export function ErrorState({
             variant="destructive"
             onDismiss={() => onDismiss(key)}
           >
-            <AlertTitle>{`Waduh, gagal memuat ${key}`}</AlertTitle>
+            <AlertTitle>{t(errorKeyMap[key])}</AlertTitle>
             <AlertDescription>
               <pre style={{ fontSize: "0.75rem", maxHeight: "120px", overflow: "auto" }}>{error.message}</pre>
             </AlertDescription>
             {canRetry(key) && retry && (
               <Button size="sm" variant="outline" onClick={retry}>
-                Coba Lagi
+                {t("app.retry")}
               </Button>
             )}
           </Alert>

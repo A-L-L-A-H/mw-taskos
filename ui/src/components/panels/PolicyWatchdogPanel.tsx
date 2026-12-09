@@ -6,6 +6,7 @@ import { StatusPill } from "@moonwitness/ui/components/status-pill";
 import { SkeletonRows } from "../ChangePulse";
 import { BoundaryRuleIcon } from "../CrayonIcons";
 import { taskOsFetch } from "../../app-actions";
+import { useT } from "../../i18n";
 
 interface WorkspacePolicyDto {
   readonly leaseTtlSec: number;
@@ -39,6 +40,7 @@ interface WatchdogTickDto {
 }
 
 export function PolicyWatchdogPanel() {
+  const t = useT();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [policy, setPolicy] = useState<WorkspacePolicyDto | null>(null);
@@ -70,11 +72,11 @@ export function PolicyWatchdogPanel() {
       setWarnings(policyJson.warnings ?? []);
       setWatchdog(autoJson.watchdog);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal memuat kebijakan kelas");
+      setError(err instanceof Error ? err.message : t("policy.loadError"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void loadState();
@@ -109,14 +111,14 @@ export function PolicyWatchdogPanel() {
 
   return (
     <Panel
-      title="Aturan Kelas Terpusat (policy.json) & Penjaga Otomatis"
-      description="Konfigurasi nyata dari /api/policy dan status watchdog live dari /api/automation/status"
+      title={t("policy.title")}
+      description={t("policy.description")}
       surface="default"
       frame="scuffed"
       actions={
         <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
           <Button size="xs" variant="outline" disabled={loading || running} onClick={() => void loadState()}>
-            Muat Ulang
+            {t("leases.reload")}
           </Button>
           <Button
             size="xs"
@@ -126,7 +128,7 @@ export function PolicyWatchdogPanel() {
             style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
           >
             <BoundaryRuleIcon size={13} />
-            {running ? "Lagi ngecek..." : "Jalankan Penjaga Sekarang"}
+            {running ? t("policy.running") : t("policy.runNow")}
           </Button>
         </div>
       }
@@ -143,7 +145,7 @@ export function PolicyWatchdogPanel() {
       )}
 
       {loading && !policy ? (
-        <SkeletonRows rows={2} label="Membaca policy.json & penjaga kelas..." />
+        <SkeletonRows rows={2} label={t("legacy.membacaPolicyJsonPenjagaKelas")} />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
           {policy && (
@@ -166,14 +168,16 @@ export function PolicyWatchdogPanel() {
             <div className="obs-row">
               <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
                 <StatusPill variant={watchdog.running ? "live" : "ready"} size="sm" pulse={watchdog.running}>
-                  {watchdog.running ? "PENJAGA AKTIF" : "STANDBY"}
+                  {watchdog.running ? t("policy.active") : t("policy.standby")}
                 </StatusPill>
-                <span className="obs-mono">Total Tick: {watchdog.totalTicks}</span>
-                <span className="obs-mono">Dibangunkan: {watchdog.totalLeasesReaped}</span>
-                <span className="obs-mono">Tidur Siang: {watchdog.totalSleepRuns}</span>
+                <span className="obs-mono">{t("policy.ticks", { count: watchdog.totalTicks })}</span>
+                <span className="obs-mono">{t("policy.reaped", { count: watchdog.totalLeasesReaped })}</span>
+                <span className="obs-mono">{t("policy.sleepRuns", { count: watchdog.totalSleepRuns })}</span>
               </div>
               <span className="obs-card-meta">
-                {watchdog.lastRunAt ? `Terakhir: ${watchdog.lastRunAt.slice(11, 19)}Z` : "Belum pernah tick"}
+                {watchdog.lastRunAt
+                  ? t("policy.lastRun", { time: watchdog.lastRunAt.slice(11, 19) })
+                  : t("policy.neverRun")}
               </span>
             </div>
           )}

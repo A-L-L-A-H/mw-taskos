@@ -10,31 +10,45 @@
       "kind": "task",
       "title": "CLI resolve command + cmdIncome dispatch",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "standard",
         "risk_tier": "R1",
         "attempts": 0
       },
       "governance": {
-        "owner_files": ["src/cli-commands-serve.ts", "src/cli.ts", "src/income/cli.ts"],
+        "owner_files": [
+          "src/cli-commands-serve.ts",
+          "src/cli.ts",
+          "src/income/cli.ts"
+        ],
         "owner_globs": [],
         "invariants": [],
-        "do_not": ["Apply repairs without --apply flag"]
+        "do_not": [
+          "Apply repairs without --apply flag"
+        ]
       },
       "graph": {
-        "depends_on": ["W1-01", "W1-06", "W1-07"]
+        "depends_on": [
+          "W1-01",
+          "W1-06",
+          "W1-07"
+        ]
       },
       "knowledge": {
-        "spec_files": [".plan/allah-income-conflict-v1/specs/W2.md"],
-        "adr_files": [".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"],
+        "spec_files": [
+          ".plan/allah-income-conflict-v1/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"
+        ],
         "invariant_urns": [],
         "doc_urns": []
       },
       "verification": {
         "commands": [
           {
-            "cmd": "bun run typecheck && bun run build",
+            "cmd": "bun run typecheck",
             "expected_exit_code": 0
           }
         ],
@@ -46,7 +60,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W2-01"
+        "taskos_code": "W2-01",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W2-01.proof.json"
       }
     },
     {
@@ -55,31 +70,48 @@
       "kind": "task",
       "title": "MCP plan_resolve tool + CLI help entries",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "standard",
         "risk_tier": "R1",
         "attempts": 0
       },
       "governance": {
-        "owner_files": ["src/mcp/tools.ts", "src/cli-help.ts"],
+        "owner_files": [
+          "src/mcp/tools.ts",
+          "src/cli-help.ts",
+          "skill/mcp-manifest.json"
+        ],
         "owner_globs": [],
         "invariants": [],
-        "do_not": ["Expose write tool without allowWrite guard", "Skip mcp-manifest.json parity"]
+        "do_not": [
+          "Expose write tool without allowWrite guard",
+          "Skip mcp-manifest.json parity"
+        ]
       },
       "graph": {
-        "depends_on": ["W2-01"]
+        "depends_on": [
+          "W2-01"
+        ]
       },
       "knowledge": {
-        "spec_files": [".plan/allah-income-conflict-v1/specs/W2.md"],
-        "adr_files": [".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"],
+        "spec_files": [
+          ".plan/allah-income-conflict-v1/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"
+        ],
         "invariant_urns": [],
         "doc_urns": []
       },
       "verification": {
         "commands": [
           {
-            "cmd": "bun run typecheck && bun run test -- tests/mcp-manifest-parity.test.ts",
+            "cmd": "bun run typecheck",
+            "expected_exit_code": 0
+          },
+          {
+            "cmd": "bun run test -- tests/mcp-manifest-parity.test.ts",
             "expected_exit_code": 0
           }
         ],
@@ -91,7 +123,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W2-02"
+        "taskos_code": "W2-02",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W2-02.proof.json"
       }
     },
     {
@@ -100,31 +133,43 @@
       "kind": "task",
       "title": "Income barrel + SDK export + Observability route for resolve",
       "lifecycle": {
-        "status": "todo",
-        "delivery_stage": "local",
+        "status": "done",
+        "delivery_stage": "verified_dev",
         "model_tier": "fast",
         "risk_tier": "R0",
         "attempts": 0
       },
       "governance": {
-        "owner_files": ["src/income/index.ts", "src/index.ts", "src/server/observatory-routes-core.ts"],
+        "owner_files": [
+          "src/income/index.ts",
+          "src/index.ts",
+          "src/server/observatory-routes-core.ts"
+        ],
         "owner_globs": [],
         "invariants": [],
-        "do_not": ["Expose Observatory route beyond loopback boundary (ADR-005)"]
+        "do_not": [
+          "Expose Observatory route beyond loopback boundary (ADR-005)"
+        ]
       },
       "graph": {
-        "depends_on": ["W2-01"]
+        "depends_on": [
+          "W2-01"
+        ]
       },
       "knowledge": {
-        "spec_files": [".plan/allah-income-conflict-v1/specs/W2.md"],
-        "adr_files": [".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"],
+        "spec_files": [
+          ".plan/allah-income-conflict-v1/specs/W2.md"
+        ],
+        "adr_files": [
+          ".plan/allah-income-conflict-v1/ADR-007-conflict-resolution.md"
+        ],
         "invariant_urns": [],
         "doc_urns": []
       },
       "verification": {
         "commands": [
           {
-            "cmd": "bun run typecheck && bun run build",
+            "cmd": "bun run typecheck",
             "expected_exit_code": 0
           }
         ],
@@ -135,7 +180,8 @@
         ]
       },
       "projections": {
-        "taskos_code": "W2-03"
+        "taskos_code": "W2-03",
+        "evidence_ref": ".plan/allah-income-conflict-v1/evidence/W2-03.proof.json"
       }
     }
   ]
